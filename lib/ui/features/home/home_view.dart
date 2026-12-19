@@ -21,6 +21,7 @@ class HomeView extends StatefulWidget {
     required this.onOpenExpenses,
     required this.onOpenProfile,
     required this.onOpenSafety,
+    this.onToggleTheme,
     this.onCreateRide,
     this.onFuelAlert,
     this.onPitStop,
@@ -38,6 +39,7 @@ class HomeView extends StatefulWidget {
   final VoidCallback onOpenExpenses;
   final VoidCallback onOpenProfile;
   final VoidCallback onOpenSafety;
+  final VoidCallback? onToggleTheme;
   final VoidCallback? onCreateRide;
   final VoidCallback? onFuelAlert;
   final VoidCallback? onPitStop;
@@ -70,15 +72,22 @@ class _HomeViewState extends State<HomeView> {
             widget.networkService.signalQuality == SignalQuality.offline;
         final upcoming = _garageRepo.scheduledRides.firstOrNull;
         final headset = widget.audioRouter.savedHeadset;
+        final theme = Theme.of(context);
+        final isDark = theme.brightness == Brightness.dark;
+        final surface = theme.colorScheme.surface;
+        final onSurface = theme.colorScheme.onSurface;
+        final borderColor =
+            isDark ? RideLinkTheme.hairlineDark : RideLinkTheme.hairlineLight;
+        final iconTileBg =
+            isDark ? RideLinkTheme.midnightElevated : RideLinkTheme.warmIvory;
 
         return Scaffold(
-          backgroundColor: RideLinkTheme.midnight,
           body: SafeArea(
             bottom: false,
             child: ListView(
               padding: const EdgeInsets.fromLTRB(18, 12, 18, 28),
               children: [
-                // Top Header: RideLink Logo + Bell + Top-Right Profile Avatar
+                // Top Header: RideLink Logo + Theme Toggle + Bell + Top-Right Profile Avatar
                 Row(
                   children: [
                     Container(
@@ -95,23 +104,34 @@ class _HomeViewState extends State<HomeView> {
                       ),
                     ),
                     const SizedBox(width: 10),
-                    const Expanded(
+                    Expanded(
                       child: Text(
                         'RideLink',
                         style: TextStyle(
                           fontSize: 22,
                           fontWeight: FontWeight.w800,
-                          color: RideLinkTheme.white,
+                          color: onSurface,
                           letterSpacing: -0.5,
                         ),
                       ),
                     ),
+                    if (widget.onToggleTheme != null)
+                      IconButton(
+                        tooltip: isDark ? 'Switch to Light Mode' : 'Switch to Dark Mode',
+                        onPressed: widget.onToggleTheme,
+                        icon: Icon(
+                          isDark
+                              ? Icons.light_mode_rounded
+                              : Icons.dark_mode_rounded,
+                          color: onSurface,
+                        ),
+                      ),
                     IconButton(
                       tooltip: 'Safety & Alerts',
                       onPressed: widget.onOpenSafety,
-                      icon: const Icon(
+                      icon: Icon(
                         Icons.notifications_none_rounded,
-                        color: RideLinkTheme.white,
+                        color: onSurface,
                       ),
                     ),
                     const SizedBox(width: 4),
@@ -129,13 +149,13 @@ class _HomeViewState extends State<HomeView> {
                         ),
                         child: CircleAvatar(
                           radius: 17,
-                          backgroundColor: RideLinkTheme.midnightElevated,
+                          backgroundColor: iconTileBg,
                           child: Text(
                             widget.riderProfile.name.isNotEmpty
                                 ? widget.riderProfile.name[0].toUpperCase()
                                 : 'R',
-                            style: const TextStyle(
-                              color: RideLinkTheme.white,
+                            style: TextStyle(
+                              color: onSurface,
                               fontWeight: FontWeight.w700,
                               fontSize: 13,
                             ),
@@ -156,9 +176,9 @@ class _HomeViewState extends State<HomeView> {
                 Container(
                   padding: const EdgeInsets.all(14),
                   decoration: BoxDecoration(
-                    color: RideLinkTheme.midnightSurface,
+                    color: surface,
                     borderRadius: BorderRadius.circular(18),
-                    border: Border.all(color: RideLinkTheme.hairlineDark),
+                    border: Border.all(color: borderColor),
                   ),
                   child: Row(
                     children: [
@@ -166,7 +186,7 @@ class _HomeViewState extends State<HomeView> {
                         width: 46,
                         height: 46,
                         decoration: BoxDecoration(
-                          color: RideLinkTheme.midnightElevated,
+                          color: iconTileBg,
                           borderRadius: BorderRadius.circular(12),
                         ),
                         child: const Icon(
@@ -184,8 +204,8 @@ class _HomeViewState extends State<HomeView> {
                                   widget.riderProfile.fullBikeName,
                               maxLines: 1,
                               overflow: TextOverflow.ellipsis,
-                              style: const TextStyle(
-                                color: RideLinkTheme.white,
+                              style: TextStyle(
+                                color: onSurface,
                                 fontSize: 15,
                                 fontWeight: FontWeight.w700,
                               ),
@@ -198,7 +218,7 @@ class _HomeViewState extends State<HomeView> {
                                       ? 'Headset: ${headset.name}'
                                       : 'Tap + to create or join a ride crew',
                               style: const TextStyle(
-                                color: Color(0xFF94A3B8),
+                                color: RideLinkTheme.slate,
                                 fontSize: 12,
                               ),
                             ),
@@ -252,11 +272,13 @@ class _HomeViewState extends State<HomeView> {
                     _DarkHomeTile(
                       icon: Icons.map_rounded,
                       label: 'Live Map',
+                      iconColor: onSurface,
                       onTap: widget.onOpenMap,
                     ),
                     _DarkHomeTile(
                       icon: Icons.mic_rounded,
                       label: 'Intercom',
+                      iconColor: onSurface,
                       onTap: widget.onOpenIntercom,
                     ),
                     _DarkHomeTile(
@@ -288,12 +310,12 @@ class _HomeViewState extends State<HomeView> {
                 const SizedBox(height: 18),
 
                 // Upcoming Ride Section
-                const Text(
+                Text(
                   'Upcoming Ride',
                   style: TextStyle(
                     fontSize: 16,
                     fontWeight: FontWeight.w700,
-                    color: RideLinkTheme.white,
+                    color: onSurface,
                   ),
                 ),
                 const SizedBox(height: 10),
@@ -301,9 +323,9 @@ class _HomeViewState extends State<HomeView> {
                   Container(
                     padding: const EdgeInsets.all(14),
                     decoration: BoxDecoration(
-                      color: RideLinkTheme.midnightSurface,
+                      color: surface,
                       borderRadius: BorderRadius.circular(18),
-                      border: Border.all(color: RideLinkTheme.hairlineDark),
+                      border: Border.all(color: borderColor),
                     ),
                     child: Row(
                       children: [
@@ -311,7 +333,7 @@ class _HomeViewState extends State<HomeView> {
                           width: 48,
                           height: 48,
                           decoration: BoxDecoration(
-                            color: RideLinkTheme.midnightElevated,
+                            color: iconTileBg,
                             borderRadius: BorderRadius.circular(12),
                           ),
                           child: const Icon(
@@ -326,8 +348,8 @@ class _HomeViewState extends State<HomeView> {
                             children: [
                               Text(
                                 upcoming.title,
-                                style: const TextStyle(
-                                  color: RideLinkTheme.white,
+                                style: TextStyle(
+                                  color: onSurface,
                                   fontWeight: FontWeight.w700,
                                   fontSize: 14.5,
                                 ),
@@ -336,7 +358,7 @@ class _HomeViewState extends State<HomeView> {
                               Text(
                                 '${upcoming.meetPoint} · ${upcoming.rsvpCount} going',
                                 style: const TextStyle(
-                                  color: Color(0xFF94A3B8),
+                                  color: RideLinkTheme.slate,
                                   fontSize: 12,
                                 ),
                               ),
@@ -381,8 +403,17 @@ class _DarkHomeTile extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final isDark = theme.brightness == Brightness.dark;
+    final surface = theme.colorScheme.surface;
+    final onSurface = theme.colorScheme.onSurface;
+    final borderColor =
+        isDark ? RideLinkTheme.hairlineDark : RideLinkTheme.hairlineLight;
+    final iconBg =
+        isDark ? RideLinkTheme.midnightElevated : RideLinkTheme.warmIvory;
+
     return Material(
-      color: RideLinkTheme.midnightSurface,
+      color: surface,
       borderRadius: BorderRadius.circular(18),
       child: InkWell(
         borderRadius: BorderRadius.circular(18),
@@ -390,7 +421,7 @@ class _DarkHomeTile extends StatelessWidget {
         child: Container(
           decoration: BoxDecoration(
             borderRadius: BorderRadius.circular(18),
-            border: Border.all(color: RideLinkTheme.hairlineDark),
+            border: Border.all(color: borderColor),
           ),
           padding: const EdgeInsets.all(10),
           child: Column(
@@ -398,7 +429,7 @@ class _DarkHomeTile extends StatelessWidget {
             children: [
               CircleAvatar(
                 radius: 20,
-                backgroundColor: RideLinkTheme.midnightElevated,
+                backgroundColor: iconBg,
                 child: Icon(icon, color: iconColor, size: 20),
               ),
               const SizedBox(height: 8),
@@ -407,8 +438,8 @@ class _DarkHomeTile extends StatelessWidget {
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,
                 textAlign: TextAlign.center,
-                style: const TextStyle(
-                  color: RideLinkTheme.white,
+                style: TextStyle(
+                  color: onSurface,
                   fontSize: 12,
                   fontWeight: FontWeight.w600,
                 ),

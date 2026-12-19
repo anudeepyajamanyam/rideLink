@@ -329,12 +329,13 @@ class _RideLinkShellState extends State<RideLinkShell> {
         onOpenIntercom: () => setState(() => _selectedIndex = 1),
         onOpenMap: () => setState(() => _selectedIndex = 2),
         onOpenExpenses: () => setState(() => _selectedIndex = 3),
+        onToggleTheme: widget.onToggleTheme,
         onOpenProfile: () => Navigator.of(context).push(
           MaterialPageRoute<void>(
-            builder: (_) => Scaffold(
+            builder: (ctx) => Scaffold(
               appBar: AppBar(
                 title: const Text('Rider Profile'),
-                backgroundColor: RideLinkTheme.warmIvory,
+                backgroundColor: Theme.of(ctx).scaffoldBackgroundColor,
               ),
               body: ProfileView(
                 authService: _authService,

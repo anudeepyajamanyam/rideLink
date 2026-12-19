@@ -399,7 +399,7 @@ class FloatingPillNav extends StatelessWidget {
           height: 64,
           padding: const EdgeInsets.all(6),
           decoration: BoxDecoration(
-            color: RideLinkTheme.cardDark,
+            color: Theme.of(context).colorScheme.surface,
             borderRadius: BorderRadius.circular(36),
             boxShadow: const [
               BoxShadow(
@@ -449,7 +449,7 @@ class FloatingPillNav extends StatelessWidget {
                                       active ? FontWeight.w700 : FontWeight.w600,
                                   color: active
                                       ? Colors.white
-                                      : RideLinkTheme.textSecondary,
+                                      : Theme.of(context).colorScheme.onSurface,
                                 ),
                                 child: Row(
                                   mainAxisAlignment: MainAxisAlignment.center,
@@ -460,7 +460,7 @@ class FloatingPillNav extends StatelessWidget {
                                       size: 18,
                                       color: active
                                           ? Colors.white
-                                          : RideLinkTheme.textSecondary,
+                                          : Theme.of(context).colorScheme.onSurface,
                                     ),
                                     const SizedBox(width: 5),
                                     Flexible(
