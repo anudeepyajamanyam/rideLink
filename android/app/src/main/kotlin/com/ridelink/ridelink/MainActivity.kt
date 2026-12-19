@@ -6,8 +6,11 @@ import android.bluetooth.BluetoothManager
 import android.bluetooth.BluetoothProfile
 import android.content.Context
 import android.content.Intent
+import android.media.AudioAttributes
 import android.media.AudioDeviceInfo
+import android.media.AudioFocusRequest
 import android.media.AudioManager
+import android.view.KeyEvent
 import android.net.ConnectivityManager
 import android.net.NetworkCapabilities
 import android.net.Uri
@@ -21,6 +24,9 @@ import io.flutter.plugin.common.MethodChannel
 
 class MainActivity : FlutterActivity() {
     private val channelName = "com.ridelink.ridelink/audio"
+    private var savedMusicVolume: Int? = null
+    private var isMusicDucked = false
+    private var mixFocusRequest: AudioFocusRequest? = null
 
     override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
         super.configureFlutterEngine(flutterEngine)
@@ -53,6 +59,22 @@ class MainActivity : FlutterActivity() {
                     }
                     "openBluetoothSettings" -> {
                         result.success(openBluetoothSettings())
+                    }
+                    "setAudioMultitasking" -> {
+                        val enable = call.argument<Boolean>("enable") ?: false
+                        result.success(setAudioMultitasking(enable))
+                    }
+                    "setMusicDucking" -> {
+                        val duck = call.argument<Boolean>("duck") ?: false
+                        val duckPercent = call.argument<Int>("duckPercent") ?: 25
+                        result.success(setMusicDucking(duck, duckPercent))
+                    }
+                    "getMediaPlaybackState" -> {
+                        result.success(getMediaPlaybackState())
+                    }
+                    "sendMediaKey" -> {
+                        val action = call.argument<String>("action") ?: "play_pause"
+                        result.success(sendMediaKey(action))
                     }
                     else -> result.notImplemented()
                 }
@@ -253,6 +275,96 @@ class MainActivity : FlutterActivity() {
         return try {
             val intent = Intent(Settings.ACTION_BLUETOOTH_SETTINGS)
             startActivity(intent)
+            true
+        } catch (_: Exception) {
+            false
+        }
+    }
+
+    @Suppress("DEPRECATION")
+    private fun setAudioMultitasking(enable: Boolean): Boolean {
+        val audioManager = getSystemService(Context.AUDIO_SERVICE) as AudioManager
+        return try {
+            if (enable) {
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+                    val req = AudioFocusRequest.Builder(AudioManager.AUDIOFOCUS_GAIN_TRANSIENT_MAY_DUCK)
+                        .setAudioAttributes(
+                            AudioAttributes.Builder()
+                                .setUsage(AudioAttributes.USAGE_VOICE_COMMUNICATION)
+                                .setContentType(AudioAttributes.CONTENT_TYPE_SPEECH)
+                                .build()
+                        )
+                        .setOnAudioFocusChangeListener { }
+                        .build()
+                    mixFocusRequest = req
+                    audioManager.requestAudioFocus(req)
+                } else {
+                    audioManager.requestAudioFocus(
+                        null,
+                        AudioManager.STREAM_VOICE_CALL,
+                        AudioManager.AUDIOFOCUS_GAIN_TRANSIENT_MAY_DUCK
+                    )
+                }
+            } else {
+                setMusicDucking(false, 25)
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+                    mixFocusRequest?.let { audioManager.abandonAudioFocusRequest(it) }
+                    mixFocusRequest = null
+                } else {
+                    audioManager.abandonAudioFocus(null)
+                }
+            }
+            true
+        } catch (_: Exception) {
+            false
+        }
+    }
+
+    private fun setMusicDucking(duck: Boolean, duckPercent: Int): Boolean {
+        val audioManager = getSystemService(Context.AUDIO_SERVICE) as AudioManager
+        return try {
+            val clampedPercent = duckPercent.coerceIn(10, 80)
+            if (duck && !isMusicDucked) {
+                val current = audioManager.getStreamVolume(AudioManager.STREAM_MUSIC)
+                savedMusicVolume = current
+                val ducked = ((current * clampedPercent) / 100.0).toInt().coerceAtLeast(
+                    if (current > 0) 1 else 0
+                )
+                audioManager.setStreamVolume(AudioManager.STREAM_MUSIC, ducked, 0)
+                isMusicDucked = true
+            } else if (!duck && isMusicDucked) {
+                savedMusicVolume?.let { prev ->
+                    audioManager.setStreamVolume(AudioManager.STREAM_MUSIC, prev, 0)
+                }
+                savedMusicVolume = null
+                isMusicDucked = false
+            }
+            true
+        } catch (_: Exception) {
+            false
+        }
+    }
+
+    private fun getMediaPlaybackState(): Map<String, Any> {
+        val audioManager = getSystemService(Context.AUDIO_SERVICE) as AudioManager
+        return mapOf(
+            "isMusicActive" to audioManager.isMusicActive,
+            "currentVolume" to audioManager.getStreamVolume(AudioManager.STREAM_MUSIC),
+            "maxVolume" to audioManager.getStreamMaxVolume(AudioManager.STREAM_MUSIC),
+            "isDucked" to isMusicDucked
+        )
+    }
+
+    private fun sendMediaKey(action: String): Boolean {
+        val audioManager = getSystemService(Context.AUDIO_SERVICE) as AudioManager
+        val keyCode = when (action) {
+            "next" -> KeyEvent.KEYCODE_MEDIA_NEXT
+            "previous" -> KeyEvent.KEYCODE_MEDIA_PREVIOUS
+            else -> KeyEvent.KEYCODE_MEDIA_PLAY_PAUSE
+        }
+        return try {
+            audioManager.dispatchMediaKeyEvent(KeyEvent(KeyEvent.ACTION_DOWN, keyCode))
+            audioManager.dispatchMediaKeyEvent(KeyEvent(KeyEvent.ACTION_UP, keyCode))
             true
         } catch (_: Exception) {
             false

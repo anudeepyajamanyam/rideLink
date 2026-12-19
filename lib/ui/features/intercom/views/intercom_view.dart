@@ -11,6 +11,7 @@ import '../../onboarding/rider_profile_sheet.dart';
 import '../../safety/emergency_card_sheet.dart';
 import '../view_models/intercom_view_model.dart';
 import 'add_members_sheet.dart';
+import 'audio_sharing_sheet.dart';
 import 'bluetooth_wizard_sheet.dart';
 
 class IntercomView extends StatefulWidget {
@@ -292,6 +293,77 @@ class _IntercomViewState extends State<IntercomView> {
                                 ),
                               ],
                             ),
+                          const Divider(height: 20),
+                          InkWell(
+                            borderRadius: BorderRadius.circular(14),
+                            onTap: () => _openAudioSharingSheet(context),
+                            child: Padding(
+                              padding: const EdgeInsets.symmetric(vertical: 4),
+                              child: Row(
+                                children: [
+                                  Icon(
+                                    Icons.music_note_rounded,
+                                    size: 19,
+                                    color: viewModel.audioSharingState.shareWithPack
+                                        ? RideLinkTheme.accentGreen
+                                        : RideLinkTheme.accentAmber,
+                                  ),
+                                  const SizedBox(width: 8),
+                                  Expanded(
+                                    child: Column(
+                                      crossAxisAlignment:
+                                          CrossAxisAlignment.start,
+                                      children: [
+                                        const Text(
+                                          'AUDIO & MUSIC SHARE',
+                                          style: TextStyle(
+                                            fontSize: 10,
+                                            fontWeight: FontWeight.w700,
+                                            letterSpacing: 0.8,
+                                            color: RideLinkTheme.textSecondary,
+                                          ),
+                                        ),
+                                        const SizedBox(height: 2),
+                                        Text(
+                                          viewModel.audioSharingState.shareWithPack
+                                              ? 'Pack DJ ON · ${viewModel.audioSharingState.sharedVibeLabel}'
+                                              : viewModel.audioSharingState
+                                                      .multitaskingEnabled
+                                                  ? 'Talk + Music · Duck ${viewModel.audioSharingState.duckPercent}%'
+                                                  : 'Audio Multitasking Off',
+                                          maxLines: 1,
+                                          overflow: TextOverflow.ellipsis,
+                                          style: const TextStyle(
+                                            fontSize: 12.5,
+                                            fontWeight: FontWeight.w700,
+                                            color: RideLinkTheme.textPrimary,
+                                          ),
+                                        ),
+                                      ],
+                                    ),
+                                  ),
+                                  IconButton(
+                                    visualDensity: VisualDensity.compact,
+                                    tooltip: 'Play / Pause Music',
+                                    onPressed: () => viewModel
+                                        .sendMusicMediaAction('play_pause'),
+                                    icon: Icon(
+                                      viewModel.audioSharingState.isMusicActive
+                                          ? Icons.pause_circle_filled_rounded
+                                          : Icons.play_circle_filled_rounded,
+                                      color: RideLinkTheme.accentAmber,
+                                      size: 26,
+                                    ),
+                                  ),
+                                  const Icon(
+                                    Icons.chevron_right_rounded,
+                                    size: 16,
+                                    color: RideLinkTheme.textSecondary,
+                                  ),
+                                ],
+                              ),
+                            ),
+                          ),
                         ],
                       ),
                     ),
@@ -620,6 +692,18 @@ class _IntercomViewState extends State<IntercomView> {
         borderRadius: BorderRadius.vertical(top: Radius.circular(28)),
       ),
       builder: (_) => AddMembersSheet(viewModel: widget.viewModel),
+    );
+  }
+
+  void _openAudioSharingSheet(BuildContext context) {
+    showModalBottomSheet<void>(
+      context: context,
+      isScrollControlled: true,
+      backgroundColor: RideLinkTheme.surfaceElevated,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
+      ),
+      builder: (_) => AudioSharingSheet(viewModel: widget.viewModel),
     );
   }
 

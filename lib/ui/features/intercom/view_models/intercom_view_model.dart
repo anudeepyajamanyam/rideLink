@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'package:flutter/foundation.dart';
 import '../../../../data/repositories/ride_repository.dart';
+import '../../../../data/services/audio_sharing_service.dart';
 import '../../../../data/services/bluetooth_audio_service.dart';
 import '../../../../data/services/deep_link_service.dart';
 import '../../../../data/services/network_resilience_service.dart';
@@ -16,11 +17,14 @@ class IntercomViewModel extends ChangeNotifier {
     required WebRtcIntercomService webrtcService,
     required NetworkResilienceService networkService,
     DeepLinkService? deepLinkService,
+    AudioSharingService? audioSharingService,
   })  : _rideRepository = rideRepository,
         _bluetoothService = bluetoothService,
         _webrtcService = webrtcService,
         _networkService = networkService,
-        _deepLinkService = deepLinkService ?? AppLinksDeepLinkService() {
+        _deepLinkService = deepLinkService ?? AppLinksDeepLinkService(),
+        _audioSharingService =
+            audioSharingService ?? AndroidAudioSharingService() {
     _init();
   }
 
@@ -29,6 +33,7 @@ class IntercomViewModel extends ChangeNotifier {
   final WebRtcIntercomService _webrtcService;
   final NetworkResilienceService _networkService;
   final DeepLinkService _deepLinkService;
+  final AudioSharingService _audioSharingService;
 
   StreamSubscription<RideGroup?>? _groupSub;
   StreamSubscription<List<Rider>>? _membersSub;
@@ -68,6 +73,7 @@ class IntercomViewModel extends ChangeNotifier {
   String? get statusMessage => _statusMessage;
 
   bool get isFirebaseBacked => _rideRepository.isFirebaseBacked;
+  AudioSharingState get audioSharingState => _audioSharingService.state;
   NetworkMode get networkMode => _networkService.selectedMode;
   SignalQuality get signalQuality => _networkService.signalQuality;
   int get bitrateKbps => _networkService.estimatedBitrateKbps;
@@ -75,7 +81,9 @@ class IntercomViewModel extends ChangeNotifier {
 
   void _init() {
     _networkService.addListener(notifyListeners);
+    _audioSharingService.addListener(notifyListeners);
     _networkService.startMonitoring();
+    _audioSharingService.refreshMediaState();
 
     _pingSub = _networkService.incomingPings.listen((ping) {
       _recentPings.insert(0, ping);
@@ -89,6 +97,7 @@ class IntercomViewModel extends ChangeNotifier {
         _membersSub?.cancel();
         _membersSub = _rideRepository.watchMembers(group.id).listen((list) {
           _members = list;
+          _syncVoiceDucking();
           notifyListeners();
         });
       }
@@ -228,8 +237,12 @@ class IntercomViewModel extends ChangeNotifier {
         selfUid: _rideRepository.currentUserId,
         peerUids: currentGroup.memberIds,
       );
+      if (_audioSharingService.state.multitaskingEnabled) {
+        await _audioSharingService.setMultitasking(true);
+      }
       _isVoiceRoomActive = true;
       _webrtcService.setMicMuted(!_isOpenMic);
+      _syncVoiceDucking();
       _statusMessage = _networkService.signalQuality == SignalQuality.offline
           ? 'Local Mesh voice ready'
           : 'Live on ${currentGroup.name}';
@@ -241,6 +254,7 @@ class IntercomViewModel extends ChangeNotifier {
     _isOpenMic = !_isOpenMic;
     final speaking = _isOpenMic || _isPttPressed;
     _webrtcService.setMicMuted(!speaking);
+    _syncVoiceDucking();
     final currentGroup = _group;
     if (currentGroup != null) {
       await _rideRepository.updateSelfState(
@@ -257,6 +271,7 @@ class IntercomViewModel extends ChangeNotifier {
     _isPttPressed = pressed;
     final speaking = _isOpenMic || _isPttPressed;
     _webrtcService.setMicMuted(!speaking);
+    _syncVoiceDucking();
     final currentGroup = _group;
     if (currentGroup != null) {
       await _rideRepository.updateSelfState(
@@ -359,9 +374,58 @@ class IntercomViewModel extends ChangeNotifier {
     notifyListeners();
   }
 
+  void _syncVoiceDucking() {
+    final someoneSpeaking = _isVoiceRoomActive &&
+        (_isPttPressed ||
+            _isOpenMic ||
+            _members.any((m) => m.isSpeaking && !m.isMuted));
+    _audioSharingService.onVoiceActivityChanged(someoneSpeaking);
+  }
+
+  Future<void> setAudioMultitasking(bool enabled) async {
+    await _audioSharingService.setMultitasking(enabled);
+    _statusMessage = enabled
+        ? 'Talk + Music Multitasking ON'
+        : 'Talk + Music Multitasking OFF';
+    notifyListeners();
+  }
+
+  Future<void> setAutoDuckMusic(bool enabled, {int? duckPercent}) async {
+    await _audioSharingService.setAutoDuck(enabled, duckPercent: duckPercent);
+  }
+
+  Future<void> togglePackAudioSharing(
+    bool enabled, {
+    String? vibeLabel,
+  }) async {
+    final self = _members.where((m) => m.isCurrentUser).firstOrNull;
+    final dj = self?.displayName ?? 'You';
+    await _audioSharingService.setShareWithPack(
+      enabled,
+      djName: dj,
+      vibeLabel: vibeLabel,
+    );
+    if (enabled && _group != null) {
+      final label = vibeLabel ?? _audioSharingService.state.sharedVibeLabel;
+      await sendQuickPing('🎵 Audio Share: $label');
+    } else {
+      _statusMessage = 'Pack Audio Sharing stopped';
+      notifyListeners();
+    }
+  }
+
+  Future<void> sendMusicMediaAction(String action) async {
+    await _audioSharingService.sendMediaAction(action);
+  }
+
+  Future<void> refreshMediaPlaybackState() async {
+    await _audioSharingService.refreshMediaState();
+  }
+
   @override
   void dispose() {
     _networkService.removeListener(notifyListeners);
+    _audioSharingService.removeListener(notifyListeners);
     _pingSub?.cancel();
     _groupSub?.cancel();
     _membersSub?.cancel();
