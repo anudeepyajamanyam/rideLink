@@ -24,61 +24,69 @@ import io.flutter.plugin.common.MethodChannel
 
 class MainActivity : FlutterActivity() {
     private val channelName = "com.ridelink.ridelink/audio"
+    private val cockpitAudioChannel = "com.ridercomms/audio_router"
     private var savedMusicVolume: Int? = null
     private var isMusicDucked = false
     private var mixFocusRequest: AudioFocusRequest? = null
 
     override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
         super.configureFlutterEngine(flutterEngine)
-        MethodChannel(flutterEngine.dartExecutor.binaryMessenger, channelName)
-            .setMethodCallHandler { call, result ->
-                when (call.method) {
-                    "getConnectedHeadsets" -> result.success(getConnectedAudioDevices())
-                    "routeToBluetooth" -> {
-                        val enable = call.argument<Boolean>("enable") ?: true
-                        result.success(setBluetoothAudioRouting(enable))
-                    }
-                    "getNetworkStatus" -> result.success(getNetworkStatus())
-                    "sendEmergencySms" -> {
-                        val recipients = call.argument<List<String>>("recipients") ?: emptyList()
-                        val message = call.argument<String>("message") ?: ""
-                        result.success(sendEmergencySms(recipients, message))
-                    }
-                    "startForegroundRideService" -> {
-                        val rideName = call.argument<String>("rideName") ?: "Group Ride"
-                        result.success(startForegroundRideService(rideName))
-                    }
-                    "stopForegroundRideService" -> {
-                        result.success(stopForegroundRideService())
-                    }
-                    "isIgnoringBatteryOptimizations" -> {
-                        result.success(isIgnoringBatteryOptimizations())
-                    }
-                    "requestBatteryOptimizationExemption" -> {
-                        result.success(requestBatteryOptimizationExemption())
-                    }
-                    "openBluetoothSettings" -> {
-                        result.success(openBluetoothSettings())
-                    }
-                    "setAudioMultitasking" -> {
-                        val enable = call.argument<Boolean>("enable") ?: false
-                        result.success(setAudioMultitasking(enable))
-                    }
-                    "setMusicDucking" -> {
-                        val duck = call.argument<Boolean>("duck") ?: false
-                        val duckPercent = call.argument<Int>("duckPercent") ?: 25
-                        result.success(setMusicDucking(duck, duckPercent))
-                    }
-                    "getMediaPlaybackState" -> {
-                        result.success(getMediaPlaybackState())
-                    }
-                    "sendMediaKey" -> {
-                        val action = call.argument<String>("action") ?: "play_pause"
-                        result.success(sendMediaKey(action))
-                    }
-                    else -> result.notImplemented()
+        val handler = MethodChannel.MethodCallHandler { call, result ->
+            when (call.method) {
+                "getConnectedHeadsets" -> result.success(getConnectedAudioDevices())
+                "routeToBluetooth" -> {
+                    val enable = call.argument<Boolean>("enable") ?: true
+                    result.success(setBluetoothAudioRouting(enable))
                 }
+                "setSpeakerphoneOn" -> {
+                    val enable = call.argument<Boolean>("enable") ?: true
+                    result.success(setSpeakerphoneRouting(enable))
+                }
+                "getNetworkStatus" -> result.success(getNetworkStatus())
+                "sendEmergencySms" -> {
+                    val recipients = call.argument<List<String>>("recipients") ?: emptyList()
+                    val message = call.argument<String>("message") ?: ""
+                    result.success(sendEmergencySms(recipients, message))
+                }
+                "startForegroundRideService" -> {
+                    val rideName = call.argument<String>("rideName") ?: "Group Ride"
+                    result.success(startForegroundRideService(rideName))
+                }
+                "stopForegroundRideService" -> {
+                    result.success(stopForegroundRideService())
+                }
+                "isIgnoringBatteryOptimizations" -> {
+                    result.success(isIgnoringBatteryOptimizations())
+                }
+                "requestBatteryOptimizationExemption" -> {
+                    result.success(requestBatteryOptimizationExemption())
+                }
+                "openBluetoothSettings" -> {
+                    result.success(openBluetoothSettings())
+                }
+                "setAudioMultitasking" -> {
+                    val enable = call.argument<Boolean>("enable") ?: false
+                    result.success(setAudioMultitasking(enable))
+                }
+                "setMusicDucking" -> {
+                    val duck = call.argument<Boolean>("duck") ?: false
+                    val duckPercent = call.argument<Int>("duckPercent") ?: 25
+                    result.success(setMusicDucking(duck, duckPercent))
+                }
+                "getMediaPlaybackState" -> {
+                    result.success(getMediaPlaybackState())
+                }
+                "sendMediaKey" -> {
+                    val action = call.argument<String>("action") ?: "play_pause"
+                    result.success(sendMediaKey(action))
+                }
+                else -> result.notImplemented()
             }
+        }
+        MethodChannel(flutterEngine.dartExecutor.binaryMessenger, channelName)
+            .setMethodCallHandler(handler)
+        MethodChannel(flutterEngine.dartExecutor.binaryMessenger, cockpitAudioChannel)
+            .setMethodCallHandler(handler)
     }
 
     private fun getConnectedAudioDevices(): List<Map<String, Any>> {
@@ -145,6 +153,28 @@ class MainActivity : FlutterActivity() {
         }
 
         return devices.distinctBy { it["name"] }
+    }
+
+    @Suppress("DEPRECATION")
+    private fun setSpeakerphoneRouting(enable: Boolean): Boolean {
+        val audioManager = getSystemService(Context.AUDIO_SERVICE) as AudioManager
+        return try {
+            audioManager.mode = AudioManager.MODE_IN_COMMUNICATION
+            if (enable) {
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+                    audioManager.clearCommunicationDevice()
+                } else {
+                    audioManager.stopBluetoothSco()
+                    audioManager.isBluetoothScoOn = false
+                }
+                audioManager.isSpeakerphoneOn = true
+            } else {
+                audioManager.isSpeakerphoneOn = false
+            }
+            true
+        } catch (_: Exception) {
+            false
+        }
     }
 
     @Suppress("DEPRECATION")

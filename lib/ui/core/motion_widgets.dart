@@ -384,8 +384,10 @@ class FloatingPillNav extends StatelessWidget {
 
   static const _items = [
     (icon: Icons.mic_rounded, label: 'Intercom'),
+    (icon: Icons.two_wheeler_rounded, label: 'Cockpit'),
     (icon: Icons.location_on_outlined, label: 'Map'),
     (icon: Icons.account_balance_wallet_outlined, label: 'Split'),
+    (icon: Icons.person_outline_rounded, label: 'Profile'),
   ];
 
   @override

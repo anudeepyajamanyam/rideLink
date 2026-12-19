@@ -14,6 +14,12 @@ import 'data/services/network_resilience_service.dart';
 import 'data/services/sos_service.dart';
 import 'data/services/webrtc_intercom_service.dart';
 import 'domain/models/rider_profile.dart';
+import 'services/audio_router_service.dart';
+import 'services/auth_service.dart';
+import 'services/overpass_pitstop_service.dart';
+import 'services/room_sync_service.dart';
+import 'services/voice_announcer_service.dart';
+import 'ui/cockpit/rider_cockpit_screen.dart';
 import 'ui/core/motion_widgets.dart';
 import 'ui/core/theme.dart';
 import 'ui/features/expenses/view_models/expenses_view_model.dart';
@@ -22,6 +28,7 @@ import 'ui/features/intercom/view_models/intercom_view_model.dart';
 import 'ui/features/intercom/views/intercom_view.dart';
 import 'ui/features/intercom/views/ride_mode_overlay.dart';
 import 'ui/features/onboarding/onboarding_view.dart';
+import 'ui/features/profile/profile_view.dart';
 import 'ui/features/tracking/view_models/tracking_view_model.dart';
 import 'ui/features/tracking/views/tracking_view.dart';
 
@@ -147,6 +154,11 @@ class _RideLinkShellState extends State<RideLinkShell> {
   late final IntercomViewModel _intercomVm;
   late final TrackingViewModel _trackingVm;
   late final ExpensesViewModel _expensesVm;
+  late final AudioRouterService _audioRouterService;
+  late final VoiceAnnouncerService _voiceAnnouncerService;
+  late final OverpassPitstopService _overpassPitstopService;
+  late final RoomSyncService _roomSyncService;
+  late final RiderAuthService _authService;
   StreamSubscription<String>? _deepLinkSub;
 
   @override
@@ -177,6 +189,21 @@ class _RideLinkShellState extends State<RideLinkShell> {
     _expensesVm = ExpensesViewModel(
       rideRepository: widget.rideRepository,
     );
+    _audioRouterService = AudioRouterService();
+    _voiceAnnouncerService = VoiceAnnouncerService();
+    _overpassPitstopService = OverpassPitstopService();
+    _roomSyncService = RoomSyncService(
+      rideRepository: widget.rideRepository,
+      webrtcService: widget.webrtcService,
+      networkService: _networkService,
+      locationService: LocationService(),
+      audioRouter: _audioRouterService,
+      voiceAnnouncer: _voiceAnnouncerService,
+    );
+    _authService = AppRiderAuthService(
+      firebaseAuth:
+          widget.rideRepository.isFirebaseBacked ? FirebaseAuth.instance : null,
+    )..initialize();
 
     _deepLinkSub = _deepLinkService.incomingRoomCodes.listen((code) {
       _intercomVm.joinRideByCode(
@@ -193,6 +220,9 @@ class _RideLinkShellState extends State<RideLinkShell> {
   @override
   void dispose() {
     _deepLinkSub?.cancel();
+    _authService.dispose();
+    _roomSyncService.dispose();
+    _audioRouterService.dispose();
     _intercomVm.dispose();
     _trackingVm.dispose();
     _expensesVm.dispose();
@@ -229,8 +259,26 @@ class _RideLinkShellState extends State<RideLinkShell> {
           _profileRepo.save(p);
         },
       ),
-      TrackingView(key: const ValueKey(1), viewModel: _trackingVm),
-      ExpensesView(key: const ValueKey(2), viewModel: _expensesVm),
+      RiderCockpitScreen(
+        key: const ValueKey(1),
+        roomSync: _roomSyncService,
+        overpassService: _overpassPitstopService,
+        onCreateOrJoinRoom: () => setState(() => _selectedIndex = 0),
+      ),
+      TrackingView(key: const ValueKey(2), viewModel: _trackingVm),
+      ExpensesView(key: const ValueKey(3), viewModel: _expensesVm),
+      ProfileView(
+        key: const ValueKey(4),
+        authService: _authService,
+        riderProfile: _riderProfile,
+        onProfileUpdated: (p) {
+          setState(() => _riderProfile = p);
+          _profileRepo.save(p);
+        },
+        audioRouter: _audioRouterService,
+        emergencyCardRepository: _emergencyCardRepo,
+        onToggleTheme: widget.onToggleTheme,
+      ),
     ];
 
     return Scaffold(
