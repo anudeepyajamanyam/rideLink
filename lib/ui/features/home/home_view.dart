@@ -2,7 +2,6 @@ import 'package:flutter/material.dart';
 import '../../../data/services/emergency_card_repository.dart';
 import '../../../data/services/garage_repository.dart';
 import '../../../data/services/network_resilience_service.dart';
-import '../../../domain/models/emergency_card.dart';
 import '../../../domain/models/ride_group.dart';
 import '../../../domain/models/rider_profile.dart';
 import '../../../services/audio_router_service.dart';
@@ -19,10 +18,14 @@ class HomeView extends StatefulWidget {
     required this.onStartRide,
     required this.onOpenIntercom,
     required this.onOpenMap,
+    required this.onOpenExpenses,
     required this.onOpenProfile,
     required this.onOpenSafety,
     this.onCreateRide,
+    this.onFuelAlert,
+    this.onPitStop,
     this.activeGroup,
+    this.memberCount = 0,
   });
 
   final RiderProfile riderProfile;
@@ -32,10 +35,14 @@ class HomeView extends StatefulWidget {
   final VoidCallback onStartRide;
   final VoidCallback onOpenIntercom;
   final VoidCallback onOpenMap;
+  final VoidCallback onOpenExpenses;
   final VoidCallback onOpenProfile;
   final VoidCallback onOpenSafety;
   final VoidCallback? onCreateRide;
+  final VoidCallback? onFuelAlert;
+  final VoidCallback? onPitStop;
   final RideGroup? activeGroup;
+  final int memberCount;
 
   @override
   State<HomeView> createState() => _HomeViewState();
@@ -43,18 +50,6 @@ class HomeView extends StatefulWidget {
 
 class _HomeViewState extends State<HomeView> {
   final _garageRepo = DemoGarageRepository();
-  EmergencyCard? _emergencyCard;
-
-  @override
-  void initState() {
-    super.initState();
-    _loadCard();
-  }
-
-  Future<void> _loadCard() async {
-    final c = await widget.emergencyCardRepository.loadCard();
-    if (mounted) setState(() => _emergencyCard = c);
-  }
 
   @override
   void dispose() {
@@ -71,62 +66,79 @@ class _HomeViewState extends State<HomeView> {
         _garageRepo,
       ]),
       builder: (context, _) {
-        final headset = widget.audioRouter.savedHeadset;
         final isOffline =
             widget.networkService.signalQuality == SignalQuality.offline;
-        final contactsCount = _emergencyCard?.contacts.length ?? 0;
-        final expiringDocs =
-            _garageRepo.documents.where((d) => d.isExpiringSoon()).length;
         final upcoming = _garageRepo.scheduledRides.firstOrNull;
+        final headset = widget.audioRouter.savedHeadset;
 
         return Scaffold(
+          backgroundColor: RideLinkTheme.midnight,
           body: SafeArea(
             bottom: false,
             child: ListView(
-              padding: const EdgeInsets.fromLTRB(20, 14, 20, 28),
+              padding: const EdgeInsets.fromLTRB(18, 12, 18, 28),
               children: [
-                // Greeting + Avatar + Safety Entry
+                // Top Header: RideLink Logo + Bell + Top-Right Profile Avatar
                 Row(
                   children: [
-                    Expanded(
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Text(
-                            'Hello, ${widget.riderProfile.name}',
-                            style: Theme.of(context).textTheme.headlineMedium,
-                          ),
-                          const SizedBox(height: 2),
-                          Text(
-                            widget.riderProfile.fullBikeName,
-                            style: Theme.of(context).textTheme.bodySmall,
-                          ),
-                        ],
+                    Container(
+                      width: 36,
+                      height: 36,
+                      decoration: BoxDecoration(
+                        color: RideLinkTheme.brandOrange,
+                        borderRadius: BorderRadius.circular(10),
+                      ),
+                      child: const Icon(
+                        Icons.two_wheeler_rounded,
+                        color: RideLinkTheme.white,
+                        size: 20,
                       ),
                     ),
-                    IconButton.filledTonal(
-                      tooltip: 'Safety Centre & SOS',
+                    const SizedBox(width: 10),
+                    const Expanded(
+                      child: Text(
+                        'RideLink',
+                        style: TextStyle(
+                          fontSize: 22,
+                          fontWeight: FontWeight.w800,
+                          color: RideLinkTheme.white,
+                          letterSpacing: -0.5,
+                        ),
+                      ),
+                    ),
+                    IconButton(
+                      tooltip: 'Safety & Alerts',
                       onPressed: widget.onOpenSafety,
-                      style: IconButton.styleFrom(
-                        backgroundColor:
-                            RideLinkTheme.emergencyRed.withValues(alpha: 0.14),
-                        foregroundColor: RideLinkTheme.emergencyRed,
+                      icon: const Icon(
+                        Icons.notifications_none_rounded,
+                        color: RideLinkTheme.white,
                       ),
-                      icon: const Icon(Icons.shield_rounded),
                     ),
-                    const SizedBox(width: 8),
-                    GestureDetector(
+                    const SizedBox(width: 4),
+                    InkWell(
+                      borderRadius: BorderRadius.circular(999),
                       onTap: widget.onOpenProfile,
-                      child: CircleAvatar(
-                        radius: 22,
-                        backgroundColor: RideLinkTheme.brandOrange,
-                        child: Text(
-                          widget.riderProfile.name.isNotEmpty
-                              ? widget.riderProfile.name[0].toUpperCase()
-                              : 'R',
-                          style: const TextStyle(
-                            color: RideLinkTheme.white,
-                            fontWeight: FontWeight.w700,
+                      child: Container(
+                        padding: const EdgeInsets.all(2),
+                        decoration: BoxDecoration(
+                          shape: BoxShape.circle,
+                          border: Border.all(
+                            color: RideLinkTheme.brandOrange,
+                            width: 1.6,
+                          ),
+                        ),
+                        child: CircleAvatar(
+                          radius: 17,
+                          backgroundColor: RideLinkTheme.midnightElevated,
+                          child: Text(
+                            widget.riderProfile.name.isNotEmpty
+                                ? widget.riderProfile.name[0].toUpperCase()
+                                : 'R',
+                            style: const TextStyle(
+                              color: RideLinkTheme.white,
+                              fontWeight: FontWeight.w700,
+                              fontSize: 13,
+                            ),
                           ),
                         ),
                       ),
@@ -137,195 +149,213 @@ class _HomeViewState extends State<HomeView> {
 
                 if (isOffline) ...[
                   const RideLinkOfflineBanner(),
-                  const SizedBox(height: 14),
+                  const SizedBox(height: 12),
                 ],
 
-                // Main Hero: Active Group or Start Ride CTA
+                // Crew / Active Ride Banner Card
                 Container(
-                  padding: const EdgeInsets.all(18),
+                  padding: const EdgeInsets.all(14),
                   decoration: BoxDecoration(
-                    color: RideLinkTheme.midnight,
-                    borderRadius: BorderRadius.circular(22),
+                    color: RideLinkTheme.midnightSurface,
+                    borderRadius: BorderRadius.circular(18),
+                    border: Border.all(color: RideLinkTheme.hairlineDark),
                   ),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
+                  child: Row(
                     children: [
-                      Row(
-                        children: [
-                          RideLinkStatusPill(
-                            label: widget.activeGroup != null
-                                ? 'Room ${widget.activeGroup!.code} Active'
-                                : 'Ready for Ride',
-                            icon: Icons.two_wheeler_rounded,
-                            tone: widget.activeGroup != null
-                                ? RideLinkStatusTone.success
-                                : RideLinkStatusTone.brand,
-                          ),
-                          const Spacer(),
-                          Text(
-                            headset != null ? headset.name : 'Phone Audio',
-                            style: const TextStyle(
-                              fontSize: 12,
-                              color: Color(0xFF94A3B8),
-                              fontWeight: FontWeight.w600,
-                            ),
-                          ),
-                        ],
-                      ),
-                      const SizedBox(height: 14),
-                      Text(
-                        widget.activeGroup?.name ?? 'Launch Riding Cockpit',
-                        style: const TextStyle(
-                          fontSize: 20,
-                          fontWeight: FontWeight.w700,
-                          color: RideLinkTheme.white,
+                      Container(
+                        width: 46,
+                        height: 46,
+                        decoration: BoxDecoration(
+                          color: RideLinkTheme.midnightElevated,
+                          borderRadius: BorderRadius.circular(12),
                         ),
-                      ),
-                      const SizedBox(height: 4),
-                      const Text(
-                        'Full-screen live GPS map, hands-free VOX intercom, and one-tap fuel & pit alerts.',
-                        style: TextStyle(
-                          fontSize: 13,
-                          color: Color(0xFF94A3B8),
-                        ),
-                      ),
-                      const SizedBox(height: 16),
-                      SizedBox(
-                        width: double.infinity,
-                        height: 56,
-                        child: FilledButton.icon(
-                          onPressed: widget.onStartRide,
-                          icon: const Icon(Icons.navigation_rounded),
-                          label: const Text('Start Ride'),
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-                const SizedBox(height: 16),
-
-                // Quick Actions Row (Create / Intercom / Live Map / Safety)
-                Row(
-                  children: [
-                    if (widget.onCreateRide != null) ...[
-                      Expanded(
-                        child: _QuickActionCard(
-                          icon: Icons.add_circle_outline_rounded,
-                          label: 'Create Ride',
-                          accent: RideLinkTheme.brandOrange,
-                          onTap: widget.onCreateRide!,
-                        ),
-                      ),
-                      const SizedBox(width: 8),
-                    ],
-                    Expanded(
-                      child: _QuickActionCard(
-                        icon: Icons.mic_rounded,
-                        label: 'Intercom',
-                        onTap: widget.onOpenIntercom,
-                      ),
-                    ),
-                    const SizedBox(width: 8),
-                    Expanded(
-                      child: _QuickActionCard(
-                        icon: Icons.map_rounded,
-                        label: 'Live Map',
-                        onTap: widget.onOpenMap,
-                      ),
-                    ),
-                    const SizedBox(width: 8),
-                    Expanded(
-                      child: _QuickActionCard(
-                        icon: Icons.sos_rounded,
-                        label: 'Safety',
-                        accent: RideLinkTheme.emergencyRed,
-                        onTap: widget.onOpenSafety,
-                      ),
-                    ),
-                  ],
-                ),
-                const SizedBox(height: 16),
-
-                // Ride Readiness Card
-                Card(
-                  child: Padding(
-                    padding: const EdgeInsets.all(16),
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(
-                          'Ride Readiness',
-                          style: Theme.of(context).textTheme.titleMedium,
-                        ),
-                        const SizedBox(height: 12),
-                        _ReadinessRow(
-                          icon: Icons.headphones_rounded,
-                          title: 'Helmet Headset',
-                          status: headset != null
-                              ? '${headset.name} saved'
-                              : 'Not paired (Speaker fallback)',
-                          ok: headset != null,
-                          onTap: widget.onOpenIntercom,
-                        ),
-                        const Divider(height: 18),
-                        _ReadinessRow(
-                          icon: Icons.medical_services_rounded,
-                          title: 'Emergency Contacts',
-                          status: contactsCount > 0
-                              ? '$contactsCount contact(s) ready'
-                              : 'Add an emergency contact',
-                          ok: contactsCount > 0,
-                          onTap: widget.onOpenProfile,
-                        ),
-                        const Divider(height: 18),
-                        _ReadinessRow(
-                          icon: Icons.description_rounded,
-                          title: 'Bike Documents',
-                          status: expiringDocs > 0
-                              ? '$expiringDocs document expiring soon'
-                              : 'All documents valid',
-                          ok: expiringDocs == 0,
-                          onTap: widget.onOpenProfile,
-                        ),
-                      ],
-                    ),
-                  ),
-                ),
-                const SizedBox(height: 16),
-
-                // Upcoming Ride Card
-                if (upcoming != null)
-                  Card(
-                    child: ListTile(
-                      contentPadding: const EdgeInsets.all(14),
-                      leading: CircleAvatar(
-                        backgroundColor: RideLinkTheme.accentSoft,
                         child: const Icon(
-                          Icons.event_available_rounded,
+                          Icons.groups_rounded,
                           color: RideLinkTheme.brandOrange,
                         ),
                       ),
-                      title: Text(
-                        upcoming.title,
-                        style: const TextStyle(fontWeight: FontWeight.w700),
+                      const SizedBox(width: 12),
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(
+                              widget.activeGroup?.name ??
+                                  widget.riderProfile.fullBikeName,
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: const TextStyle(
+                                color: RideLinkTheme.white,
+                                fontSize: 15,
+                                fontWeight: FontWeight.w700,
+                              ),
+                            ),
+                            const SizedBox(height: 2),
+                            Text(
+                              widget.activeGroup != null
+                                  ? '${widget.memberCount} Riders · Code ${widget.activeGroup!.code}'
+                                  : headset != null
+                                      ? 'Headset: ${headset.name}'
+                                      : 'Tap + to create or join a ride crew',
+                              style: const TextStyle(
+                                color: Color(0xFF94A3B8),
+                                fontSize: 12,
+                              ),
+                            ),
+                          ],
+                        ),
                       ),
-                      subtitle: Text(
-                        '${upcoming.rsvpCount} riders going · ${upcoming.meetPoint}',
+                      IconButton.filled(
+                        onPressed: widget.onCreateRide ?? widget.onOpenIntercom,
+                        style: IconButton.styleFrom(
+                          backgroundColor: RideLinkTheme.brandOrange,
+                          foregroundColor: RideLinkTheme.white,
+                        ),
+                        icon: Icon(
+                          widget.activeGroup != null
+                              ? Icons.ios_share_rounded
+                              : Icons.add_rounded,
+                          size: 18,
+                        ),
                       ),
-                      trailing: FilledButton.tonal(
-                        onPressed: () => _garageRepo.toggleRsvp(upcoming.id),
-                        child: Text(upcoming.isGoing ? 'Joined' : 'RSVP'),
+                    ],
+                  ),
+                ),
+                const SizedBox(height: 12),
+
+                // Primary CTA: Start Ride
+                SizedBox(
+                  width: double.infinity,
+                  height: 54,
+                  child: FilledButton(
+                    onPressed: widget.onStartRide,
+                    child: const Text(
+                      'Start Ride',
+                      style: TextStyle(
+                        fontSize: 16,
+                        fontWeight: FontWeight.w700,
                       ),
                     ),
-                  )
-                else
-                  RideLinkStateBox(
-                    icon: Icons.event_note_rounded,
-                    title: 'No upcoming rides scheduled',
-                    subtitle:
-                        'Create a voice room in Intercom or plan a route on the Map.',
-                    actionLabel: 'Open Intercom',
-                    onAction: widget.onOpenIntercom,
+                  ),
+                ),
+                const SizedBox(height: 16),
+
+                // 2x3 Action Grid (Matches Screen 5 in Reference Image)
+                GridView.count(
+                  crossAxisCount: 3,
+                  shrinkWrap: true,
+                  physics: const NeverScrollableScrollPhysics(),
+                  mainAxisSpacing: 10,
+                  crossAxisSpacing: 10,
+                  childAspectRatio: 1.05,
+                  children: [
+                    _DarkHomeTile(
+                      icon: Icons.map_rounded,
+                      label: 'Live Map',
+                      onTap: widget.onOpenMap,
+                    ),
+                    _DarkHomeTile(
+                      icon: Icons.mic_rounded,
+                      label: 'Intercom',
+                      onTap: widget.onOpenIntercom,
+                    ),
+                    _DarkHomeTile(
+                      icon: Icons.local_cafe_rounded,
+                      label: 'Pit Stop',
+                      iconColor: RideLinkTheme.warningAmber,
+                      onTap: widget.onPitStop ?? widget.onStartRide,
+                    ),
+                    _DarkHomeTile(
+                      icon: Icons.local_gas_station_rounded,
+                      label: 'Fuel Alert',
+                      iconColor: RideLinkTheme.brandOrange,
+                      onTap: widget.onFuelAlert ?? widget.onStartRide,
+                    ),
+                    _DarkHomeTile(
+                      icon: Icons.account_balance_wallet_rounded,
+                      label: 'Split Expenses',
+                      iconColor: RideLinkTheme.successGreen,
+                      onTap: widget.onOpenExpenses,
+                    ),
+                    _DarkHomeTile(
+                      icon: Icons.shield_rounded,
+                      label: 'Safety',
+                      iconColor: RideLinkTheme.emergencyRed,
+                      onTap: widget.onOpenSafety,
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 18),
+
+                // Upcoming Ride Section
+                const Text(
+                  'Upcoming Ride',
+                  style: TextStyle(
+                    fontSize: 16,
+                    fontWeight: FontWeight.w700,
+                    color: RideLinkTheme.white,
+                  ),
+                ),
+                const SizedBox(height: 10),
+                if (upcoming != null)
+                  Container(
+                    padding: const EdgeInsets.all(14),
+                    decoration: BoxDecoration(
+                      color: RideLinkTheme.midnightSurface,
+                      borderRadius: BorderRadius.circular(18),
+                      border: Border.all(color: RideLinkTheme.hairlineDark),
+                    ),
+                    child: Row(
+                      children: [
+                        Container(
+                          width: 48,
+                          height: 48,
+                          decoration: BoxDecoration(
+                            color: RideLinkTheme.midnightElevated,
+                            borderRadius: BorderRadius.circular(12),
+                          ),
+                          child: const Icon(
+                            Icons.landscape_rounded,
+                            color: RideLinkTheme.brandOrange,
+                          ),
+                        ),
+                        const SizedBox(width: 12),
+                        Expanded(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Text(
+                                upcoming.title,
+                                style: const TextStyle(
+                                  color: RideLinkTheme.white,
+                                  fontWeight: FontWeight.w700,
+                                  fontSize: 14.5,
+                                ),
+                              ),
+                              const SizedBox(height: 2),
+                              Text(
+                                '${upcoming.meetPoint} · ${upcoming.rsvpCount} going',
+                                style: const TextStyle(
+                                  color: Color(0xFF94A3B8),
+                                  fontSize: 12,
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                        TextButton(
+                          onPressed: () => _garageRepo.toggleRsvp(upcoming.id),
+                          child: Text(
+                            upcoming.isGoing ? 'Joined' : 'View Details ›',
+                            style: const TextStyle(
+                              color: RideLinkTheme.brandOrange,
+                              fontWeight: FontWeight.w700,
+                              fontSize: 12.5,
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
                   ),
               ],
             ),
@@ -336,98 +366,56 @@ class _HomeViewState extends State<HomeView> {
   }
 }
 
-class _QuickActionCard extends StatelessWidget {
-  const _QuickActionCard({
+class _DarkHomeTile extends StatelessWidget {
+  const _DarkHomeTile({
     required this.icon,
     required this.label,
     required this.onTap,
-    this.accent = RideLinkTheme.deepNavy,
+    this.iconColor = RideLinkTheme.white,
   });
 
   final IconData icon;
   final String label;
   final VoidCallback onTap;
-  final Color accent;
+  final Color iconColor;
 
   @override
   Widget build(BuildContext context) {
-    return Card(
+    return Material(
+      color: RideLinkTheme.midnightSurface,
+      borderRadius: BorderRadius.circular(18),
       child: InkWell(
-        borderRadius: BorderRadius.circular(20),
+        borderRadius: BorderRadius.circular(18),
         onTap: onTap,
         child: Container(
-          constraints: const BoxConstraints(minHeight: 74),
-          padding: const EdgeInsets.symmetric(vertical: 12, horizontal: 8),
+          decoration: BoxDecoration(
+            borderRadius: BorderRadius.circular(18),
+            border: Border.all(color: RideLinkTheme.hairlineDark),
+          ),
+          padding: const EdgeInsets.all(10),
           child: Column(
             mainAxisAlignment: MainAxisAlignment.center,
             children: [
-              Icon(icon, color: accent, size: 24),
-              const SizedBox(height: 6),
+              CircleAvatar(
+                radius: 20,
+                backgroundColor: RideLinkTheme.midnightElevated,
+                child: Icon(icon, color: iconColor, size: 20),
+              ),
+              const SizedBox(height: 8),
               Text(
                 label,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                textAlign: TextAlign.center,
                 style: const TextStyle(
-                  fontSize: 12.5,
+                  color: RideLinkTheme.white,
+                  fontSize: 12,
                   fontWeight: FontWeight.w600,
                 ),
               ),
             ],
           ),
         ),
-      ),
-    );
-  }
-}
-
-class _ReadinessRow extends StatelessWidget {
-  const _ReadinessRow({
-    required this.icon,
-    required this.title,
-    required this.status,
-    required this.ok,
-    required this.onTap,
-  });
-
-  final IconData icon;
-  final String title;
-  final String status;
-  final bool ok;
-  final VoidCallback onTap;
-
-  @override
-  Widget build(BuildContext context) {
-    return InkWell(
-      onTap: onTap,
-      child: Row(
-        children: [
-          Icon(
-            icon,
-            size: 20,
-            color: ok ? RideLinkTheme.successGreen : RideLinkTheme.warningAmber,
-          ),
-          const SizedBox(width: 12),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  title,
-                  style: const TextStyle(
-                    fontSize: 13.5,
-                    fontWeight: FontWeight.w600,
-                  ),
-                ),
-                Text(
-                  status,
-                  style: const TextStyle(
-                    fontSize: 12,
-                    color: RideLinkTheme.slate,
-                  ),
-                ),
-              ],
-            ),
-          ),
-          const Icon(Icons.chevron_right_rounded, color: RideLinkTheme.slate),
-        ],
       ),
     );
   }

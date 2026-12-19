@@ -235,8 +235,10 @@ class _OnboardingViewState extends State<OnboardingView> {
                             final ok = _granted[item.key] ?? false;
                             return Card(
                               margin: const EdgeInsets.only(bottom: 10),
-                              child: ListTile(
-                                leading: CircleAvatar(
+                              child: SwitchListTile.adaptive(
+                                value: ok,
+                                activeTrackColor: RideLinkTheme.brandOrange,
+                                secondary: CircleAvatar(
                                   backgroundColor: ok
                                       ? RideLinkTheme.accentGreen
                                           .withValues(alpha: 0.15)
@@ -262,6 +264,7 @@ class _OnboardingViewState extends State<OnboardingView> {
                                     style: const TextStyle(fontSize: 12),
                                   ),
                                 ),
+                                onChanged: (_) => _requestAllAndContinue(),
                               ),
                             );
                           }),

@@ -116,12 +116,11 @@ void main() {
 
     expect(find.text('Demo Mode'), findsNothing);
     expect(find.text('Start Ride'), findsOneWidget);
-    expect(find.text('Ride Readiness'), findsOneWidget);
+    expect(find.text('Live Map'), findsOneWidget);
     expect(find.text('Home'), findsOneWidget);
     expect(find.text('Intercom'), findsWidgets);
     expect(find.text('Map'), findsOneWidget);
     expect(find.text('Expenses'), findsOneWidget);
-    expect(find.text('Profile'), findsOneWidget);
 
     await tester.tap(find.text('Intercom').last);
     await tester.pumpAndSettle();

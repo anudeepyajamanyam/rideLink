@@ -324,10 +324,32 @@ class _RideLinkShellState extends State<RideLinkShell> {
         networkService: _networkService,
         emergencyCardRepository: _emergencyCardRepo,
         activeGroup: _intercomVm.group,
+        memberCount: _intercomVm.members.length,
         onStartRide: () => setState(() => _isCockpitOpen = true),
         onOpenIntercom: () => setState(() => _selectedIndex = 1),
         onOpenMap: () => setState(() => _selectedIndex = 2),
-        onOpenProfile: () => setState(() => _selectedIndex = 4),
+        onOpenExpenses: () => setState(() => _selectedIndex = 3),
+        onOpenProfile: () => Navigator.of(context).push(
+          MaterialPageRoute<void>(
+            builder: (_) => Scaffold(
+              appBar: AppBar(
+                title: const Text('Rider Profile'),
+                backgroundColor: RideLinkTheme.warmIvory,
+              ),
+              body: ProfileView(
+                authService: _authService,
+                riderProfile: _riderProfile,
+                onProfileUpdated: (p) {
+                  setState(() => _riderProfile = p);
+                  _profileRepo.save(p);
+                },
+                audioRouter: _audioRouterService,
+                emergencyCardRepository: _emergencyCardRepo,
+                onToggleTheme: widget.onToggleTheme,
+              ),
+            ),
+          ),
+        ),
         onOpenSafety: () => showModalBottomSheet<void>(
           context: context,
           isScrollControlled: true,
@@ -374,18 +396,6 @@ class _RideLinkShellState extends State<RideLinkShell> {
       ),
       TrackingView(key: const ValueKey(2), viewModel: _trackingVm),
       ExpensesView(key: const ValueKey(3), viewModel: _expensesVm),
-      ProfileView(
-        key: const ValueKey(4),
-        authService: _authService,
-        riderProfile: _riderProfile,
-        onProfileUpdated: (p) {
-          setState(() => _riderProfile = p);
-          _profileRepo.save(p);
-        },
-        audioRouter: _audioRouterService,
-        emergencyCardRepository: _emergencyCardRepo,
-        onToggleTheme: widget.onToggleTheme,
-      ),
     ];
 
     return Scaffold(

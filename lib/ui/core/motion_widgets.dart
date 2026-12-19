@@ -387,7 +387,6 @@ class FloatingPillNav extends StatelessWidget {
     (icon: Icons.mic_rounded, label: 'Intercom'),
     (icon: Icons.map_rounded, label: 'Map'),
     (icon: Icons.receipt_long_rounded, label: 'Expenses'),
-    (icon: Icons.person_rounded, label: 'Profile'),
   ];
 
   @override
