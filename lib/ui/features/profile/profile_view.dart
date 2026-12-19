@@ -451,8 +451,10 @@ class _ProfileViewState extends State<ProfileView> {
                     ),
                     title: Text(
                       savedGear != null
-                          ? '🎧 ${savedGear.name} (${savedGear.brand})'
-                          : 'No Helmet Intercom Saved',
+                          ? '${savedGear.name} (${savedGear.brand})'
+                          : 'No Headset Saved',
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
                       style: const TextStyle(fontWeight: FontWeight.w700),
                     ),
                     subtitle: Text(
