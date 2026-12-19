@@ -296,8 +296,229 @@ class FirebaseRideRepository implements RideRepository {
   }
 }
 
-/// Offline / Local Demo repository so the app works immediately without
-/// requiring Firebase credentials on first launch.
+/// Clean local repository with NO fake demo riders/data.
+/// Used when Firebase is not configured or while offline: starts empty until
+/// the rider creates or joins a room.
+class LocalRideRepository implements RideRepository {
+  final _uuid = const Uuid();
+  final _groupController = StreamController<RideGroup?>.broadcast();
+  final _membersController = StreamController<List<Rider>>.broadcast();
+  final _pinsController = StreamController<List<RidePin>>.broadcast();
+  final _expensesController = StreamController<List<Expense>>.broadcast();
+
+  RideGroup? _group;
+  final List<Rider> _members = [];
+  final List<RidePin> _pins = [];
+  final List<Expense> _expenses = [];
+
+  @override
+  bool get isFirebaseBacked => false;
+
+  @override
+  String get currentUserId => 'rider_self';
+
+  @override
+  RideGroup? get currentGroup => _group;
+
+  String _generateCode() {
+    const chars = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+    final rand = Random.secure();
+    return List.generate(6, (_) => chars[rand.nextInt(chars.length)]).join();
+  }
+
+  @override
+  Stream<RideGroup?> watchCurrentGroup() async* {
+    yield _group;
+    yield* _groupController.stream;
+  }
+
+  @override
+  Stream<List<Rider>> watchMembers(String rideId) async* {
+    yield List.unmodifiable(_members);
+    yield* _membersController.stream;
+  }
+
+  @override
+  Stream<List<RidePin>> watchPins(String rideId) async* {
+    yield List.unmodifiable(_pins);
+    yield* _pinsController.stream;
+  }
+
+  @override
+  Stream<List<Expense>> watchExpenses(String rideId) async* {
+    yield List.unmodifiable(_expenses);
+    yield* _expensesController.stream;
+  }
+
+  @override
+  Future<RideGroup> createRideGroup({
+    required String groupName,
+    required String riderName,
+    required String bikeName,
+    required String intercomBrand,
+  }) async {
+    final code = _generateCode();
+    _group = RideGroup(
+      id: _uuid.v4(),
+      name: groupName,
+      code: code,
+      createdBy: currentUserId,
+      memberIds: [currentUserId],
+      createdAt: DateTime.now(),
+    );
+    _members
+      ..clear()
+      ..add(
+        Rider(
+          uid: currentUserId,
+          displayName: riderName.isEmpty ? 'You' : riderName,
+          bikeName: bikeName.isEmpty ? 'Motorcycle' : bikeName,
+          intercomBrand: intercomBrand,
+          lat: 12.9716,
+          lng: 77.5946,
+          speedKmh: 0,
+          isCurrentUser: true,
+          role: RiderRole.lead,
+          updatedAt: DateTime.now(),
+        ),
+      );
+    _pins.clear();
+    _expenses.clear();
+
+    _groupController.add(_group);
+    _membersController.add(List.unmodifiable(_members));
+    _pinsController.add(List.unmodifiable(_pins));
+    _expensesController.add(List.unmodifiable(_expenses));
+    return _group!;
+  }
+
+  @override
+  Future<RideGroup?> joinRideByCode({
+    required String code,
+    required String riderName,
+    required String bikeName,
+    required String intercomBrand,
+  }) async {
+    final cleanCode = _extractCode(code);
+    if (cleanCode.isEmpty) return null;
+
+    _group = RideGroup(
+      id: 'room_$cleanCode',
+      name: 'Ride Room $cleanCode',
+      code: cleanCode,
+      createdBy: currentUserId,
+      memberIds: [currentUserId],
+      createdAt: DateTime.now(),
+    );
+    _members
+      ..clear()
+      ..add(
+        Rider(
+          uid: currentUserId,
+          displayName: riderName.isEmpty ? 'You' : riderName,
+          bikeName: bikeName.isEmpty ? 'Motorcycle' : bikeName,
+          intercomBrand: intercomBrand,
+          lat: 12.9716,
+          lng: 77.5946,
+          speedKmh: 0,
+          isCurrentUser: true,
+          role: RiderRole.member,
+          updatedAt: DateTime.now(),
+        ),
+      );
+    _pins.clear();
+    _expenses.clear();
+
+    _groupController.add(_group);
+    _membersController.add(List.unmodifiable(_members));
+    _pinsController.add(List.unmodifiable(_pins));
+    _expensesController.add(List.unmodifiable(_expenses));
+    return _group;
+  }
+
+  String _extractCode(String raw) {
+    final trimmed = raw.trim();
+    if (trimmed.contains('://') || trimmed.contains('/join')) {
+      final uri = Uri.tryParse(trimmed);
+      if (uri != null) {
+        final q = uri.queryParameters['code'];
+        if (q != null && q.trim().isNotEmpty) return q.trim().toUpperCase();
+        if (uri.pathSegments.isNotEmpty) {
+          final last = uri.pathSegments.last.trim().toUpperCase();
+          if (last.isNotEmpty && last != 'JOIN') return last;
+        }
+      }
+    }
+    return trimmed.toUpperCase();
+  }
+
+  @override
+  Future<void> updateSelfState({
+    required String rideId,
+    double? lat,
+    double? lng,
+    double? speedKmh,
+    double? heading,
+    bool? isSpeaking,
+    bool? isMuted,
+    String? intercomBrand,
+    RiderRole? role,
+  }) async {
+    final idx = _members.indexWhere((m) => m.uid == currentUserId);
+    if (idx == -1) return;
+    _members[idx] = _members[idx].copyWith(
+      lat: lat,
+      lng: lng,
+      speedKmh: speedKmh,
+      heading: heading,
+      isSpeaking: isSpeaking,
+      isMuted: isMuted,
+      intercomBrand: intercomBrand,
+      role: role,
+      updatedAt: DateTime.now(),
+    );
+    _membersController.add(List.unmodifiable(_members));
+  }
+
+  @override
+  Future<void> addPin(String rideId, RidePin pin) async {
+    _pins.insert(0, pin);
+    _pinsController.add(List.unmodifiable(_pins));
+  }
+
+  @override
+  Future<void> addExpense(String rideId, Expense expense) async {
+    _expenses.insert(0, expense);
+    _expensesController.add(List.unmodifiable(_expenses));
+  }
+
+  @override
+  Future<void> settleDebt({
+    required String rideId,
+    required String fromUid,
+    required String toUid,
+    required double amount,
+    required String fromName,
+    required String toName,
+  }) async {
+    await addExpense(
+      rideId,
+      Expense(
+        id: _uuid.v4(),
+        title: '$fromName settled with $toName',
+        category: ExpenseCategory.settlement,
+        amount: amount,
+        paidBy: fromUid,
+        splitAmong: [toUid],
+        isSettlement: true,
+        createdBy: currentUserId,
+        createdAt: DateTime.now(),
+      ),
+    );
+  }
+}
+
+/// Offline / Local Demo repository kept for automated tests.
 class LocalDemoRideRepository implements RideRepository {
   LocalDemoRideRepository() {
     _seedDemoRide();

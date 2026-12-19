@@ -93,4 +93,16 @@ class BluetoothAudioService {
       return false;
     }
   }
+
+  /// Opens Android Bluetooth settings so the user can pair their helmet intercom.
+  Future<bool> openBluetoothSettings() async {
+    try {
+      return await _channel.invokeMethod<bool>('openBluetoothSettings') ??
+          false;
+    } on PlatformException {
+      return false;
+    } on MissingPluginException {
+      return false;
+    }
+  }
 }

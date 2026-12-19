@@ -38,7 +38,7 @@ Future<void> main() async {
           firestore: FirebaseFirestore.instance,
           auth: FirebaseAuth.instance,
         )
-      : LocalDemoRideRepository();
+      : LocalRideRepository();
 
   final webrtcService = WebRtcIntercomService(
     firestore: firebaseReady ? FirebaseFirestore.instance : null,

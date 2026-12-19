@@ -118,20 +118,161 @@ class _TrackingViewState extends State<TrackingView> {
   Future<void> _syncMapLibreOverlays(TrackingViewModel vm) async {
     final ctrl = _mlController;
     if (ctrl == null) return;
-    final route = vm.activeRoute;
-    if (route != null && route.points.length >= 2) {
+    try {
       await ctrl.clearLines();
-      await ctrl.addLine(
-        ml.LineOptions(
-          geometry: route.points
-              .map((p) => ml.LatLng(p.latitude, p.longitude))
-              .toList(),
-          lineColor: '#D94A16',
-          lineWidth: 4.5,
-          lineOpacity: 0.85,
+      await ctrl.clearCircles();
+
+      final route = vm.activeRoute;
+      if (route != null && route.points.length >= 2) {
+        await ctrl.addLine(
+          ml.LineOptions(
+            geometry: route.points
+                .map((p) => ml.LatLng(p.latitude, p.longitude))
+                .toList(),
+            lineColor: '#D94A16',
+            lineWidth: 4.5,
+            lineOpacity: 0.85,
+          ),
+        );
+      }
+
+      for (final rider in vm.members) {
+        await ctrl.addCircle(
+          ml.CircleOptions(
+            geometry: ml.LatLng(rider.lat, rider.lng),
+            circleRadius: rider.isCurrentUser ? 9 : 7,
+            circleColor: rider.isCurrentUser ? '#D94A16' : '#17181C',
+            circleStrokeWidth: 2.5,
+            circleStrokeColor: '#FFFFFF',
+          ),
+        );
+      }
+
+      for (final pin in vm.pins) {
+        await ctrl.addCircle(
+          ml.CircleOptions(
+            geometry: ml.LatLng(pin.lat, pin.lng),
+            circleRadius: 7,
+            circleColor: pin.type == RidePinType.sos ? '#D92638' : '#0E8A5E',
+            circleStrokeWidth: 2,
+            circleStrokeColor: '#FFFFFF',
+          ),
+        );
+      }
+    } catch (_) {}
+  }
+
+  Future<void> _recenterMap(ll.LatLng center) async {
+    final ctrl = _mlController;
+    if (ctrl == null) return;
+    try {
+      await ctrl.animateCamera(
+        ml.CameraUpdate.newLatLngZoom(
+          ml.LatLng(center.latitude, center.longitude),
+          14.2,
         ),
       );
-    }
+    } catch (_) {}
+  }
+
+  Future<void> _showRideInfoSheet(TrackingViewModel vm) async {
+    await showModalBottomSheet<void>(
+      context: context,
+      isScrollControlled: true,
+      backgroundColor: RideLinkTheme.cardDark,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(26)),
+      ),
+      builder: (_) => SafeArea(
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(20, 14, 20, 22),
+          child: SingleChildScrollView(
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Center(
+                  child: Container(
+                    width: 38,
+                    height: 4,
+                    decoration: BoxDecoration(
+                      color: const Color(0xFFD5CFC4),
+                      borderRadius: BorderRadius.circular(2),
+                    ),
+                  ),
+                ),
+                const SizedBox(height: 16),
+                Text(
+                  vm.group?.name ?? 'Live Ride Info',
+                  style: const TextStyle(
+                    fontSize: 20,
+                    fontWeight: FontWeight.w800,
+                  ),
+                ),
+                const SizedBox(height: 6),
+                Text(
+                  'GPS: ${vm.centerPoint.latitude.toStringAsFixed(4)}, ${vm.centerPoint.longitude.toStringAsFixed(4)}',
+                  style: const TextStyle(
+                    fontSize: 12.5,
+                    color: RideLinkTheme.textSecondary,
+                  ),
+                ),
+                if (vm.weather != null) ...[
+                  const SizedBox(height: 10),
+                  Container(
+                    width: double.infinity,
+                    padding: const EdgeInsets.all(12),
+                    decoration: BoxDecoration(
+                      color: RideLinkTheme.accentSoft,
+                      borderRadius: BorderRadius.circular(14),
+                    ),
+                    child: Text(
+                      vm.weather!.toBannerText(
+                        remainingKm: vm.activeRoute?.totalDistanceKm,
+                      ),
+                      style: const TextStyle(
+                        fontSize: 13,
+                        fontWeight: FontWeight.w700,
+                      ),
+                    ),
+                  ),
+                ],
+                const SizedBox(height: 16),
+                const Text(
+                  'NEARBY STOPS ALONG ROUTE',
+                  style: TextStyle(
+                    fontSize: 11,
+                    fontWeight: FontWeight.w700,
+                    letterSpacing: 1.0,
+                    color: RideLinkTheme.textSecondary,
+                  ),
+                ),
+                const SizedBox(height: 8),
+                ...vm.nearbyPois.map(
+                  (p) => ListTile(
+                    dense: true,
+                    contentPadding: EdgeInsets.zero,
+                    leading: Icon(
+                      Icons.place_rounded,
+                      color: p.isWellLitSafeStop
+                          ? RideLinkTheme.accentGreen
+                          : RideLinkTheme.accentAmber,
+                    ),
+                    title: Text(
+                      p.name,
+                      style: const TextStyle(fontWeight: FontWeight.w700),
+                    ),
+                    subtitle: Text(
+                      '${p.category.label}${p.isWellLitSafeStop ? ' · Safe stop' : ''}',
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
   }
 
   Future<void> _openOfflineMaps() async {
@@ -172,13 +313,15 @@ class _TrackingViewState extends State<TrackingView> {
                   styleString: _openFreeMapStyle,
                   initialCameraPosition: ml.CameraPosition(
                     target: ml.LatLng(center.latitude, center.longitude),
-                    zoom: 12.8,
+                    zoom: 13.5,
                   ),
-                  myLocationEnabled: vm.isTrackingLive,
+                  myLocationEnabled: true,
+                  myLocationTrackingMode:
+                      ml.MyLocationTrackingMode.tracking,
                   onMapCreated: (ctrl) {
                     _mlController = ctrl;
-                    _syncMapLibreOverlays(vm);
                   },
+                  onStyleLoadedCallback: () => _syncMapLibreOverlays(vm),
                 )
               else
                 _VectorStyleFallbackMap(
@@ -490,6 +633,16 @@ class _TrackingViewState extends State<TrackingView> {
                   physics: const BouncingScrollPhysics(),
                   child: Row(
                     children: [
+                      _MapPinChip(
+                        label: 'Ride Info',
+                        onTap: () => _showRideInfoSheet(vm),
+                      ),
+                      const SizedBox(width: 8),
+                      _MapPinChip(
+                        label: 'Recenter',
+                        onTap: () => _recenterMap(center),
+                      ),
+                      const SizedBox(width: 8),
                       _MapPinChip(
                         label: 'Offline maps',
                         onTap: _openOfflineMaps,

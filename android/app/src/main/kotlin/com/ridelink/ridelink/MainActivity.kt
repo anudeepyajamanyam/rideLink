@@ -50,6 +50,9 @@ class MainActivity : FlutterActivity() {
                     "requestBatteryOptimizationExemption" -> {
                         result.success(requestBatteryOptimizationExemption())
                     }
+                    "openBluetoothSettings" -> {
+                        result.success(openBluetoothSettings())
+                    }
                     else -> result.notImplemented()
                 }
             }
@@ -232,6 +235,16 @@ class MainActivity : FlutterActivity() {
             val intent = Intent(Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS).apply {
                 data = Uri.parse("package:$packageName")
             }
+            startActivity(intent)
+            true
+        } catch (_: Exception) {
+            false
+        }
+    }
+
+    private fun openBluetoothSettings(): Boolean {
+        return try {
+            val intent = Intent(Settings.ACTION_BLUETOOTH_SETTINGS)
             startActivity(intent)
             true
         } catch (_: Exception) {

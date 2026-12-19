@@ -140,9 +140,7 @@ class IntercomViewModel extends ChangeNotifier {
   Future<void> refreshConnectedHeadsets() async {
     await _bluetoothService.requestBluetoothAndMicPermissions();
     final connected = await _bluetoothService.getConnectedHeadsets();
-    _headsets = connected.isNotEmpty
-        ? connected
-        : (isFirebaseBacked ? const [] : List.of(HeadsetDevice.demoCatalog));
+    _headsets = connected;
     if (_selectedHeadset == null && _headsets.isNotEmpty) {
       _selectedHeadset = _headsets.firstWhere(
         (d) => d.isConnected,
@@ -152,9 +150,13 @@ class IntercomViewModel extends ChangeNotifier {
     notifyListeners();
   }
 
+  Future<void> openSystemBluetoothSettings() async {
+    await _bluetoothService.openBluetoothSettings();
+  }
+
   Future<void> scanForIntercoms() async {
     _isScanning = true;
-    _statusMessage = 'Scanning nearby helmet intercoms...';
+    _statusMessage = 'Scanning paired & nearby Bluetooth intercoms...';
     notifyListeners();
 
     await _bluetoothService.requestBluetoothAndMicPermissions();
@@ -166,19 +168,11 @@ class IntercomViewModel extends ChangeNotifier {
       for (final d in nearby) d.name: d,
     };
 
-    if (merged.isEmpty && !isFirebaseBacked) {
-      for (final d in HeadsetDevice.demoCatalog) {
-        merged[d.name] = d.copyWith(
-          isConnected: _selectedHeadset?.id == d.id,
-        );
-      }
-    }
-
     _headsets = merged.values.toList();
     _isScanning = false;
     _statusMessage = _headsets.isEmpty
-        ? 'No BT headset detected. Pair your intercom in system settings, then rescan.'
-        : 'Found ${_headsets.length} available intercom(s)';
+        ? 'No Bluetooth headset found. Pair your intercom in Android Bluetooth settings first, then tap Scan.'
+        : 'Found ${_headsets.length} Bluetooth device(s)';
     notifyListeners();
   }
 

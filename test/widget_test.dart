@@ -105,8 +105,8 @@ void main() {
     service.dispose();
   });
 
-  testWidgets('RideLinkApp renders navigation tabs in Demo Mode', (tester) async {
-    final repo = LocalDemoRideRepository();
+  testWidgets('RideLinkApp renders Create/Join room without Demo Mode', (tester) async {
+    final repo = LocalRideRepository();
     final webrtc = WebRtcIntercomService();
 
     await tester.pumpWidget(
@@ -114,12 +114,13 @@ void main() {
     );
     await tester.pump(const Duration(milliseconds: 600));
 
-    expect(find.text('Nandi Hills Sunday Run'), findsOneWidget);
-    expect(find.text('Demo Mode'), findsOneWidget);
+    expect(find.text('RideLink Intercom'), findsOneWidget);
+    expect(find.text('Demo Mode'), findsNothing);
+    expect(find.text('Create Room'), findsOneWidget);
+    expect(find.text('Join Code / Link'), findsOneWidget);
     expect(find.text('HOLD TO TALK'), findsOneWidget);
     expect(find.text('Intercom'), findsOneWidget);
     expect(find.text('Map'), findsOneWidget);
     expect(find.text('Split'), findsOneWidget);
-    expect(find.text('All good'), findsOneWidget);
   });
 }
