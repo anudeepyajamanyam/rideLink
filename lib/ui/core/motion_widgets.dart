@@ -438,34 +438,39 @@ class FloatingPillNav extends StatelessWidget {
                             HapticFeedback.lightImpact();
                             onSelected(i);
                           },
-                          child: AnimatedDefaultTextStyle(
-                            duration: const Duration(milliseconds: 200),
-                            style: TextStyle(
-                              fontSize: 12.5,
-                              fontWeight:
-                                  active ? FontWeight.w700 : FontWeight.w600,
-                              color: active
-                                  ? Colors.white
-                                  : RideLinkTheme.textSecondary,
-                            ),
-                            child: Row(
-                              mainAxisAlignment: MainAxisAlignment.center,
-                              children: [
-                                Icon(
-                                  item.icon,
-                                  size: 18,
+                          child: SizedBox.expand(
+                            child: Center(
+                              child: AnimatedDefaultTextStyle(
+                                duration: const Duration(milliseconds: 200),
+                                style: TextStyle(
+                                  fontSize: 12.5,
+                                  fontWeight:
+                                      active ? FontWeight.w700 : FontWeight.w600,
                                   color: active
                                       ? Colors.white
                                       : RideLinkTheme.textSecondary,
                                 ),
-                                const SizedBox(width: 5),
-                                Flexible(
-                                  child: Text(
-                                    item.label,
-                                    overflow: TextOverflow.ellipsis,
-                                  ),
+                                child: Row(
+                                  mainAxisAlignment: MainAxisAlignment.center,
+                                  mainAxisSize: MainAxisSize.min,
+                                  children: [
+                                    Icon(
+                                      item.icon,
+                                      size: 18,
+                                      color: active
+                                          ? Colors.white
+                                          : RideLinkTheme.textSecondary,
+                                    ),
+                                    const SizedBox(width: 5),
+                                    Flexible(
+                                      child: Text(
+                                        item.label,
+                                        overflow: TextOverflow.ellipsis,
+                                      ),
+                                    ),
+                                  ],
                                 ),
-                              ],
+                              ),
                             ),
                           ),
                         ),

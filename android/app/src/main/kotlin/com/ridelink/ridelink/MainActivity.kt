@@ -1,6 +1,7 @@
 package com.ridelink.ridelink
 
 import android.bluetooth.BluetoothAdapter
+import android.bluetooth.BluetoothClass
 import android.bluetooth.BluetoothManager
 import android.bluetooth.BluetoothProfile
 import android.content.Context
@@ -92,6 +93,12 @@ class MainActivity : FlutterActivity() {
                 val headsetState = adapter.getProfileConnectionState(BluetoothProfile.HEADSET)
                 val bonded = adapter.bondedDevices ?: emptySet()
                 for (bt in bonded) {
+                    val majorClass = bt.bluetoothClass?.majorDeviceClass
+                    if (majorClass != BluetoothClass.Device.Major.AUDIO_VIDEO &&
+                        majorClass != BluetoothClass.Device.Major.UNCATEGORIZED
+                    ) {
+                        continue
+                    }
                     val name = bt.name ?: continue
                     val alreadyAdded = devices.any { it["name"] == name }
                     if (!alreadyAdded) {

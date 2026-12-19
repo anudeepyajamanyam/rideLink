@@ -357,7 +357,7 @@ class _TrackingViewState extends State<TrackingView> {
                                 mainAxisSize: MainAxisSize.min,
                                 children: [
                                   Text(
-                                    vm.group?.name ?? 'Nandi Hills Sunday Run',
+                                    vm.group?.name ?? 'Live Ride Map',
                                     maxLines: 1,
                                     overflow: TextOverflow.ellipsis,
                                     style: const TextStyle(
