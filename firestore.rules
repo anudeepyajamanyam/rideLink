@@ -1,0 +1,446 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // ===============================================================
+    // Assumed Data Model
+    // ===============================================================
+    //
+    // Collection: rides
+    // Document ID: {rideId}
+    // Fields:
+    //   - name: string (required, 1..80 chars) - Ride group display name
+    //   - code: string (required, 4..16 chars, immutable) - Join code
+    //   - createdBy: string (required, 1..128 chars, immutable) - Creator UID
+    //   - createdAt: timestamp (required, immutable) - Creation timestamp
+    //   - memberIds: list<string> (required, 0..50 items on update, 1..50 on create) - Member UIDs
+    //   - isActive: bool (required) - Whether the ride is currently active
+    //
+    // Collection: rides/{rideId}/members
+    // Document ID: {userId} (must match authenticated UID)
+    // Fields:
+    //   - uid: string (required, == userId, immutable) - Rider UID
+    //   - displayName: string (required, 1..60 chars) - Rider display name
+    //   - bikeName: string|null (optional, 0..80 chars) - Motorcycle name/model
+    //   - intercomBrand: string|null (optional, 0..50 chars) - Intercom brand
+    //   - lat: number (required, -90..90) - Latitude
+    //   - lng: number (required, -180..180) - Longitude
+    //   - speedKmh: number (optional, 0..500) - Current speed in km/h
+    //   - heading: number (optional, -360..360) - Heading in degrees
+    //   - isSpeaking: bool (required) - Voice active state
+    //   - isMuted: bool (required) - Microphone muted state
+    //   - isConnected: bool (required) - Voice room connection state
+    //   - updatedAt: timestamp (required) - Last state update timestamp
+    //
+    // Collection: rides/{rideId}/pins
+    // Document ID: {pinId}
+    // Fields:
+    //   - id: string (required, 1..128 chars, immutable) - Pin ID
+    //   - type: string (required, 1..32 chars) - Pin type (hazard, fuel, sos, etc.)
+    //   - label: string (required, 0..120 chars) - Pin label/description
+    //   - lat: number (required, -90..90) - Pin latitude
+    //   - lng: number (required, -180..180) - Pin longitude
+    //   - createdBy: string (required, == request.auth.uid on create, immutable) - Creator UID
+    //   - createdAt: timestamp (required, immutable) - Creation timestamp
+    //
+    // Collection: rides/{rideId}/expenses
+    // Document ID: {expenseId}
+    // Fields:
+    //   - id: string (required, 1..128 chars, immutable) - Expense ID
+    //   - title: string (required, 1..100 chars) - Expense title
+    //   - category: string (required, 1..40 chars) - Expense category
+    //   - amount: number (required, > 0 && <= 1000000) - Positive expense amount
+    //   - paidBy: string (required, 1..128 chars) - Payer UID
+    //   - splitAmong: list<string> (required, 1..50 items) - Participant UIDs
+    //   - customShares: map|null (optional, <= 50 entries) - Custom split amounts by UID
+    //   - isSettlement: bool (required) - Whether this is a settlement entry
+    //   - createdBy: string (required, == request.auth.uid on create, immutable) - Creator UID
+    //   - createdAt: timestamp (required, immutable) - Creation timestamp
+    //
+    // Collection: rides/{rideId}/signals
+    // Document ID: {signalId}
+    // Fields:
+    //   - fromUid: string (required, == request.auth.uid on create, immutable) - Sender UID
+    //   - toUid: string (required, 1..128 chars, immutable) - Recipient UID
+    //   - type: string (required, 1..32 chars) - Signal type (offer, answer, candidate, etc.)
+    //   - sdp: string|map|null (optional, bounded) - WebRTC SDP payload
+    //   - candidate: map|string|null (optional, bounded) - WebRTC ICE candidate payload
+    //   - createdAt: timestamp (required, immutable) - Creation timestamp
+    //
+    // Collection: scheduledRides
+    // Document ID: {rideId}
+    // Fields:
+    //   - id: string (optional, 1..128 chars, immutable) - Scheduled ride ID
+    //   - title: string (required, 1..120 chars) - Scheduled ride title
+    //   - description: string|null (optional, 0..500 chars) - Ride notes/details
+    //   - startTime: timestamp (required) - Planned start time
+    //   - meetPoint: string (required, 1..200 chars) - Textual meeting point (no live GPS coords)
+    //   - rsvpUids: list<string> (required, 0..200 items) - UIDs of riders who RSVP'd
+    //   - isWomenOnly: bool (optional) - Whether ride is women-only
+    //   - maxRiders: number|null (optional, 1..500) - Optional rider cap
+    //   - createdBy: string (required, == request.auth.uid on create, immutable) - Creator UID
+    //   - createdAt: timestamp (required, immutable) - Creation timestamp
+    //
+    // Collection: safetyReports
+    // Document ID: {reportId}
+    // Fields:
+    //   - id: string (optional, 1..128 chars) - Report ID
+    //   - reporterUid: string (required, == request.auth.uid) - Reporter UID
+    //   - reportedUid: string (required, 1..128 chars) - Reported user UID
+    //   - rideId: string|null (optional, 1..128 chars) - Optional associated ride ID
+    //   - reason: string (required, 1..500 chars) - Report reason
+    //   - createdAt: timestamp (required) - Report timestamp
+    //
+    // ===============================================================
+
+    // ===============================================================
+    // Helper Functions
+    // ===============================================================
+
+    function isAuthenticated() {
+      return request.auth != null;
+    }
+
+    function isOwner(userId) {
+      return isAuthenticated() && request.auth.uid == userId;
+    }
+
+    function uidUnchanged() {
+      return !('uid' in request.resource.data) ||
+        request.resource.data.uid == request.auth.uid;
+    }
+
+    function uidNotModified() {
+      return !('uid' in request.resource.data) ||
+        request.resource.data.uid == resource.data.uid;
+    }
+
+    function hasRequiredFields(data, fields) {
+      return data.keys().hasAll(fields);
+    }
+
+    function hasOnlyAllowedFields(data, fields) {
+      return data.keys().hasOnly(fields);
+    }
+
+    function areImmutableFieldsUnchanged(fields) {
+      return !request.resource.data.diff(resource.data).affectedKeys().hasAny(fields);
+    }
+
+    function isValidString(val, minLen, maxLen) {
+      return val is string && val.size() >= minLen && val.size() <= maxLen;
+    }
+
+    function isValidOptionalString(data, field, minLen, maxLen) {
+      return !(field in data) ||
+        data[field] == null ||
+        isValidString(data[field], minLen, maxLen);
+    }
+
+    function isValidLat(val) {
+      return val is number && val >= -90.0 && val <= 90.0;
+    }
+
+    function isValidLng(val) {
+      return val is number && val >= -180.0 && val <= 180.0;
+    }
+
+    function isRideMember(rideId) {
+      return isAuthenticated() &&
+        exists(/databases/$(database)/documents/rides/$(rideId)) &&
+        request.auth.uid in get(/databases/$(database)/documents/rides/$(rideId)).data.memberIds;
+    }
+
+    // ===============================================================
+    // Domain Validators
+    // ===============================================================
+
+    function isValidRide(data) {
+      return hasRequiredFields(data, ['name', 'code', 'createdBy', 'createdAt', 'memberIds', 'isActive']) &&
+        hasOnlyAllowedFields(data, ['name', 'code', 'createdBy', 'createdAt', 'memberIds', 'isActive']) &&
+        isValidString(data.name, 1, 80) &&
+        isValidString(data.code, 4, 16) &&
+        isValidString(data.createdBy, 1, 128) &&
+        data.createdAt is timestamp &&
+        data.memberIds is list &&
+        data.memberIds.size() <= 50 &&
+        data.isActive is bool;
+    }
+
+    function isJoiningRideOnly() {
+      return resource.data.isActive == true &&
+        request.resource.data.diff(resource.data).affectedKeys().hasOnly(['memberIds']) &&
+        request.auth.uid in request.resource.data.memberIds &&
+        !(request.auth.uid in resource.data.memberIds) &&
+        request.resource.data.memberIds.hasAll(resource.data.memberIds) &&
+        request.resource.data.memberIds.size() == resource.data.memberIds.size() + 1;
+    }
+
+    function isLeavingRideOnly() {
+      return request.auth.uid in resource.data.memberIds &&
+        request.resource.data.diff(resource.data).affectedKeys().hasOnly(['memberIds']) &&
+        !(request.auth.uid in request.resource.data.memberIds) &&
+        resource.data.memberIds.hasAll(request.resource.data.memberIds) &&
+        request.resource.data.memberIds.size() == resource.data.memberIds.size() - 1;
+    }
+
+    function isValidMember(data, userId) {
+      return hasRequiredFields(data, ['uid', 'displayName', 'lat', 'lng', 'isSpeaking', 'isMuted', 'isConnected', 'updatedAt']) &&
+        hasOnlyAllowedFields(data, [
+          'uid', 'displayName', 'bikeName', 'intercomBrand',
+          'lat', 'lng', 'speedKmh', 'heading',
+          'isSpeaking', 'isMuted', 'isConnected', 'updatedAt'
+        ]) &&
+        data.uid == userId &&
+        isValidString(data.displayName, 1, 60) &&
+        isValidOptionalString(data, 'bikeName', 0, 80) &&
+        isValidOptionalString(data, 'intercomBrand', 0, 50) &&
+        isValidLat(data.lat) &&
+        isValidLng(data.lng) &&
+        (!('speedKmh' in data) || data.speedKmh == null || (data.speedKmh is number && data.speedKmh >= 0 && data.speedKmh <= 500)) &&
+        (!('heading' in data) || data.heading == null || (data.heading is number && data.heading >= -360 && data.heading <= 360)) &&
+        data.isSpeaking is bool &&
+        data.isMuted is bool &&
+        data.isConnected is bool &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidPin(data) {
+      return hasRequiredFields(data, ['id', 'type', 'label', 'lat', 'lng', 'createdBy', 'createdAt']) &&
+        hasOnlyAllowedFields(data, ['id', 'type', 'label', 'lat', 'lng', 'createdBy', 'createdAt']) &&
+        isValidString(data.id, 1, 128) &&
+        isValidString(data.type, 1, 32) &&
+        isValidString(data.label, 0, 120) &&
+        isValidLat(data.lat) &&
+        isValidLng(data.lng) &&
+        isValidString(data.createdBy, 1, 128) &&
+        data.createdAt is timestamp;
+    }
+
+    function isValidExpense(data) {
+      return hasRequiredFields(data, ['id', 'title', 'category', 'amount', 'paidBy', 'splitAmong', 'isSettlement', 'createdBy', 'createdAt']) &&
+        hasOnlyAllowedFields(data, ['id', 'title', 'category', 'amount', 'paidBy', 'splitAmong', 'customShares', 'isSettlement', 'createdBy', 'createdAt']) &&
+        isValidString(data.id, 1, 128) &&
+        isValidString(data.title, 1, 100) &&
+        isValidString(data.category, 1, 40) &&
+        data.amount is number && data.amount > 0 && data.amount <= 1000000 &&
+        isValidString(data.paidBy, 1, 128) &&
+        data.splitAmong is list && data.splitAmong.size() >= 1 && data.splitAmong.size() <= 50 &&
+        (!('customShares' in data) || data.customShares == null || (data.customShares is map && data.customShares.size() <= 50)) &&
+        data.isSettlement is bool &&
+        isValidString(data.createdBy, 1, 128) &&
+        data.createdAt is timestamp;
+    }
+
+    function isValidSignal(data) {
+      return hasRequiredFields(data, ['fromUid', 'toUid', 'type', 'createdAt']) &&
+        hasOnlyAllowedFields(data, ['fromUid', 'toUid', 'type', 'sdp', 'candidate', 'createdAt']) &&
+        isValidString(data.fromUid, 1, 128) &&
+        isValidString(data.toUid, 1, 128) &&
+        isValidString(data.type, 1, 32) &&
+        (!('sdp' in data) || data.sdp == null ||
+          (data.sdp is string && data.sdp.size() <= 32768) ||
+          (data.sdp is map && data.sdp.size() <= 5)) &&
+        (!('candidate' in data) || data.candidate == null ||
+          (data.candidate is string && data.candidate.size() <= 4096) ||
+          (data.candidate is map && data.candidate.size() <= 10)) &&
+        data.createdAt is timestamp;
+    }
+
+    function isValidScheduledRide(data) {
+      return hasRequiredFields(data, ['title', 'startTime', 'meetPoint', 'rsvpUids', 'createdBy', 'createdAt']) &&
+        hasOnlyAllowedFields(data, [
+          'id', 'title', 'description', 'startTime', 'meetPoint',
+          'rsvpUids', 'isWomenOnly', 'maxRiders', 'createdBy', 'createdAt'
+        ]) &&
+        isValidOptionalString(data, 'id', 1, 128) &&
+        isValidString(data.title, 1, 120) &&
+        isValidOptionalString(data, 'description', 0, 500) &&
+        data.startTime is timestamp &&
+        isValidString(data.meetPoint, 1, 200) &&
+        data.rsvpUids is list && data.rsvpUids.size() <= 200 &&
+        (!('isWomenOnly' in data) || data.isWomenOnly is bool) &&
+        (!('maxRiders' in data) || data.maxRiders == null || (data.maxRiders is number && data.maxRiders >= 1 && data.maxRiders <= 500)) &&
+        isValidString(data.createdBy, 1, 128) &&
+        data.createdAt is timestamp;
+    }
+
+    function isAddingOwnRsvpOnly() {
+      return request.resource.data.diff(resource.data).affectedKeys().hasOnly(['rsvpUids']) &&
+        request.auth.uid in request.resource.data.rsvpUids &&
+        !(request.auth.uid in resource.data.rsvpUids) &&
+        request.resource.data.rsvpUids.hasAll(resource.data.rsvpUids) &&
+        request.resource.data.rsvpUids.size() == resource.data.rsvpUids.size() + 1;
+    }
+
+    function isRemovingOwnRsvpOnly() {
+      return request.auth.uid in resource.data.rsvpUids &&
+        request.resource.data.diff(resource.data).affectedKeys().hasOnly(['rsvpUids']) &&
+        !(request.auth.uid in request.resource.data.rsvpUids) &&
+        resource.data.rsvpUids.hasAll(request.resource.data.rsvpUids) &&
+        request.resource.data.rsvpUids.size() == resource.data.rsvpUids.size() - 1;
+    }
+
+    function isValidSafetyReport(data) {
+      return hasRequiredFields(data, ['reporterUid', 'reportedUid', 'reason', 'createdAt']) &&
+        hasOnlyAllowedFields(data, ['id', 'reporterUid', 'reportedUid', 'rideId', 'reason', 'createdAt']) &&
+        isValidOptionalString(data, 'id', 1, 128) &&
+        isValidString(data.reporterUid, 1, 128) &&
+        isValidString(data.reportedUid, 1, 128) &&
+        isValidOptionalString(data, 'rideId', 1, 128) &&
+        isValidString(data.reason, 1, 500) &&
+        data.createdAt is timestamp;
+    }
+
+    // ===============================================================
+    // Collection Rules
+    // ===============================================================
+
+    match /rides/{rideId} {
+      // Authenticated users can read/query rides (e.g., to join by ride code).
+      allow read: if isAuthenticated();
+
+      // Any authenticated user can create a ride where they are createdBy and in memberIds.
+      allow create: if isAuthenticated() &&
+        isValidRide(request.resource.data) &&
+        request.resource.data.createdBy == request.auth.uid &&
+        request.auth.uid in request.resource.data.memberIds &&
+        request.resource.data.memberIds.size() >= 1;
+
+      // Creator can update ride metadata; other authenticated users can only join or leave.
+      allow update: if isAuthenticated() &&
+        isValidRide(request.resource.data) &&
+        areImmutableFieldsUnchanged(['createdBy', 'createdAt', 'code']) &&
+        (
+          resource.data.createdBy == request.auth.uid ||
+          isJoiningRideOnly() ||
+          isLeavingRideOnly()
+        );
+
+      // Only the ride creator can delete the ride.
+      allow delete: if isAuthenticated() &&
+        resource.data.createdBy == request.auth.uid;
+
+      // Rider live state & profile within a ride
+      match /members/{userId} {
+        allow read: if isRideMember(rideId);
+
+        allow create: if isRideMember(rideId) &&
+          isOwner(userId) &&
+          uidUnchanged() &&
+          isValidMember(request.resource.data, userId);
+
+        allow update: if isRideMember(rideId) &&
+          isOwner(userId) &&
+          uidNotModified() &&
+          areImmutableFieldsUnchanged(['uid']) &&
+          isValidMember(request.resource.data, userId);
+
+        allow delete: if isRideMember(rideId) &&
+          isOwner(userId);
+      }
+
+      // Map pins / hazard / fuel / SOS alerts
+      match /pins/{pinId} {
+        allow read: if isRideMember(rideId);
+
+        allow create: if isRideMember(rideId) &&
+          isValidPin(request.resource.data) &&
+          request.resource.data.createdBy == request.auth.uid;
+
+        allow update: if isRideMember(rideId) &&
+          resource.data.createdBy == request.auth.uid &&
+          areImmutableFieldsUnchanged(['id', 'createdBy', 'createdAt']) &&
+          isValidPin(request.resource.data);
+
+        allow delete: if isRideMember(rideId) &&
+          (
+            resource.data.createdBy == request.auth.uid ||
+            get(/databases/$(database)/documents/rides/$(rideId)).data.createdBy == request.auth.uid
+          );
+      }
+
+      // Group expenses & settlements
+      match /expenses/{expenseId} {
+        allow read: if isRideMember(rideId);
+
+        allow create: if isRideMember(rideId) &&
+          isValidExpense(request.resource.data) &&
+          request.resource.data.createdBy == request.auth.uid;
+
+        allow update: if isRideMember(rideId) &&
+          resource.data.createdBy == request.auth.uid &&
+          areImmutableFieldsUnchanged(['id', 'createdBy', 'createdAt']) &&
+          isValidExpense(request.resource.data);
+
+        allow delete: if isRideMember(rideId) &&
+          (
+            resource.data.createdBy == request.auth.uid ||
+            get(/databases/$(database)/documents/rides/$(rideId)).data.createdBy == request.auth.uid
+          );
+      }
+
+      // WebRTC voice room signaling
+      match /signals/{signalId} {
+        allow read: if isRideMember(rideId);
+
+        allow create: if isRideMember(rideId) &&
+          isValidSignal(request.resource.data) &&
+          request.resource.data.fromUid == request.auth.uid;
+
+        allow update: if isRideMember(rideId) &&
+          resource.data.fromUid == request.auth.uid &&
+          areImmutableFieldsUnchanged(['fromUid', 'toUid', 'createdAt']) &&
+          isValidSignal(request.resource.data);
+
+        allow delete: if isRideMember(rideId) &&
+          (
+            resource.data.fromUid == request.auth.uid ||
+            resource.data.toUid == request.auth.uid
+          );
+      }
+    }
+
+    // Scheduled rides (no live GPS coordinates stored)
+    match /scheduledRides/{rideId} {
+      allow read: if isAuthenticated();
+
+      allow create: if isAuthenticated() &&
+        isValidScheduledRide(request.resource.data) &&
+        request.resource.data.createdBy == request.auth.uid &&
+        request.resource.data.rsvpUids.size() <= 1 &&
+        (request.resource.data.rsvpUids.size() == 0 ||
+          request.auth.uid in request.resource.data.rsvpUids);
+
+      allow update: if isAuthenticated() &&
+        isValidScheduledRide(request.resource.data) &&
+        areImmutableFieldsUnchanged(['id', 'createdBy', 'createdAt']) &&
+        (
+          (resource.data.createdBy == request.auth.uid &&
+            areImmutableFieldsUnchanged(['rsvpUids'])) ||
+          isAddingOwnRsvpOnly() ||
+          isRemovingOwnRsvpOnly()
+        );
+
+      allow delete: if isAuthenticated() &&
+        resource.data.createdBy == request.auth.uid;
+    }
+
+    // Safety & moderation reports (create-only by reporter; no client read/update/delete)
+    match /safetyReports/{reportId} {
+      allow read: if false;
+
+      allow create: if isAuthenticated() &&
+        isValidSafetyReport(request.resource.data) &&
+        request.resource.data.reporterUid == request.auth.uid;
+
+      allow update, delete: if false;
+    }
+
+    // Default deny everything else
+    match /{document=**} {
+      allow read, write: if false;
+    }
+  }
+}

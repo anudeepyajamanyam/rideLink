@@ -1,0 +1,706 @@
+import 'dart:async';
+import 'package:flutter/foundation.dart';
+import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
+import 'package:latlong2/latlong.dart' as ll;
+import 'package:maplibre_gl/maplibre_gl.dart' as ml;
+import 'package:share_plus/share_plus.dart';
+import '../../../../domain/models/ride_pin.dart';
+import '../../../core/motion_widgets.dart';
+import '../../../core/theme.dart';
+import '../../safety/crash_countdown_dialog.dart';
+import '../view_models/tracking_view_model.dart';
+import 'offline_maps_sheet.dart';
+
+class TrackingView extends StatefulWidget {
+  const TrackingView({
+    super.key,
+    required this.viewModel,
+    this.useTestMapPlaceholder = false,
+  });
+
+  final TrackingViewModel viewModel;
+  final bool useTestMapPlaceholder;
+
+  @override
+  State<TrackingView> createState() => _TrackingViewState();
+}
+
+class _TrackingViewState extends State<TrackingView> {
+  ml.MapLibreMapController? _mlController;
+
+  // Hold-to-SOS state (prevents accidental single-tap SOS)
+  Timer? _sosHoldTimer;
+  double _sosHoldProgress = 0.0;
+  bool _isHoldingSos = false;
+
+  static const String _openFreeMapStyle =
+      'https://tiles.openfreemap.org/styles/liberty';
+
+  bool get _supportsNativeMapLibre {
+    if (widget.useTestMapPlaceholder) return false;
+    final isMobile = defaultTargetPlatform == TargetPlatform.android ||
+        defaultTargetPlatform == TargetPlatform.iOS;
+    // Also guard against Flutter widget test binding
+    final isTestBinding =
+        WidgetsBinding.instance.runtimeType.toString().contains('Test');
+    return isMobile && !isTestBinding;
+  }
+
+  @override
+  void initState() {
+    super.initState();
+    widget.viewModel.onCrashCountdownRequested = _showCrashCountdown;
+  }
+
+  @override
+  void dispose() {
+    _sosHoldTimer?.cancel();
+    widget.viewModel.onCrashCountdownRequested = null;
+    super.dispose();
+  }
+
+  Future<void> _showCrashCountdown() async {
+    if (!mounted) return;
+    final shouldSend = await showDialog<bool>(
+      context: context,
+      barrierDismissible: false,
+      builder: (_) => const CrashCountdownDialog(initialSeconds: 20),
+    );
+    if (!mounted) return;
+    if (shouldSend == true) {
+      await widget.viewModel.triggerSos();
+    } else {
+      widget.viewModel.clearCrashAlert();
+    }
+  }
+
+  void _startSosHold() {
+    if (_isHoldingSos) return;
+    HapticFeedback.mediumImpact();
+    setState(() {
+      _isHoldingSos = true;
+      _sosHoldProgress = 0.0;
+    });
+
+    const totalMs = 2200;
+    const tickMs = 50;
+    _sosHoldTimer?.cancel();
+    _sosHoldTimer = Timer.periodic(const Duration(milliseconds: tickMs), (t) {
+      if (!mounted || !_isHoldingSos) {
+        t.cancel();
+        return;
+      }
+      final next = _sosHoldProgress + (tickMs / totalMs);
+      if (next >= 1.0) {
+        t.cancel();
+        setState(() {
+          _isHoldingSos = false;
+          _sosHoldProgress = 0.0;
+        });
+        HapticFeedback.heavyImpact();
+        widget.viewModel.triggerSos();
+      } else {
+        setState(() => _sosHoldProgress = next);
+      }
+    });
+  }
+
+  void _cancelSosHold() {
+    _sosHoldTimer?.cancel();
+    if (!_isHoldingSos && _sosHoldProgress == 0) return;
+    setState(() {
+      _isHoldingSos = false;
+      _sosHoldProgress = 0.0;
+    });
+  }
+
+  Future<void> _syncMapLibreOverlays(TrackingViewModel vm) async {
+    final ctrl = _mlController;
+    if (ctrl == null) return;
+    final route = vm.activeRoute;
+    if (route != null && route.points.length >= 2) {
+      await ctrl.clearLines();
+      await ctrl.addLine(
+        ml.LineOptions(
+          geometry: route.points
+              .map((p) => ml.LatLng(p.latitude, p.longitude))
+              .toList(),
+          lineColor: '#D94A16',
+          lineWidth: 4.5,
+          lineOpacity: 0.85,
+        ),
+      );
+    }
+  }
+
+  Future<void> _openOfflineMaps() async {
+    await showModalBottomSheet<void>(
+      context: context,
+      isScrollControlled: true,
+      backgroundColor: RideLinkTheme.cardDark,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(26)),
+      ),
+      builder: (_) => OfflineMapsSheet(viewModel: widget.viewModel),
+    );
+  }
+
+  Future<void> _exportGpx() async {
+    final gpx = widget.viewModel.exportActiveRouteGpx();
+    if (gpx == null) return;
+    try {
+      await Share.share(gpx, subject: 'RideLink Route GPX');
+    } catch (_) {}
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return ListenableBuilder(
+      listenable: widget.viewModel,
+      builder: (context, _) {
+        final vm = widget.viewModel;
+        final center = vm.centerPoint;
+        final route = vm.activeRoute;
+
+        return Scaffold(
+          body: Stack(
+            children: [
+              // MapLibre GL + OpenFreeMap vector tiles (with clean fallback in tests/desktop)
+              if (_supportsNativeMapLibre)
+                ml.MapLibreMap(
+                  styleString: _openFreeMapStyle,
+                  initialCameraPosition: ml.CameraPosition(
+                    target: ml.LatLng(center.latitude, center.longitude),
+                    zoom: 12.8,
+                  ),
+                  myLocationEnabled: vm.isTrackingLive,
+                  onMapCreated: (ctrl) {
+                    _mlController = ctrl;
+                    _syncMapLibreOverlays(vm);
+                  },
+                )
+              else
+                _VectorStyleFallbackMap(
+                  center: center,
+                  members: vm.members,
+                  pins: vm.pins,
+                  route: route,
+                  pois: vm.showStopsOverlay ? vm.nearbyPois : const [],
+                ),
+
+              // Floating Top Telemetry + Weather + Pack Alerts
+              SafeArea(
+                child: Padding(
+                  padding: const EdgeInsets.fromLTRB(18, 12, 18, 0),
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Container(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 16,
+                          vertical: 14,
+                        ),
+                        decoration: BoxDecoration(
+                          color: RideLinkTheme.cardDark,
+                          borderRadius: BorderRadius.circular(22),
+                          boxShadow: RideLinkTheme.softShadow,
+                        ),
+                        child: Row(
+                          children: [
+                            Expanded(
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                mainAxisSize: MainAxisSize.min,
+                                children: [
+                                  Text(
+                                    vm.group?.name ?? 'Nandi Hills Sunday Run',
+                                    maxLines: 1,
+                                    overflow: TextOverflow.ellipsis,
+                                    style: const TextStyle(
+                                      fontWeight: FontWeight.w800,
+                                      fontSize: 15.5,
+                                      color: RideLinkTheme.textPrimary,
+                                    ),
+                                  ),
+                                  const SizedBox(height: 2),
+                                  Text(
+                                    '${vm.members.length} riders · Avg ${vm.averagePackSpeed.round()} km/h'
+                                    '${route != null ? ' · ${route.totalDistanceKm.toStringAsFixed(0)} km' : ''}',
+                                    style: const TextStyle(
+                                      fontSize: 12.5,
+                                      color: RideLinkTheme.textSecondary,
+                                      fontFeatures: [
+                                        FontFeature.tabularFigures()
+                                      ],
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            ),
+                            TactileScale(
+                              onTap: vm.toggleLiveGps,
+                              child: Container(
+                                padding: const EdgeInsets.symmetric(
+                                  horizontal: 12,
+                                  vertical: 7,
+                                ),
+                                decoration: BoxDecoration(
+                                  color: RideLinkTheme.accentGreenSoft,
+                                  borderRadius: BorderRadius.circular(20),
+                                ),
+                                child: Row(
+                                  mainAxisSize: MainAxisSize.min,
+                                  children: [
+                                    Container(
+                                      width: 7,
+                                      height: 7,
+                                      decoration: BoxDecoration(
+                                        color: vm.isTrackingLive
+                                            ? RideLinkTheme.accentGreen
+                                            : RideLinkTheme.accentGreen
+                                                .withValues(alpha: 0.45),
+                                        shape: BoxShape.circle,
+                                      ),
+                                    ),
+                                    const SizedBox(width: 6),
+                                    Text(
+                                      vm.isTrackingLive ? 'LIVE' : 'START',
+                                      style: const TextStyle(
+                                        fontSize: 11.5,
+                                        fontWeight: FontWeight.w800,
+                                        color: RideLinkTheme.accentGreen,
+                                      ),
+                                    ),
+                                  ],
+                                ),
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                      if (vm.weather != null) ...[
+                        const SizedBox(height: 8),
+                        Container(
+                          width: double.infinity,
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 14,
+                            vertical: 8,
+                          ),
+                          decoration: BoxDecoration(
+                            color: RideLinkTheme.cardDark.withValues(alpha: 0.94),
+                            borderRadius: BorderRadius.circular(14),
+                            boxShadow: RideLinkTheme.softShadow,
+                          ),
+                          child: Row(
+                            children: [
+                              const Icon(
+                                Icons.wb_twilight_rounded,
+                                size: 16,
+                                color: RideLinkTheme.accentAmber,
+                              ),
+                              const SizedBox(width: 8),
+                              Expanded(
+                                child: Text(
+                                  vm.weather!.toBannerText(
+                                    remainingKm: route?.totalDistanceKm,
+                                  ),
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: const TextStyle(
+                                    fontSize: 12,
+                                    fontWeight: FontWeight.w600,
+                                    color: RideLinkTheme.textPrimary,
+                                  ),
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                      ],
+                      if (vm.packAlerts.isNotEmpty) ...[
+                        const SizedBox(height: 8),
+                        Container(
+                          width: double.infinity,
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 14,
+                            vertical: 10,
+                          ),
+                          decoration: BoxDecoration(
+                            color: const Color(0xFFFEF3C7),
+                            borderRadius: BorderRadius.circular(16),
+                            boxShadow: RideLinkTheme.softShadow,
+                          ),
+                          child: Row(
+                            children: [
+                              const Icon(
+                                Icons.warning_amber_rounded,
+                                size: 18,
+                                color: RideLinkTheme.accentWarn,
+                              ),
+                              const SizedBox(width: 8),
+                              Expanded(
+                                child: Text(
+                                  vm.packAlerts.first.message,
+                                  style: const TextStyle(
+                                    fontSize: 12.5,
+                                    fontWeight: FontWeight.w700,
+                                    color: RideLinkTheme.textPrimary,
+                                  ),
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                      ],
+                      if (vm.sosBanner != null) ...[
+                        const SizedBox(height: 8),
+                        Container(
+                          width: double.infinity,
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 14,
+                            vertical: 10,
+                          ),
+                          decoration: BoxDecoration(
+                            color: RideLinkTheme.accentRed,
+                            borderRadius: BorderRadius.circular(16),
+                          ),
+                          child: Text(
+                            vm.sosBanner!,
+                            style: const TextStyle(
+                              fontSize: 12.5,
+                              fontWeight: FontWeight.w700,
+                              color: Colors.white,
+                            ),
+                          ),
+                        ),
+                      ],
+                    ],
+                  ),
+                ),
+              ),
+
+              // OSM attribution required by Rule 4
+              const Positioned(
+                left: 14,
+                bottom: 142,
+                child: DecoratedBox(
+                  decoration: BoxDecoration(
+                    color: Color(0xCCFFFFFF),
+                    borderRadius: BorderRadius.all(Radius.circular(8)),
+                  ),
+                  child: Padding(
+                    padding: EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+                    child: Text(
+                      '© OpenStreetMap contributors',
+                      style: TextStyle(
+                        fontSize: 10,
+                        color: RideLinkTheme.textSecondary,
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+
+              // Right-side 112 Call + Hold-to-SOS
+              Positioned(
+                right: 18,
+                bottom: 150,
+                child: Column(
+                  children: [
+                    TactileScale(
+                      onTap: vm.call112,
+                      child: Container(
+                        width: 48,
+                        height: 48,
+                        decoration: BoxDecoration(
+                          color: RideLinkTheme.cardDark,
+                          shape: BoxShape.circle,
+                          boxShadow: RideLinkTheme.softShadow,
+                        ),
+                        child: const Center(
+                          child: Text(
+                            '112',
+                            style: TextStyle(
+                              fontSize: 12.5,
+                              fontWeight: FontWeight.w800,
+                              color: RideLinkTheme.accentRed,
+                            ),
+                          ),
+                        ),
+                      ),
+                    ),
+                    const SizedBox(height: 10),
+                    GestureDetector(
+                      onTapDown: (_) => _startSosHold(),
+                      onTapUp: (_) => _cancelSosHold(),
+                      onTapCancel: _cancelSosHold,
+                      child: Stack(
+                        alignment: Alignment.center,
+                        children: [
+                          SizedBox(
+                            width: 64,
+                            height: 64,
+                            child: CircularProgressIndicator(
+                              value: _isHoldingSos ? _sosHoldProgress : 0,
+                              strokeWidth: 4,
+                              color: Colors.white,
+                              backgroundColor: Colors.transparent,
+                            ),
+                          ),
+                          Container(
+                            width: 58,
+                            height: 58,
+                            decoration: const BoxDecoration(
+                              color: RideLinkTheme.accentRed,
+                              shape: BoxShape.circle,
+                              boxShadow: [
+                                BoxShadow(
+                                  color: Color(0x33D92638),
+                                  blurRadius: 18,
+                                  offset: Offset(0, 6),
+                                ),
+                              ],
+                            ),
+                            child: Center(
+                              child: Text(
+                                _isHoldingSos ? 'HOLD' : 'SOS',
+                                style: const TextStyle(
+                                  fontSize: 13,
+                                  fontWeight: FontWeight.w800,
+                                  color: Colors.white,
+                                ),
+                              ),
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+
+              // Quick-Pin + Offline Maps + Stops + GPX Bar
+              Positioned(
+                left: 18,
+                right: 18,
+                bottom: 94,
+                child: SingleChildScrollView(
+                  scrollDirection: Axis.horizontal,
+                  physics: const BouncingScrollPhysics(),
+                  child: Row(
+                    children: [
+                      _MapPinChip(
+                        label: 'Offline maps',
+                        onTap: _openOfflineMaps,
+                      ),
+                      const SizedBox(width: 8),
+                      _MapPinChip(
+                        label: vm.showStopsOverlay ? 'Hide stops' : 'Stops',
+                        onTap: vm.toggleStopsOverlay,
+                      ),
+                      const SizedBox(width: 8),
+                      _MapPinChip(
+                        label: 'Export GPX',
+                        onTap: _exportGpx,
+                      ),
+                      const SizedBox(width: 8),
+                      _MapPinChip(
+                        label: 'Fuel',
+                        onTap: () => vm.dropPin(RidePinType.fuel),
+                      ),
+                      const SizedBox(width: 8),
+                      _MapPinChip(
+                        label: 'Chai stop',
+                        onTap: () => vm.dropPin(RidePinType.rest),
+                      ),
+                      const SizedBox(width: 8),
+                      _MapPinChip(
+                        label: 'Hazard',
+                        onTap: () => vm.dropPin(RidePinType.hazard),
+                      ),
+                      const SizedBox(width: 8),
+                      _MapPinChip(
+                        label: 'Regroup',
+                        onTap: () => vm.dropPin(RidePinType.regroup),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+            ],
+          ),
+        );
+      },
+    );
+  }
+}
+
+class _VectorStyleFallbackMap extends StatelessWidget {
+  const _VectorStyleFallbackMap({
+    required this.center,
+    required this.members,
+    required this.pins,
+    required this.route,
+    required this.pois,
+  });
+
+  final ll.LatLng center;
+  final List<dynamic> members;
+  final List<RidePin> pins;
+  final dynamic route;
+  final List<dynamic> pois;
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      color: const Color(0xFFEAECE6),
+      child: Stack(
+        children: [
+          // Subtle vector road grid
+          CustomPaint(
+            size: Size.infinite,
+            painter: _VectorRoadPainter(),
+          ),
+          // Center rider pills preview
+          Center(
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                ...members.take(4).map((r) {
+                  return Padding(
+                    padding: const EdgeInsets.symmetric(vertical: 6),
+                    child: Container(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 12,
+                        vertical: 7,
+                      ),
+                      decoration: BoxDecoration(
+                        color: r.isCurrentUser
+                            ? RideLinkTheme.accentAmber
+                            : RideLinkTheme.cardDark,
+                        borderRadius: BorderRadius.circular(20),
+                        boxShadow: RideLinkTheme.softShadow,
+                      ),
+                      child: Text(
+                        '${r.displayName.split(' ').first} · ${r.speedKmh.round()}',
+                        style: TextStyle(
+                          fontSize: 12,
+                          fontWeight: FontWeight.w700,
+                          color: r.isCurrentUser
+                              ? Colors.white
+                              : RideLinkTheme.textPrimary,
+                        ),
+                      ),
+                    ),
+                  );
+                }),
+                if (pois.isNotEmpty) ...[
+                  const SizedBox(height: 8),
+                  Wrap(
+                    spacing: 6,
+                    runSpacing: 6,
+                    alignment: WrapAlignment.center,
+                    children: pois
+                        .map<Widget>(
+                          (p) => Container(
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 10,
+                              vertical: 5,
+                            ),
+                            decoration: BoxDecoration(
+                              color: RideLinkTheme.accentGreenSoft,
+                              borderRadius: BorderRadius.circular(14),
+                            ),
+                            child: Text(
+                              '${p.category.label}: ${p.name}',
+                              style: const TextStyle(
+                                fontSize: 11,
+                                fontWeight: FontWeight.w700,
+                                color: RideLinkTheme.accentGreen,
+                              ),
+                            ),
+                          ),
+                        )
+                        .toList(),
+                  ),
+                ],
+              ],
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _VectorRoadPainter extends CustomPainter {
+  @override
+  void paint(Canvas canvas, Size size) {
+    final road = Paint()
+      ..color = Colors.white
+      ..strokeWidth = 14
+      ..style = PaintingStyle.stroke
+      ..strokeCap = StrokeCap.round;
+
+    final routeLine = Paint()
+      ..color = RideLinkTheme.accentAmber
+      ..strokeWidth = 4
+      ..style = PaintingStyle.stroke
+      ..strokeCap = StrokeCap.round;
+
+    final path = Path()
+      ..moveTo(size.width * 0.25, size.height * 0.85)
+      ..quadraticBezierTo(
+        size.width * 0.45,
+        size.height * 0.55,
+        size.width * 0.55,
+        size.height * 0.4,
+      )
+      ..quadraticBezierTo(
+        size.width * 0.72,
+        size.height * 0.22,
+        size.width * 0.78,
+        size.height * 0.08,
+      );
+
+    canvas.drawPath(path, road);
+    canvas.drawPath(path, routeLine);
+  }
+
+  @override
+  bool shouldRepaint(covariant CustomPainter oldDelegate) => false;
+}
+
+class _MapPinChip extends StatelessWidget {
+  const _MapPinChip({
+    required this.label,
+    required this.onTap,
+  });
+
+  final String label;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    return TactileScale(
+      onTap: onTap,
+      child: Container(
+        padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 11),
+        decoration: BoxDecoration(
+          color: RideLinkTheme.cardDark,
+          borderRadius: BorderRadius.circular(24),
+          boxShadow: RideLinkTheme.softShadow,
+        ),
+        child: Text(
+          label,
+          style: const TextStyle(
+            fontSize: 13,
+            fontWeight: FontWeight.w700,
+            color: RideLinkTheme.textPrimary,
+          ),
+        ),
+      ),
+    );
+  }
+}

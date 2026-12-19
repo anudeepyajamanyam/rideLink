@@ -1,0 +1,241 @@
+package com.ridelink.ridelink
+
+import android.bluetooth.BluetoothAdapter
+import android.bluetooth.BluetoothManager
+import android.bluetooth.BluetoothProfile
+import android.content.Context
+import android.content.Intent
+import android.media.AudioDeviceInfo
+import android.media.AudioManager
+import android.net.ConnectivityManager
+import android.net.NetworkCapabilities
+import android.net.Uri
+import android.os.Build
+import android.os.PowerManager
+import android.provider.Settings
+import android.telephony.SmsManager
+import io.flutter.embedding.android.FlutterActivity
+import io.flutter.embedding.engine.FlutterEngine
+import io.flutter.plugin.common.MethodChannel
+
+class MainActivity : FlutterActivity() {
+    private val channelName = "com.ridelink.ridelink/audio"
+
+    override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
+        super.configureFlutterEngine(flutterEngine)
+        MethodChannel(flutterEngine.dartExecutor.binaryMessenger, channelName)
+            .setMethodCallHandler { call, result ->
+                when (call.method) {
+                    "getConnectedHeadsets" -> result.success(getConnectedAudioDevices())
+                    "routeToBluetooth" -> {
+                        val enable = call.argument<Boolean>("enable") ?: true
+                        result.success(setBluetoothAudioRouting(enable))
+                    }
+                    "getNetworkStatus" -> result.success(getNetworkStatus())
+                    "sendEmergencySms" -> {
+                        val recipients = call.argument<List<String>>("recipients") ?: emptyList()
+                        val message = call.argument<String>("message") ?: ""
+                        result.success(sendEmergencySms(recipients, message))
+                    }
+                    "startForegroundRideService" -> {
+                        val rideName = call.argument<String>("rideName") ?: "Group Ride"
+                        result.success(startForegroundRideService(rideName))
+                    }
+                    "stopForegroundRideService" -> {
+                        result.success(stopForegroundRideService())
+                    }
+                    "isIgnoringBatteryOptimizations" -> {
+                        result.success(isIgnoringBatteryOptimizations())
+                    }
+                    "requestBatteryOptimizationExemption" -> {
+                        result.success(requestBatteryOptimizationExemption())
+                    }
+                    else -> result.notImplemented()
+                }
+            }
+    }
+
+    private fun getConnectedAudioDevices(): List<Map<String, Any>> {
+        val audioManager = getSystemService(Context.AUDIO_SERVICE) as AudioManager
+        val devices = mutableListOf<Map<String, Any>>()
+
+        val outputs = audioManager.getDevices(AudioManager.GET_DEVICES_OUTPUTS)
+        for (device in outputs) {
+            if (device.type == AudioDeviceInfo.TYPE_BLUETOOTH_SCO ||
+                device.type == AudioDeviceInfo.TYPE_BLUETOOTH_A2DP ||
+                device.type == AudioDeviceInfo.TYPE_BLE_HEADSET
+            ) {
+                devices.add(
+                    mapOf(
+                        "id" to device.id.toString(),
+                        "name" to (device.productName?.toString() ?: "Bluetooth Intercom"),
+                        "type" to when (device.type) {
+                            AudioDeviceInfo.TYPE_BLE_HEADSET -> "BLE Headset"
+                            AudioDeviceInfo.TYPE_BLUETOOTH_SCO -> "HFP Intercom"
+                            else -> "A2DP Audio"
+                        },
+                        "isSco" to (device.type == AudioDeviceInfo.TYPE_BLUETOOTH_SCO ||
+                            device.type == AudioDeviceInfo.TYPE_BLE_HEADSET)
+                    )
+                )
+            }
+        }
+
+        // Also check BluetoothAdapter bonded (paired) devices so riders see ALL paired intercoms
+        try {
+            val btManager = getSystemService(Context.BLUETOOTH_SERVICE) as? BluetoothManager
+            val adapter: BluetoothAdapter? = btManager?.adapter
+            if (adapter != null && adapter.isEnabled) {
+                val headsetState = adapter.getProfileConnectionState(BluetoothProfile.HEADSET)
+                val bonded = adapter.bondedDevices ?: emptySet()
+                for (bt in bonded) {
+                    val name = bt.name ?: continue
+                    val alreadyAdded = devices.any { it["name"] == name }
+                    if (!alreadyAdded) {
+                        devices.add(
+                            mapOf(
+                                "id" to bt.address,
+                                "name" to name,
+                                "type" to if (headsetState == BluetoothProfile.STATE_CONNECTED) {
+                                    "HFP Paired"
+                                } else {
+                                    "Paired BT"
+                                },
+                                "isSco" to true,
+                                "isConnected" to false
+                            )
+                        )
+                    }
+                }
+            }
+        } catch (_: SecurityException) {
+            // Permission not granted yet; Flutter layer handles runtime prompt.
+        }
+
+        return devices.distinctBy { it["name"] }
+    }
+
+    @Suppress("DEPRECATION")
+    private fun setBluetoothAudioRouting(enable: Boolean): Boolean {
+        val audioManager = getSystemService(Context.AUDIO_SERVICE) as AudioManager
+        return try {
+            if (enable) {
+                audioManager.mode = AudioManager.MODE_IN_COMMUNICATION
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+                    val commDevices = audioManager.availableCommunicationDevices
+                    val btDevice = commDevices.firstOrNull {
+                        it.type == AudioDeviceInfo.TYPE_BLE_HEADSET ||
+                            it.type == AudioDeviceInfo.TYPE_BLUETOOTH_SCO
+                    }
+                    if (btDevice != null) {
+                        audioManager.setCommunicationDevice(btDevice)
+                    } else {
+                        audioManager.startBluetoothSco()
+                        audioManager.isBluetoothScoOn = true
+                    }
+                } else {
+                    audioManager.startBluetoothSco()
+                    audioManager.isBluetoothScoOn = true
+                }
+            } else {
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+                    audioManager.clearCommunicationDevice()
+                } else {
+                    audioManager.stopBluetoothSco()
+                    audioManager.isBluetoothScoOn = false
+                }
+                audioManager.mode = AudioManager.MODE_NORMAL
+            }
+            true
+        } catch (_: Exception) {
+            false
+        }
+    }
+
+    private fun getNetworkStatus(): Map<String, Any> {
+        val cm = getSystemService(Context.CONNECTIVITY_SERVICE) as ConnectivityManager
+        val network = cm.activeNetwork
+        val caps = if (network != null) cm.getNetworkCapabilities(network) else null
+        val connected = caps?.hasCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET) == true
+        val metered = caps?.hasCapability(NetworkCapabilities.NET_CAPABILITY_NOT_METERED) != true
+        val downstreamKbps = caps?.linkDownstreamBandwidthKbps ?: 0
+        return mapOf(
+            "connected" to connected,
+            "metered" to metered,
+            "downstreamKbps" to downstreamKbps
+        )
+    }
+
+    @Suppress("DEPRECATION")
+    private fun sendEmergencySms(recipients: List<String>, message: String): Boolean {
+        if (recipients.isEmpty() || message.isBlank()) return false
+        return try {
+            val smsManager = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+                getSystemService(SmsManager::class.java)
+            } else {
+                SmsManager.getDefault()
+            }
+            val parts = smsManager.divideMessage(message)
+            for (phone in recipients) {
+                val clean = phone.trim()
+                if (clean.isEmpty()) continue
+                if (parts.size > 1) {
+                    smsManager.sendMultipartTextMessage(clean, null, parts, null, null)
+                } else {
+                    smsManager.sendTextMessage(clean, null, message, null, null)
+                }
+            }
+            true
+        } catch (_: Exception) {
+            false
+        }
+    }
+
+    private fun startForegroundRideService(rideName: String): Boolean {
+        return try {
+            val intent = Intent(this, RideForegroundService::class.java).apply {
+                action = RideForegroundService.ACTION_START
+                putExtra(RideForegroundService.EXTRA_RIDE_NAME, rideName)
+            }
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+                startForegroundService(intent)
+            } else {
+                startService(intent)
+            }
+            true
+        } catch (_: Exception) {
+            false
+        }
+    }
+
+    private fun stopForegroundRideService(): Boolean {
+        return try {
+            val intent = Intent(this, RideForegroundService::class.java).apply {
+                action = RideForegroundService.ACTION_STOP
+            }
+            startService(intent)
+            true
+        } catch (_: Exception) {
+            false
+        }
+    }
+
+    private fun isIgnoringBatteryOptimizations(): Boolean {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.M) return true
+        val pm = getSystemService(Context.POWER_SERVICE) as PowerManager
+        return pm.isIgnoringBatteryOptimizations(packageName)
+    }
+
+    private fun requestBatteryOptimizationExemption(): Boolean {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.M) return true
+        return try {
+            val intent = Intent(Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS).apply {
+                data = Uri.parse("package:$packageName")
+            }
+            startActivity(intent)
+            true
+        } catch (_: Exception) {
+            false
+        }
+    }
+}

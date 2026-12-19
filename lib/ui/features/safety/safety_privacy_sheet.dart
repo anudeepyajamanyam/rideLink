@@ -1,0 +1,302 @@
+import 'package:flutter/material.dart';
+import 'package:share_plus/share_plus.dart';
+import '../../../data/services/check_in_service.dart';
+import '../../../data/services/emergency_card_repository.dart';
+import '../../../data/services/safety_moderation_service.dart';
+import '../../../data/services/trip_share_service.dart';
+import '../../../domain/models/rider.dart';
+import '../../core/theme.dart';
+
+class SafetyPrivacySheet extends StatefulWidget {
+  const SafetyPrivacySheet({
+    super.key,
+    required this.tripShareService,
+    required this.checkInService,
+    required this.moderationService,
+    required this.emergencyCardRepository,
+    required this.members,
+    required this.currentLat,
+    required this.currentLng,
+    required this.onSilentLeave,
+    required this.onDeleteAllData,
+  });
+
+  final TripShareService tripShareService;
+  final CheckInService checkInService;
+  final SafetyModerationService moderationService;
+  final EmergencyCardRepository emergencyCardRepository;
+  final List<Rider> members;
+  final double currentLat;
+  final double currentLng;
+  final VoidCallback onSilentLeave;
+  final Future<void> Function() onDeleteAllData;
+
+  @override
+  State<SafetyPrivacySheet> createState() => _SafetyPrivacySheetState();
+}
+
+class _SafetyPrivacySheetState extends State<SafetyPrivacySheet> {
+  final _destCtrl = TextEditingController(text: 'Home / Destination');
+
+  @override
+  void dispose() {
+    _destCtrl.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return ListenableBuilder(
+      listenable: widget.moderationService,
+      builder: (context, _) {
+        final session = widget.tripShareService.activeSession;
+        final checkIn = widget.checkInService.state;
+        final mod = widget.moderationService;
+        final peers = widget.members.where((m) => !m.isCurrentUser).toList();
+
+        return SafeArea(
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(20, 14, 20, 22),
+            child: SingleChildScrollView(
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Center(
+                    child: Container(
+                      width: 38,
+                      height: 4,
+                      decoration: BoxDecoration(
+                        color: const Color(0xFFD5CFC4),
+                        borderRadius: BorderRadius.circular(2),
+                      ),
+                    ),
+                  ),
+                  const SizedBox(height: 16),
+                  const Text(
+                    'Safety & Privacy Pack',
+                    style: TextStyle(fontSize: 20, fontWeight: FontWeight.w800),
+                  ),
+                  const SizedBox(height: 4),
+                  const Text(
+                    'Live trip-share, check-in timers, buddy alerts, and DPDP privacy controls.',
+                    style: TextStyle(
+                      fontSize: 12.5,
+                      color: RideLinkTheme.textSecondary,
+                    ),
+                  ),
+                  const SizedBox(height: 16),
+
+                  // 1. Live Trip-Share Link
+                  Container(
+                    padding: const EdgeInsets.all(14),
+                    decoration: BoxDecoration(
+                      color: RideLinkTheme.bgDark,
+                      borderRadius: BorderRadius.circular(18),
+                    ),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        const Text(
+                          'Live Trip-Share Link',
+                          style: TextStyle(fontWeight: FontWeight.w700),
+                        ),
+                        const SizedBox(height: 4),
+                        Text(
+                          session != null && session.isActive
+                              ? session.shareUrl
+                              : 'Auto-expires when your ride ends. No app needed to view.',
+                          style: const TextStyle(
+                            fontSize: 12,
+                            color: RideLinkTheme.textSecondary,
+                          ),
+                        ),
+                        const SizedBox(height: 10),
+                        Row(
+                          children: [
+                            Expanded(
+                              child: FilledButton(
+                                onPressed: () async {
+                                  if (session != null && session.isActive) {
+                                    await widget.tripShareService.stopTripShare();
+                                  } else {
+                                    final created = await widget.tripShareService
+                                        .startTripShare(
+                                      riderName: 'You',
+                                      lat: widget.currentLat,
+                                      lng: widget.currentLng,
+                                      batteryPercent: 86,
+                                    );
+                                    try {
+                                      await Share.share(
+                                        'Track my RideLink trip live: ${created.shareUrl}',
+                                      );
+                                    } catch (_) {}
+                                  }
+                                  if (mounted) setState(() {});
+                                },
+                                child: Text(
+                                  session != null && session.isActive
+                                      ? 'Stop Sharing'
+                                      : 'Start Trip Share',
+                                ),
+                              ),
+                            ),
+                          ],
+                        ),
+                      ],
+                    ),
+                  ),
+                  const SizedBox(height: 12),
+
+                  // 2. Check-In Timer
+                  Container(
+                    padding: const EdgeInsets.all(14),
+                    decoration: BoxDecoration(
+                      color: RideLinkTheme.bgDark,
+                      borderRadius: BorderRadius.circular(18),
+                    ),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        const Text(
+                          'Safety Check-In Timer',
+                          style: TextStyle(fontWeight: FontWeight.w700),
+                        ),
+                        const SizedBox(height: 8),
+                        TextField(
+                          controller: _destCtrl,
+                          decoration: const InputDecoration(
+                            labelText: 'Destination label',
+                          ),
+                        ),
+                        const SizedBox(height: 10),
+                        Row(
+                          children: [
+                            Expanded(
+                              child: OutlinedButton(
+                                onPressed: () async {
+                                  if (checkIn != null && checkIn.isActive) {
+                                    widget.checkInService.markArrivedSafe();
+                                  } else {
+                                    final card = await widget
+                                        .emergencyCardRepository
+                                        .loadCard();
+                                    widget.checkInService.startCheckIn(
+                                      deadline: DateTime.now()
+                                          .add(const Duration(hours: 2)),
+                                      destinationLabel: _destCtrl.text.trim(),
+                                      riderName: 'You',
+                                      lat: widget.currentLat,
+                                      lng: widget.currentLng,
+                                      card: card,
+                                    );
+                                  }
+                                  if (mounted) setState(() {});
+                                },
+                                child: Text(
+                                  checkIn != null && checkIn.isActive
+                                      ? 'Mark Arrived Safe'
+                                      : 'Check-In (+2 hrs)',
+                                ),
+                              ),
+                            ),
+                          ],
+                        ),
+                      ],
+                    ),
+                  ),
+                  const SizedBox(height: 12),
+
+                  // 3. Buddy Pairing
+                  if (peers.isNotEmpty)
+                    DropdownButtonFormField<String?>(
+                      initialValue: mod.buddyUid,
+                      decoration: const InputDecoration(
+                        labelText: 'Assigned Safety Buddy',
+                      ),
+                      items: [
+                        const DropdownMenuItem<String?>(
+                          value: null,
+                          child: Text('No buddy assigned'),
+                        ),
+                        ...peers.map(
+                          (p) => DropdownMenuItem<String?>(
+                            value: p.uid,
+                            child: Text(p.displayName),
+                          ),
+                        ),
+                      ],
+                      onChanged: mod.assignBuddy,
+                    ),
+                  const SizedBox(height: 10),
+
+                  // 4. Women-Only Verification (no gov ID stored)
+                  SwitchListTile(
+                    contentPadding: EdgeInsets.zero,
+                    value: mod.isVerifiedWoman,
+                    activeThumbColor: RideLinkTheme.accentAmber,
+                    title: const Text(
+                      'Women-only room verification',
+                      style: TextStyle(fontSize: 13.5, fontWeight: FontWeight.w600),
+                    ),
+                    subtitle: const Text(
+                      'Phone OTP / community vouching (no government ID stored)',
+                      style: TextStyle(fontSize: 11.5),
+                    ),
+                    onChanged: (v) {
+                      if (v) mod.verifyWomanRider(method: 'community_vouch');
+                    },
+                  ),
+
+                  // 5. Privacy Toggle
+                  SwitchListTile(
+                    contentPadding: EdgeInsets.zero,
+                    value: mod.hideFromRiderList,
+                    activeThumbColor: RideLinkTheme.accentAmber,
+                    title: const Text(
+                      'Hide me from public rider lists',
+                      style: TextStyle(fontSize: 13.5, fontWeight: FontWeight.w600),
+                    ),
+                    onChanged: mod.setHideFromRiderList,
+                  ),
+                  const SizedBox(height: 10),
+
+                  Row(
+                    children: [
+                      Expanded(
+                        child: OutlinedButton(
+                          onPressed: () {
+                            Navigator.pop(context);
+                            widget.onSilentLeave();
+                          },
+                          child: const Text('Leave Ride Silently'),
+                        ),
+                      ),
+                      const SizedBox(width: 10),
+                      Expanded(
+                        child: OutlinedButton(
+                          style: OutlinedButton.styleFrom(
+                            foregroundColor: RideLinkTheme.accentRed,
+                            side: const BorderSide(
+                              color: RideLinkTheme.accentRed,
+                            ),
+                          ),
+                          onPressed: () async {
+                            await widget.onDeleteAllData();
+                            if (context.mounted) Navigator.pop(context);
+                          },
+                          child: const Text('Delete My Data'),
+                        ),
+                      ),
+                    ],
+                  ),
+                ],
+              ),
+            ),
+          ),
+        );
+      },
+    );
+  }
+}
