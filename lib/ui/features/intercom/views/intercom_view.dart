@@ -1,13 +1,11 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
-import '../../../../data/services/bike_catalog_service.dart';
 import '../../../../data/services/emergency_card_repository.dart';
 import '../../../../data/services/network_resilience_service.dart';
 import '../../../../domain/models/rider.dart';
 import '../../../../domain/models/rider_profile.dart';
 import '../../../core/motion_widgets.dart';
 import '../../../core/theme.dart';
-import '../../onboarding/rider_profile_sheet.dart';
 import '../../safety/emergency_card_sheet.dart';
 import '../view_models/intercom_view_model.dart';
 import 'add_members_sheet.dart';
@@ -53,633 +51,487 @@ class _IntercomViewState extends State<IntercomView> {
         final members = viewModel.members;
         final activeSpeaking = viewModel.isPttPressed || viewModel.isOpenMic;
         final audioLabel = viewModel.selectedHeadset?.name ?? 'Phone / Earbuds';
+        final audioState = viewModel.audioSharingState;
+
+        final theme = Theme.of(context);
+        final isDark = theme.brightness == Brightness.dark;
+        final surface = theme.colorScheme.surface;
+        final onSurface = theme.colorScheme.onSurface;
+        final borderColor =
+            isDark ? RideLinkTheme.hairlineDark : RideLinkTheme.hairlineLight;
 
         return Scaffold(
           body: SafeArea(
             bottom: false,
-            child: CustomScrollView(
-              physics: const BouncingScrollPhysics(),
-              slivers: [
-                // Wave-style Top Header
-                SliverToBoxAdapter(
-                  child: Padding(
-                    padding: const EdgeInsets.fromLTRB(20, 14, 20, 12),
-                    child: Row(
-                      children: [
-                        Expanded(
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              Text(
-                                group?.name ?? 'RideLink',
-                                maxLines: 1,
-                                overflow: TextOverflow.ellipsis,
-                                style: const TextStyle(
-                                  fontSize: 24,
-                                  fontWeight: FontWeight.w800,
-                                  letterSpacing: -0.7,
-                                  color: RideLinkTheme.textPrimary,
-                                ),
-                              ),
-                              const SizedBox(height: 2),
-                              Text(
-                                group != null
-                                    ? 'Channel ${group.code} · ${members.length} rider${members.length == 1 ? '' : 's'} connected'
-                                    : 'Wave-style cross-brand rider intercom',
-                                style: const TextStyle(
-                                  fontSize: 13,
-                                  fontWeight: FontWeight.w500,
-                                  color: RideLinkTheme.textSecondary,
-                                ),
-                              ),
-                            ],
-                          ),
-                        ),
-                        if (widget.onOpenRideMode != null) ...[
-                          TactileScale(
-                            onTap: () => _openRiderProfileSheet(context),
-                            child: Container(
-                              padding: const EdgeInsets.symmetric(
-                                horizontal: 10,
-                                vertical: 7,
-                              ),
-                              decoration: BoxDecoration(
-                                color: RideLinkTheme.cardDark,
-                                borderRadius: BorderRadius.circular(18),
-                                boxShadow: RideLinkTheme.softShadow,
-                              ),
-                              child: Row(
-                                mainAxisSize: MainAxisSize.min,
-                                children: [
-                                  const Icon(
-                                    Icons.two_wheeler_rounded,
-                                    size: 15,
-                                    color: RideLinkTheme.accentAmber,
-                                  ),
-                                  const SizedBox(width: 4),
-                                  Text(
-                                    widget.riderProfile?.bikeModel.isNotEmpty == true
-                                        ? widget.riderProfile!.bikeModel
-                                        : 'My Bike',
-                                    style: const TextStyle(
-                                      fontSize: 11.5,
-                                      fontWeight: FontWeight.w700,
-                                    ),
-                                  ),
-                                ],
-                              ),
-                            ),
-                          ),
-                          const SizedBox(width: 6),
-                          TactileScale(
-                            onTap: widget.onOpenRideMode,
-                            child: Container(
-                              padding: const EdgeInsets.symmetric(
-                                horizontal: 11,
-                                vertical: 7,
-                              ),
-                              decoration: BoxDecoration(
-                                color: RideLinkTheme.cardDark,
-                                borderRadius: BorderRadius.circular(18),
-                                boxShadow: RideLinkTheme.softShadow,
-                              ),
-                              child: const Row(
-                                mainAxisSize: MainAxisSize.min,
-                                children: [
-                                  Icon(
-                                    Icons.speed_rounded,
-                                    size: 15,
-                                    color: RideLinkTheme.accentAmber,
-                                  ),
-                                  SizedBox(width: 4),
-                                  Text(
-                                    'Ride Mode',
-                                    style: TextStyle(
-                                      fontSize: 11.5,
-                                      fontWeight: FontWeight.w700,
-                                    ),
-                                  ),
-                                ],
-                              ),
-                            ),
-                          ),
-                          const SizedBox(width: 6),
-                        ],
-                        TactileScale(
-                          onTap: () => _showEmergencyCardSheet(context),
-                          child: Container(
-                            padding: const EdgeInsets.all(9),
-                            decoration: BoxDecoration(
-                              color: RideLinkTheme.cardDark,
-                              shape: BoxShape.circle,
-                              boxShadow: RideLinkTheme.softShadow,
-                            ),
-                            child: const Icon(
-                              Icons.medical_information_outlined,
-                              size: 18,
-                              color: RideLinkTheme.accentRed,
-                            ),
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
-                ),
-
-                // Wave Connectivity & Audio Dashboard Card
-                SliverToBoxAdapter(
-                  child: Padding(
-                    padding: const EdgeInsets.fromLTRB(20, 0, 20, 12),
-                    child: Container(
-                      padding: const EdgeInsets.all(14),
-                      decoration: BoxDecoration(
-                        color: RideLinkTheme.cardDark,
-                        borderRadius: BorderRadius.circular(22),
-                        boxShadow: RideLinkTheme.softShadow,
-                      ),
+            child: ListView(
+              padding: const EdgeInsets.fromLTRB(20, 14, 20, 28),
+              children: [
+                // Clean Screen 8 Header
+                Row(
+                  children: [
+                    Expanded(
                       child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
+                          Text(
+                            group?.name ?? 'Intercom',
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: TextStyle(
+                              fontSize: 26,
+                              fontWeight: FontWeight.w800,
+                              letterSpacing: -0.7,
+                              color: onSurface,
+                            ),
+                          ),
+                          const SizedBox(height: 4),
                           Row(
                             children: [
-                              Expanded(
-                                child: _ConnectivityTile(
-                                  icon: Icons.bluetooth_audio_rounded,
-                                  label: 'AUDIO ROUTE',
-                                  value: audioLabel,
-                                  accent: viewModel.selectedHeadset != null
-                                      ? RideLinkTheme.accentGreen
-                                      : RideLinkTheme.accentAmber,
-                                  onTap: () => _openBluetoothWizard(context),
+                              Container(
+                                width: 8,
+                                height: 8,
+                                decoration: BoxDecoration(
+                                  shape: BoxShape.circle,
+                                  color: viewModel.selectedHeadset != null
+                                      ? RideLinkTheme.successGreen
+                                      : RideLinkTheme.brandOrange,
                                 ),
                               ),
-                              Container(
-                                width: 1,
-                                height: 38,
-                                color: RideLinkTheme.hairline,
-                                margin:
-                                    const EdgeInsets.symmetric(horizontal: 10),
-                              ),
-                              Expanded(
-                                child: _ConnectivityTile(
-                                  icon: Icons.signal_cellular_alt_rounded,
-                                  label: 'NETWORK',
-                                  value:
-                                      '${viewModel.signalQuality.label} · ${viewModel.bitrateKbps}k',
-                                  accent: viewModel.signalQuality ==
-                                          SignalQuality.strong
-                                      ? RideLinkTheme.accentGreen
-                                      : RideLinkTheme.accentWarn,
-                                  onTap: () => _showNetworkModeSheet(context),
+                              const SizedBox(width: 6),
+                              Flexible(
+                                child: Text(
+                                  viewModel.selectedHeadset != null
+                                      ? 'Connected · $audioLabel'
+                                      : 'Tap AUDIO ROUTE to pair headset',
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: const TextStyle(
+                                    fontSize: 13,
+                                    fontWeight: FontWeight.w600,
+                                    color: RideLinkTheme.slate,
+                                  ),
                                 ),
                               ),
                             ],
                           ),
-                          const Divider(height: 22),
-                          if (group == null)
-                            Row(
-                              children: [
-                                Expanded(
-                                  child: FilledButton.icon(
-                                    onPressed: () =>
-                                        _showGroupDialog(context, isJoin: false),
-                                    icon: const Icon(Icons.add_rounded, size: 18),
-                                    label: const Text('Create Room'),
-                                  ),
-                                ),
-                                const SizedBox(width: 10),
-                                Expanded(
-                                  child: OutlinedButton.icon(
-                                    onPressed: () =>
-                                        _showGroupDialog(context, isJoin: true),
-                                    icon: const Icon(
-                                        Icons.qr_code_scanner_rounded,
-                                        size: 18),
-                                    label: const Text('Join Code / Link'),
-                                  ),
-                                ),
-                              ],
-                            )
-                          else
-                            Row(
-                              children: [
-                                Expanded(
-                                  child: FilledButton.icon(
-                                    onPressed: () => _openAddMembers(context),
-                                    icon: const Icon(Icons.person_add_rounded,
-                                        size: 18),
-                                    label: const Text('Add Members / QR'),
-                                  ),
-                                ),
-                                const SizedBox(width: 10),
-                                OutlinedButton.icon(
-                                  onPressed: viewModel.isVoiceRoomActive
-                                      ? viewModel.toggleOpenMic
-                                      : viewModel.toggleVoiceRoom,
-                                  icon: Icon(
-                                    viewModel.isVoiceRoomActive
-                                        ? (viewModel.isOpenMic
-                                            ? Icons.mic_rounded
-                                            : Icons.mic_off_rounded)
-                                        : Icons.headset_mic_rounded,
-                                    size: 18,
-                                  ),
-                                  label: Text(
-                                    viewModel.isVoiceRoomActive
-                                        ? (viewModel.isOpenMic
-                                            ? 'Mic ON'
-                                            : 'Muted')
-                                        : 'Connect',
-                                  ),
-                                ),
-                              ],
+                        ],
+                      ),
+                    ),
+                    if (widget.onOpenRideMode != null)
+                      IconButton.outlined(
+                        tooltip: 'Riding Cockpit HUD',
+                        onPressed: widget.onOpenRideMode,
+                        icon: const Icon(Icons.two_wheeler_rounded),
+                      ),
+                    const SizedBox(width: 6),
+                    IconButton.outlined(
+                      tooltip: 'Emergency Medical Card',
+                      onPressed: () => _showEmergencyCardSheet(context),
+                      icon: const Icon(
+                        Icons.medical_information_outlined,
+                        color: RideLinkTheme.emergencyRed,
+                      ),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 16),
+
+                // Audio Route + Network + Room Actions Card
+                Container(
+                  padding: const EdgeInsets.all(14),
+                  decoration: BoxDecoration(
+                    color: surface,
+                    borderRadius: BorderRadius.circular(20),
+                    border: Border.all(color: borderColor),
+                  ),
+                  child: Column(
+                    children: [
+                      Row(
+                        children: [
+                          Expanded(
+                            child: _ConnectivityTile(
+                              icon: Icons.bluetooth_audio_rounded,
+                              label: 'AUDIO ROUTE',
+                              value: audioLabel,
+                              accent: viewModel.selectedHeadset != null
+                                  ? RideLinkTheme.successGreen
+                                  : RideLinkTheme.brandOrange,
+                              onTap: () => _openBluetoothWizard(context),
                             ),
-                          const Divider(height: 20),
-                          InkWell(
-                            borderRadius: BorderRadius.circular(14),
-                            onTap: () => _openAudioSharingSheet(context),
-                            child: Padding(
-                              padding: const EdgeInsets.symmetric(vertical: 4),
-                              child: Row(
-                                children: [
-                                  Icon(
-                                    Icons.music_note_rounded,
-                                    size: 19,
-                                    color: viewModel.audioSharingState.shareWithPack
-                                        ? RideLinkTheme.accentGreen
-                                        : RideLinkTheme.accentAmber,
-                                  ),
-                                  const SizedBox(width: 8),
-                                  Expanded(
-                                    child: Column(
-                                      crossAxisAlignment:
-                                          CrossAxisAlignment.start,
-                                      children: [
-                                        const Text(
-                                          'AUDIO & MUSIC SHARE',
-                                          style: TextStyle(
-                                            fontSize: 10,
-                                            fontWeight: FontWeight.w700,
-                                            letterSpacing: 0.8,
-                                            color: RideLinkTheme.textSecondary,
-                                          ),
-                                        ),
-                                        const SizedBox(height: 2),
-                                        Text(
-                                          viewModel.audioSharingState.shareWithPack
-                                              ? 'Pack DJ ON · ${viewModel.audioSharingState.sharedVibeLabel}'
-                                              : viewModel.audioSharingState
-                                                      .multitaskingEnabled
-                                                  ? 'Talk + Music · Duck ${viewModel.audioSharingState.duckPercent}%'
-                                                  : 'Audio Multitasking Off',
-                                          maxLines: 1,
-                                          overflow: TextOverflow.ellipsis,
-                                          style: const TextStyle(
-                                            fontSize: 12.5,
-                                            fontWeight: FontWeight.w700,
-                                            color: RideLinkTheme.textPrimary,
-                                          ),
-                                        ),
-                                      ],
-                                    ),
-                                  ),
-                                  IconButton(
-                                    visualDensity: VisualDensity.compact,
-                                    tooltip: 'Play / Pause Music',
-                                    onPressed: () => viewModel
-                                        .sendMusicMediaAction('play_pause'),
-                                    icon: Icon(
-                                      viewModel.audioSharingState.isMusicActive
-                                          ? Icons.pause_circle_filled_rounded
-                                          : Icons.play_circle_filled_rounded,
-                                      color: RideLinkTheme.accentAmber,
-                                      size: 26,
-                                    ),
-                                  ),
-                                  const Icon(
-                                    Icons.chevron_right_rounded,
-                                    size: 16,
-                                    color: RideLinkTheme.textSecondary,
-                                  ),
-                                ],
-                              ),
+                          ),
+                          Container(
+                            width: 1,
+                            height: 36,
+                            color: borderColor,
+                            margin: const EdgeInsets.symmetric(horizontal: 10),
+                          ),
+                          Expanded(
+                            child: _ConnectivityTile(
+                              icon: Icons.signal_cellular_alt_rounded,
+                              label: 'NETWORK',
+                              value:
+                                  '${viewModel.signalQuality.label} · ${viewModel.bitrateKbps}k',
+                              accent: viewModel.signalQuality ==
+                                      SignalQuality.strong
+                                  ? RideLinkTheme.successGreen
+                                  : RideLinkTheme.warningAmber,
+                              onTap: () => _showNetworkModeSheet(context),
                             ),
                           ),
                         ],
                       ),
-                    ),
+                      const Divider(height: 22),
+                      if (group == null)
+                        Row(
+                          children: [
+                            Expanded(
+                              child: FilledButton.icon(
+                                onPressed: () =>
+                                    _showGroupDialog(context, isJoin: false),
+                                icon: const Icon(Icons.add_rounded, size: 18),
+                                label: const Text('Create Room'),
+                              ),
+                            ),
+                            const SizedBox(width: 10),
+                            Expanded(
+                              child: OutlinedButton.icon(
+                                onPressed: () =>
+                                    _showGroupDialog(context, isJoin: true),
+                                icon: const Icon(
+                                  Icons.qr_code_scanner_rounded,
+                                  size: 18,
+                                ),
+                                label: const Text('Join Code / Link'),
+                              ),
+                            ),
+                          ],
+                        )
+                      else
+                        Row(
+                          children: [
+                            Expanded(
+                              child: FilledButton.icon(
+                                onPressed: () => _openAddMembers(context),
+                                icon: const Icon(Icons.person_add_rounded,
+                                    size: 18),
+                                label: const Text('Add Members / QR'),
+                              ),
+                            ),
+                            const SizedBox(width: 10),
+                            OutlinedButton.icon(
+                              onPressed: viewModel.isVoiceRoomActive
+                                  ? viewModel.toggleOpenMic
+                                  : viewModel.toggleVoiceRoom,
+                              icon: Icon(
+                                viewModel.isVoiceRoomActive
+                                    ? (viewModel.isOpenMic
+                                        ? Icons.mic_rounded
+                                        : Icons.mic_off_rounded)
+                                    : Icons.headset_mic_rounded,
+                                size: 18,
+                              ),
+                              label: Text(
+                                viewModel.isVoiceRoomActive
+                                    ? (viewModel.isOpenMic ? 'Mic ON' : 'Muted')
+                                    : 'Connect',
+                              ),
+                            ),
+                          ],
+                        ),
+                    ],
                   ),
                 ),
+                const SizedBox(height: 20),
 
-                // Centerpiece Wave Voice Orb
-                SliverToBoxAdapter(
-                  child: SmoothReveal(
-                    delay: const Duration(milliseconds: 40),
-                    child: Padding(
-                      padding: const EdgeInsets.only(top: 8, bottom: 8),
-                      child: Center(
-                        child: BreathingVoiceRing(
-                          isActive: viewModel.isVoiceRoomActive,
-                          isSpeaking: activeSpeaking,
-                          color: RideLinkTheme.accentAmber,
-                          child: TactileScale(
-                            pressedScale: 0.94,
-                            onTapDown: () {
-                              if (viewModel.isVoiceRoomActive) {
-                                HapticFeedback.mediumImpact();
-                                viewModel.setPttPressed(true);
-                              }
-                            },
-                            onTapUp: () {
-                              if (viewModel.isVoiceRoomActive) {
-                                viewModel.setPttPressed(false);
-                              } else {
-                                viewModel.toggleVoiceRoom();
-                              }
-                            },
-                            onTapCancel: () {
-                              if (viewModel.isVoiceRoomActive) {
-                                viewModel.setPttPressed(false);
-                              }
-                            },
-                            child: AnimatedContainer(
-                              duration: const Duration(milliseconds: 220),
-                              width: 148,
-                              height: 148,
-                              alignment: Alignment.center,
-                              decoration: BoxDecoration(
-                                shape: BoxShape.circle,
-                                color: viewModel.isPttPressed
-                                    ? const Color(0xFFB83B0E)
-                                    : RideLinkTheme.accentAmber,
-                                boxShadow: const [
-                                  BoxShadow(
-                                    color: Color(0x33D94A16),
-                                    blurRadius: 24,
-                                    offset: Offset(0, 8),
-                                  ),
-                                ],
-                              ),
-                              child: Column(
-                                mainAxisAlignment: MainAxisAlignment.center,
-                                children: [
-                                  Icon(
-                                    viewModel.isPttPressed
-                                        ? Icons.graphic_eq_rounded
-                                        : Icons.mic_rounded,
+                // Centerpiece Green/Orange Waveform Voice Orb (Screen 8)
+                Center(
+                  child: Column(
+                    children: [
+                      BreathingVoiceRing(
+                        isActive: viewModel.isVoiceRoomActive,
+                        isSpeaking: activeSpeaking,
+                        color: activeSpeaking
+                            ? RideLinkTheme.brandOrange
+                            : RideLinkTheme.successGreen,
+                        child: TactileScale(
+                          pressedScale: 0.94,
+                          onTapDown: () {
+                            if (viewModel.isVoiceRoomActive) {
+                              HapticFeedback.mediumImpact();
+                              viewModel.setPttPressed(true);
+                            }
+                          },
+                          onTapUp: () {
+                            if (viewModel.isVoiceRoomActive) {
+                              viewModel.setPttPressed(false);
+                            } else {
+                              viewModel.toggleVoiceRoom();
+                            }
+                          },
+                          onTapCancel: () {
+                            if (viewModel.isVoiceRoomActive) {
+                              viewModel.setPttPressed(false);
+                            }
+                          },
+                          child: AnimatedContainer(
+                            duration: const Duration(milliseconds: 220),
+                            width: 146,
+                            height: 146,
+                            alignment: Alignment.center,
+                            decoration: BoxDecoration(
+                              shape: BoxShape.circle,
+                              color: activeSpeaking
+                                  ? RideLinkTheme.brandOrange
+                                  : RideLinkTheme.successGreen,
+                              boxShadow: const [
+                                BoxShadow(
+                                  color: Color(0x33159B75),
+                                  blurRadius: 24,
+                                  offset: Offset(0, 8),
+                                ),
+                              ],
+                            ),
+                            child: Column(
+                              mainAxisAlignment: MainAxisAlignment.center,
+                              children: [
+                                Icon(
+                                  activeSpeaking
+                                      ? Icons.graphic_eq_rounded
+                                      : Icons.mic_rounded,
+                                  color: Colors.white,
+                                  size: 36,
+                                ),
+                                const SizedBox(height: 6),
+                                Text(
+                                  activeSpeaking ? 'TALKING' : 'HOLD TO TALK',
+                                  textAlign: TextAlign.center,
+                                  style: const TextStyle(
+                                    fontSize: 12.5,
+                                    fontWeight: FontWeight.w800,
+                                    letterSpacing: 0.8,
                                     color: Colors.white,
-                                    size: 32,
                                   ),
-                                  const SizedBox(height: 6),
-                                  Text(
-                                    viewModel.isPttPressed
-                                        ? 'TALKING'
-                                        : 'HOLD TO TALK',
-                                    textAlign: TextAlign.center,
-                                    style: const TextStyle(
-                                      fontSize: 12.5,
-                                      fontWeight: FontWeight.w800,
-                                      letterSpacing: 0.8,
-                                      color: Colors.white,
-                                    ),
-                                  ),
-                                ],
-                              ),
+                                ),
+                              ],
                             ),
                           ),
                         ),
                       ),
-                    ),
-                  ),
-                ),
-
-                // Quick-Ping White Pill Row
-                SliverToBoxAdapter(
-                  child: Padding(
-                    padding: const EdgeInsets.only(bottom: 14),
-                    child: SingleChildScrollView(
-                      scrollDirection: Axis.horizontal,
-                      physics: const BouncingScrollPhysics(),
-                      padding: const EdgeInsets.symmetric(horizontal: 20),
-                      child: Row(
-                        children: _quickPings
-                            .map(
-                              (ping) => Padding(
-                                padding: const EdgeInsets.only(right: 8),
-                                child: TactileScale(
-                                  onTap: () => viewModel.sendQuickPing(ping),
-                                  child: Container(
-                                    padding: const EdgeInsets.symmetric(
-                                      horizontal: 16,
-                                      vertical: 11,
-                                    ),
-                                    decoration: BoxDecoration(
-                                      color: RideLinkTheme.cardDark,
-                                      borderRadius: BorderRadius.circular(24),
-                                      boxShadow: RideLinkTheme.softShadow,
-                                    ),
-                                    child: Text(
-                                      ping,
-                                      style: const TextStyle(
-                                        fontSize: 13,
-                                        fontWeight: FontWeight.w700,
-                                        color: RideLinkTheme.textPrimary,
-                                      ),
-                                    ),
-                                  ),
-                                ),
-                              ),
-                            )
-                            .toList(),
+                      const SizedBox(height: 10),
+                      Text(
+                        group != null
+                            ? 'Group Chat · ${members.length} Rider${members.length == 1 ? '' : 's'}'
+                            : 'Create or join a room to start voice chat',
+                        style: TextStyle(
+                          fontSize: 13.5,
+                          fontWeight: FontWeight.w600,
+                          color: onSurface,
+                        ),
                       ),
-                    ),
+                    ],
                   ),
                 ),
+                const SizedBox(height: 20),
 
-                if (viewModel.recentPings.isNotEmpty)
-                  SliverToBoxAdapter(
-                    child: Padding(
-                      padding: const EdgeInsets.fromLTRB(20, 0, 20, 12),
-                      child: Container(
-                        padding: const EdgeInsets.symmetric(
-                          horizontal: 14,
-                          vertical: 10,
-                        ),
-                        decoration: BoxDecoration(
-                          color: RideLinkTheme.accentSoft,
-                          borderRadius: BorderRadius.circular(16),
-                        ),
+                // Music Sharing & Pack DJ Card (Screen 8)
+                Container(
+                  padding: const EdgeInsets.all(16),
+                  decoration: BoxDecoration(
+                    color: surface,
+                    borderRadius: BorderRadius.circular(20),
+                    border: Border.all(color: borderColor),
+                  ),
+                  child: Column(
+                    children: [
+                      InkWell(
+                        borderRadius: BorderRadius.circular(12),
+                        onTap: () => _openAudioSharingSheet(context),
                         child: Row(
                           children: [
                             const Icon(
-                              Icons.bolt_rounded,
-                              size: 16,
-                              color: RideLinkTheme.accentAmber,
+                              Icons.music_note_rounded,
+                              color: RideLinkTheme.brandOrange,
+                              size: 20,
                             ),
                             const SizedBox(width: 8),
                             Expanded(
                               child: Text(
-                                '${viewModel.recentPings.first.senderName}: ${viewModel.recentPings.first.text}',
-                                style: const TextStyle(
-                                  fontSize: 12.5,
+                                audioState.shareWithPack
+                                    ? 'Music Sharing · ${audioState.sharedVibeLabel}'
+                                    : 'Music Sharing · Duck ${audioState.duckPercent}%',
+                                style: TextStyle(
                                   fontWeight: FontWeight.w700,
-                                  color: RideLinkTheme.textPrimary,
+                                  fontSize: 14,
+                                  color: onSurface,
                                 ),
                               ),
                             ),
-                          ],
-                        ),
-                      ),
-                    ),
-                  ),
-
-                // Rider Cards (or Wave-style quick start steps when empty)
-                if (members.isEmpty)
-                  SliverToBoxAdapter(
-                    child: Padding(
-                      padding: const EdgeInsets.fromLTRB(20, 2, 20, 110),
-                      child: Container(
-                        padding: const EdgeInsets.all(16),
-                        decoration: BoxDecoration(
-                          color: RideLinkTheme.cardDark,
-                          borderRadius: BorderRadius.circular(22),
-                          boxShadow: RideLinkTheme.softShadow,
-                        ),
-                        child: const Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Text(
-                              'Ready to ride in 3 steps',
-                              style: TextStyle(
-                                fontWeight: FontWeight.w800,
-                                fontSize: 15,
-                              ),
-                            ),
-                            SizedBox(height: 8),
-                            Text(
-                              '1. Tap AUDIO ROUTE above to pair or select your helmet intercom.\n'
-                              '2. Tap Create Room (or Join Code / Link) to start your channel.\n'
-                              '3. Tap Add Members / QR to invite riders across any intercom brand.',
-                              style: TextStyle(
-                                fontSize: 13,
-                                height: 1.45,
-                                color: RideLinkTheme.textSecondary,
-                              ),
+                            const Icon(
+                              Icons.tune_rounded,
+                              size: 18,
+                              color: RideLinkTheme.slate,
                             ),
                           ],
                         ),
                       ),
-                    ),
-                  )
-                else
-                  SliverPadding(
-                    padding: const EdgeInsets.fromLTRB(20, 0, 20, 110),
-                    sliver: SliverList.separated(
-                      itemCount: members.length,
-                      separatorBuilder: (_, _) => const SizedBox(height: 10),
-                      itemBuilder: (context, idx) {
-                        final rider = members[idx];
-                        final avatarColor =
-                            RideLinkTheme.avatarColorFor(rider.displayName);
-                        final roleSuffix = rider.role == RiderRole.member
-                            ? ''
-                            : ' · ${rider.role.label}';
-                        return SmoothReveal(
-                          delay: Duration(milliseconds: 60 + (idx * 40)),
-                          child: GestureDetector(
-                            onTap: rider.isCurrentUser
-                                ? viewModel.cycleSelfRole
-                                : null,
-                            child: Container(
-                              padding: const EdgeInsets.symmetric(
-                                horizontal: 14,
-                                vertical: 14,
+                      const SizedBox(height: 14),
+                      Row(
+                        mainAxisAlignment: MainAxisAlignment.center,
+                        children: [
+                          IconButton.outlined(
+                            onPressed: () =>
+                                viewModel.sendMusicMediaAction('previous'),
+                            icon: const Icon(Icons.skip_previous_rounded),
+                          ),
+                          const SizedBox(width: 16),
+                          SizedBox(
+                            width: 58,
+                            height: 58,
+                            child: FilledButton(
+                              style: FilledButton.styleFrom(
+                                padding: EdgeInsets.zero,
+                                shape: const CircleBorder(),
                               ),
-                              decoration: BoxDecoration(
-                                color: RideLinkTheme.cardDark,
-                                borderRadius: BorderRadius.circular(22),
-                                boxShadow: RideLinkTheme.softShadow,
-                              ),
-                              child: Row(
-                                children: [
-                                  Container(
-                                    width: 42,
-                                    height: 42,
-                                    alignment: Alignment.center,
-                                    decoration: BoxDecoration(
-                                      color: avatarColor,
-                                      shape: BoxShape.circle,
-                                    ),
-                                    child: Text(
-                                      rider.displayName.characters.first
-                                          .toUpperCase(),
-                                      style: const TextStyle(
-                                        fontWeight: FontWeight.w800,
-                                        fontSize: 15,
-                                        color: Colors.white,
-                                      ),
-                                    ),
-                                  ),
-                                  const SizedBox(width: 14),
-                                  Expanded(
-                                    child: Column(
-                                      crossAxisAlignment:
-                                          CrossAxisAlignment.start,
-                                      children: [
-                                        Text(
-                                          '${rider.displayName}$roleSuffix',
-                                          style: const TextStyle(
-                                            fontWeight: FontWeight.w700,
-                                            fontSize: 15,
-                                            color: RideLinkTheme.textPrimary,
-                                          ),
-                                        ),
-                                        const SizedBox(height: 2),
-                                        Text(
-                                          rider.isSpeaking
-                                              ? '${rider.intercomBrand} · speaking'
-                                              : '${rider.intercomBrand} · ${rider.bikeName}',
-                                          maxLines: 1,
-                                          overflow: TextOverflow.ellipsis,
-                                          style: const TextStyle(
-                                            fontSize: 12.5,
-                                            fontWeight: FontWeight.w500,
-                                            color: RideLinkTheme.textSecondary,
-                                          ),
-                                        ),
-                                      ],
-                                    ),
-                                  ),
-                                  if (rider.isSpeaking)
-                                    const SpeakingBars(isActive: true),
-                                ],
+                              onPressed: () =>
+                                  viewModel.sendMusicMediaAction('play_pause'),
+                              child: Icon(
+                                audioState.isMusicActive
+                                    ? Icons.pause_rounded
+                                    : Icons.play_arrow_rounded,
+                                size: 30,
                               ),
                             ),
                           ),
-                        );
-                      },
+                          const SizedBox(width: 16),
+                          IconButton.outlined(
+                            onPressed: () =>
+                                viewModel.sendMusicMediaAction('next'),
+                            icon: const Icon(Icons.skip_next_rounded),
+                          ),
+                        ],
+                      ),
+                      const Divider(height: 22),
+                      SwitchListTile.adaptive(
+                        contentPadding: EdgeInsets.zero,
+                        value: audioState.shareWithPack,
+                        onChanged: (v) => viewModel.togglePackAudioSharing(v),
+                        title: const Text(
+                          'Pack DJ Mode',
+                          style: TextStyle(
+                            fontWeight: FontWeight.w700,
+                            fontSize: 14,
+                          ),
+                        ),
+                        subtitle: const Text(
+                          'Talk + Music multitasking with auto-ducking',
+                          style: TextStyle(fontSize: 12),
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+
+                // Quick Pings Row (Compact, scrollable)
+                if (group != null) ...[
+                  const SizedBox(height: 16),
+                  SingleChildScrollView(
+                    scrollDirection: Axis.horizontal,
+                    child: Row(
+                      children: _quickPings
+                          .map(
+                            (p) => Padding(
+                              padding: const EdgeInsets.only(right: 8),
+                              child: ActionChip(
+                                label: Text(p),
+                                onPressed: () => viewModel.sendQuickPing(p),
+                              ),
+                            ),
+                          )
+                          .toList(),
                     ),
                   ),
+                ],
+
+                // Connected Crew List
+                if (members.isNotEmpty) ...[
+                  const SizedBox(height: 16),
+                  ...members.map((rider) {
+                    final avatarColor =
+                        RideLinkTheme.avatarColorFor(rider.displayName);
+                    final roleSuffix = rider.role == RiderRole.member
+                        ? ''
+                        : ' · ${rider.role.label}';
+                    return Padding(
+                      padding: const EdgeInsets.only(bottom: 10),
+                      child: GestureDetector(
+                        onTap: rider.isCurrentUser
+                            ? viewModel.cycleSelfRole
+                            : null,
+                        child: Container(
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 14,
+                            vertical: 12,
+                          ),
+                          decoration: BoxDecoration(
+                            color: surface,
+                            borderRadius: BorderRadius.circular(18),
+                            border: Border.all(color: borderColor),
+                          ),
+                          child: Row(
+                            children: [
+                              CircleAvatar(
+                                radius: 20,
+                                backgroundColor: avatarColor,
+                                child: Text(
+                                  rider.displayName.characters.first
+                                      .toUpperCase(),
+                                  style: const TextStyle(
+                                    fontWeight: FontWeight.w700,
+                                    color: Colors.white,
+                                  ),
+                                ),
+                              ),
+                              const SizedBox(width: 12),
+                              Expanded(
+                                child: Column(
+                                  crossAxisAlignment: CrossAxisAlignment.start,
+                                  children: [
+                                    Text(
+                                      '${rider.displayName}$roleSuffix',
+                                      style: TextStyle(
+                                        fontWeight: FontWeight.w700,
+                                        fontSize: 14.5,
+                                        color: onSurface,
+                                      ),
+                                    ),
+                                    Text(
+                                      rider.isSpeaking
+                                          ? '${rider.intercomBrand} · speaking'
+                                          : '${rider.intercomBrand} · ${rider.bikeName}',
+                                      maxLines: 1,
+                                      overflow: TextOverflow.ellipsis,
+                                      style: const TextStyle(
+                                        fontSize: 12,
+                                        color: RideLinkTheme.slate,
+                                      ),
+                                    ),
+                                  ],
+                                ),
+                              ),
+                              if (rider.isSpeaking)
+                                const SpeakingBars(isActive: true),
+                            ],
+                          ),
+                        ),
+                      ),
+                    );
+                  }),
+                ],
               ],
             ),
           ),
         );
       },
-    );
-  }
-
-  Future<void> _openRiderProfileSheet(BuildContext context) async {
-    await showModalBottomSheet<void>(
-      context: context,
-      isScrollControlled: true,
-      backgroundColor: RideLinkTheme.cardDark,
-      shape: const RoundedRectangleBorder(
-        borderRadius: BorderRadius.vertical(top: Radius.circular(28)),
-      ),
-      builder: (_) => RiderProfileSheet(
-        initialProfile: widget.riderProfile ?? const RiderProfile(),
-        bikeCatalogService: OpenSourceBikeCatalogService(),
-        onSaved: (profile) => widget.onProfileUpdated?.call(profile),
-      ),
     );
   }
 
@@ -936,10 +788,10 @@ class _ConnectivityTile extends StatelessWidget {
                   value,
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
-                  style: const TextStyle(
+                  style: TextStyle(
                     fontSize: 12.5,
                     fontWeight: FontWeight.w700,
-                    color: RideLinkTheme.textPrimary,
+                    color: Theme.of(context).colorScheme.onSurface,
                   ),
                 ),
               ],
