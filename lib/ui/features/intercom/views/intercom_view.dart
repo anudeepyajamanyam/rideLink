@@ -1,10 +1,13 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import '../../../../data/services/bike_catalog_service.dart';
 import '../../../../data/services/emergency_card_repository.dart';
 import '../../../../data/services/network_resilience_service.dart';
 import '../../../../domain/models/rider.dart';
+import '../../../../domain/models/rider_profile.dart';
 import '../../../core/motion_widgets.dart';
 import '../../../core/theme.dart';
+import '../../onboarding/rider_profile_sheet.dart';
 import '../../safety/emergency_card_sheet.dart';
 import '../view_models/intercom_view_model.dart';
 import 'add_members_sheet.dart';
@@ -16,11 +19,15 @@ class IntercomView extends StatefulWidget {
     required this.viewModel,
     this.emergencyCardRepository,
     this.onOpenRideMode,
+    this.riderProfile,
+    this.onProfileUpdated,
   });
 
   final IntercomViewModel viewModel;
   final EmergencyCardRepository? emergencyCardRepository;
   final VoidCallback? onOpenRideMode;
+  final RiderProfile? riderProfile;
+  final ValueChanged<RiderProfile>? onProfileUpdated;
 
   @override
   State<IntercomView> createState() => _IntercomViewState();
@@ -88,6 +95,41 @@ class _IntercomViewState extends State<IntercomView> {
                           ),
                         ),
                         if (widget.onOpenRideMode != null) ...[
+                          TactileScale(
+                            onTap: () => _openRiderProfileSheet(context),
+                            child: Container(
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 10,
+                                vertical: 7,
+                              ),
+                              decoration: BoxDecoration(
+                                color: RideLinkTheme.cardDark,
+                                borderRadius: BorderRadius.circular(18),
+                                boxShadow: RideLinkTheme.softShadow,
+                              ),
+                              child: Row(
+                                mainAxisSize: MainAxisSize.min,
+                                children: [
+                                  const Icon(
+                                    Icons.two_wheeler_rounded,
+                                    size: 15,
+                                    color: RideLinkTheme.accentAmber,
+                                  ),
+                                  const SizedBox(width: 4),
+                                  Text(
+                                    widget.riderProfile?.bikeModel.isNotEmpty == true
+                                        ? widget.riderProfile!.bikeModel
+                                        : 'My Bike',
+                                    style: const TextStyle(
+                                      fontSize: 11.5,
+                                      fontWeight: FontWeight.w700,
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            ),
+                          ),
+                          const SizedBox(width: 6),
                           TactileScale(
                             onTap: widget.onOpenRideMode,
                             child: Container(
@@ -550,6 +592,22 @@ class _IntercomViewState extends State<IntercomView> {
           ),
         );
       },
+    );
+  }
+
+  Future<void> _openRiderProfileSheet(BuildContext context) async {
+    await showModalBottomSheet<void>(
+      context: context,
+      isScrollControlled: true,
+      backgroundColor: RideLinkTheme.cardDark,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(28)),
+      ),
+      builder: (_) => RiderProfileSheet(
+        initialProfile: widget.riderProfile ?? const RiderProfile(),
+        bikeCatalogService: OpenSourceBikeCatalogService(),
+        onSaved: (profile) => widget.onProfileUpdated?.call(profile),
+      ),
     );
   }
 

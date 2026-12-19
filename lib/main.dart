@@ -13,6 +13,7 @@ import 'data/services/location_service.dart';
 import 'data/services/network_resilience_service.dart';
 import 'data/services/sos_service.dart';
 import 'data/services/webrtc_intercom_service.dart';
+import 'domain/models/rider_profile.dart';
 import 'ui/core/motion_widgets.dart';
 import 'ui/core/theme.dart';
 import 'ui/features/expenses/view_models/expenses_view_model.dart';
@@ -137,6 +138,8 @@ class RideLinkShell extends StatefulWidget {
 class _RideLinkShellState extends State<RideLinkShell> {
   int _selectedIndex = 0;
   bool _isRideMode = false;
+  RiderProfile _riderProfile = const RiderProfile();
+  final _profileRepo = RiderProfileRepository();
 
   late final NetworkResilienceService _networkService;
   late final EmergencyCardRepository _emergencyCardRepo;
@@ -178,9 +181,12 @@ class _RideLinkShellState extends State<RideLinkShell> {
     _deepLinkSub = _deepLinkService.incomingRoomCodes.listen((code) {
       _intercomVm.joinRideByCode(
         code: code,
-        riderName: 'You',
-        bikeName: 'Motorcycle',
+        riderName: _riderProfile.name,
+        bikeName: _riderProfile.fullBikeName,
       );
+    });
+    _profileRepo.load().then((p) {
+      if (mounted) setState(() => _riderProfile = p);
     });
   }
 
@@ -217,6 +223,11 @@ class _RideLinkShellState extends State<RideLinkShell> {
         viewModel: _intercomVm,
         emergencyCardRepository: _emergencyCardRepo,
         onOpenRideMode: () => setState(() => _isRideMode = true),
+        riderProfile: _riderProfile,
+        onProfileUpdated: (p) {
+          setState(() => _riderProfile = p);
+          _profileRepo.save(p);
+        },
       ),
       TrackingView(key: const ValueKey(1), viewModel: _trackingVm),
       ExpensesView(key: const ValueKey(2), viewModel: _expensesVm),
