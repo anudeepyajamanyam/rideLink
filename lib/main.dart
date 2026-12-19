@@ -30,6 +30,7 @@ import 'ui/features/intercom/view_models/intercom_view_model.dart';
 import 'ui/features/intercom/views/intercom_view.dart';
 import 'ui/features/intercom/views/ride_mode_overlay.dart';
 import 'ui/features/onboarding/onboarding_view.dart';
+import 'ui/features/onboarding/rider_setup_screen.dart';
 import 'ui/features/onboarding/welcome_screen.dart';
 import 'ui/features/profile/profile_view.dart';
 import 'ui/features/rides/create_ride_sheet.dart';
@@ -90,7 +91,7 @@ class RideLinkApp extends StatefulWidget {
   State<RideLinkApp> createState() => _RideLinkAppState();
 }
 
-enum _AppEntryStage { welcome, onboarding, auth, shell }
+enum _AppEntryStage { welcome, onboarding, auth, riderSetup, shell }
 
 class _RideLinkAppState extends State<RideLinkApp> {
   ThemeMode _themeMode = ThemeMode.light;
@@ -111,7 +112,15 @@ class _RideLinkAppState extends State<RideLinkApp> {
     } catch (_) {}
   }
 
-  Future<void> _enterShell() async {
+  Future<void> _enterRiderSetup() async {
+    setState(() => _stage = _AppEntryStage.riderSetup);
+  }
+
+  Future<void> _enterShell([RiderProfile? profile]) async {
+    if (profile != null) {
+      await RiderProfileRepository().save(profile);
+    }
+    if (!mounted) return;
     setState(() => _stage = _AppEntryStage.shell);
     try {
       final prefs = await SharedPreferences.getInstance();
@@ -154,8 +163,15 @@ class _RideLinkAppState extends State<RideLinkApp> {
       _AppEntryStage.auth => AuthScreen(
           authService: _authService,
           initialSignUp: _authSignUpMode,
-          onAuthenticated: _enterShell,
-          onContinueAsGuest: _enterShell,
+          onAuthenticated: _enterRiderSetup,
+          onContinueAsGuest: _enterRiderSetup,
+        ),
+      _AppEntryStage.riderSetup => RiderSetupScreen(
+          initialProfile: RiderProfile(
+            name: _authService.account.displayName,
+          ),
+          emergencyCardRepository: LocalEmergencyCardRepository(),
+          onComplete: _enterShell,
         ),
       _AppEntryStage.shell => RideLinkShell(
           rideRepository: widget.rideRepository,

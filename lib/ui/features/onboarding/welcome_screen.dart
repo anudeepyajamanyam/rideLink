@@ -28,9 +28,14 @@ class WelcomeScreen extends StatelessWidget {
       subtitle: 'One-tap Fuel Stop, Pit Stop, and All Good voice announcements',
     ),
     (
+      icon: Icons.account_balance_wallet_rounded,
+      title: 'Split Expenses',
+      subtitle: 'Ride fair, share easy with simplified trip settlements',
+    ),
+    (
       icon: Icons.shield_rounded,
-      title: 'Safety & Expense Split',
-      subtitle: 'Crash detection, Hold-to-SOS, 112/SMS fallback & fair bill split',
+      title: 'Safety First',
+      subtitle: 'Crash detection, Hold-to-SOS, 112 dial & SMS fallback',
     ),
   ];
 
