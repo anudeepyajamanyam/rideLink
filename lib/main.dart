@@ -282,7 +282,7 @@ class _RideLinkShellState extends State<RideLinkShell> {
     ];
 
     return Scaffold(
-      extendBody: true,
+      extendBody: false,
       body: AnimatedSwitcher(
         duration: const Duration(milliseconds: 240),
         switchInCurve: Curves.easeOutCubic,

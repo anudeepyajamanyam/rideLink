@@ -99,9 +99,8 @@ class _RiderCockpitScreenState extends State<RiderCockpitScreen> {
           backgroundColor: const Color(0xFF0A0D12),
           body: Column(
             children: [
-              // Center Map Canvas (~68% Height) + Top Floating Bar
+              // Center Map Canvas (Fills all remaining space cleanly) + Top Floating Bar
               Expanded(
-                flex: 68,
                 child: Stack(
                   children: [
                     Positioned.fill(
@@ -263,21 +262,19 @@ class _RiderCockpitScreenState extends State<RiderCockpitScreen> {
                 ),
               ),
 
-              // Bottom Cockpit Dock (~32% Height)
-              Expanded(
-                flex: 32,
-                child: Container(
-                  width: double.infinity,
-                  decoration: const BoxDecoration(
-                    color: Color(0xFF131822),
-                    border: Border(
-                      top: BorderSide(color: Color(0xFF273244)),
-                    ),
+              // Bottom Cockpit Dock (Natural height, zero overlap)
+              Container(
+                width: double.infinity,
+                decoration: const BoxDecoration(
+                  color: Color(0xFF131822),
+                  border: Border(
+                    top: BorderSide(color: Color(0xFF273244)),
                   ),
-                  padding: const EdgeInsets.fromLTRB(14, 12, 14, 14),
-                  child: Column(
-                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                    children: [
+                ),
+                padding: const EdgeInsets.fromLTRB(16, 14, 16, 16),
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
                       // Voice Control Row: Open Mic Live/Muted + Audio Route Pill
                       Row(
                         children: [
@@ -364,6 +361,7 @@ class _RiderCockpitScreenState extends State<RiderCockpitScreen> {
                       ),
 
                       // 3 Oversized Alert Tiles (min height 68px)
+                      const SizedBox(height: 12),
                       Row(
                         children: [
                           Expanded(
@@ -406,7 +404,6 @@ class _RiderCockpitScreenState extends State<RiderCockpitScreen> {
                     ],
                   ),
                 ),
-              ),
             ],
           ),
         );

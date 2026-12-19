@@ -1,11 +1,19 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
+import 'package:permission_handler/permission_handler.dart';
 import '../../core/theme.dart';
 
-/// 3-screen DPDP-aligned onboarding explaining permissions in plain language.
+/// 3-screen DPDP-aligned onboarding explaining & requesting permissions
+/// with clear reasons before entering the app.
 class OnboardingView extends StatefulWidget {
-  const OnboardingView({super.key, required this.onComplete});
+  const OnboardingView({
+    super.key,
+    required this.onComplete,
+    this.requestPermissionsOverride,
+  });
 
   final VoidCallback onComplete;
+  final Future<bool> Function()? requestPermissionsOverride;
 
   @override
   State<OnboardingView> createState() => _OnboardingViewState();
@@ -14,13 +22,22 @@ class OnboardingView extends StatefulWidget {
 class _OnboardingViewState extends State<OnboardingView> {
   final _controller = PageController();
   int _page = 0;
+  bool _requesting = false;
+  String? _permissionNotice;
 
-  static const _pages = [
+  final Map<String, bool> _granted = {
+    'location': false,
+    'mic': false,
+    'bluetooth': false,
+    'notifications': false,
+  };
+
+  static const _introPages = [
     (
       icon: Icons.headset_mic_rounded,
       title: 'Any intercom, one channel',
       body:
-          'Pair your Cardo, Sena, BluArmor, or earbuds to your phone. RideLink bridges everyone into one voice room — even in weak signal.',
+          'Pair your Cardo, Sena, EJEAS, BluArmor, or earbuds to your phone. RideLink bridges everyone into one voice room — even in weak signal.',
     ),
     (
       icon: Icons.shield_outlined,
@@ -28,11 +45,32 @@ class _OnboardingViewState extends State<OnboardingView> {
       body:
           'Location is shared only inside active rides and never stored in public profiles. Crash detection, 112 dial, and SOS SMS keep you covered.',
     ),
+  ];
+
+  static const _permissionItems = [
     (
-      icon: Icons.tune_rounded,
-      title: 'Plain-language permissions',
-      body:
-          '• Location: only while riding\n• Mic & Bluetooth: only when voice is on\n• Notifications & Battery: keeps GPS alive with screen off',
+      key: 'location',
+      icon: Icons.location_on_rounded,
+      title: 'Location (GPS)',
+      why: 'Shows your live position to your pack, finds nearby fuel/pit stops, and attaches GPS coordinates to SOS.',
+    ),
+    (
+      key: 'mic',
+      icon: Icons.mic_rounded,
+      title: 'Microphone',
+      why: 'Enables hands-free Open Mic (VOX) and Push-to-Talk voice communication with your group.',
+    ),
+    (
+      key: 'bluetooth',
+      icon: Icons.bluetooth_audio_rounded,
+      title: 'Bluetooth & Nearby Devices',
+      why: 'Detects your helmet intercom and routes voice + TTS announcements directly to your headset.',
+    ),
+    (
+      key: 'notifications',
+      icon: Icons.notifications_active_rounded,
+      title: 'Notifications & Background',
+      why: 'Keeps voice and GPS active when your phone screen is locked in your pocket and delivers pack alerts.',
     ),
   ];
 
@@ -42,8 +80,66 @@ class _OnboardingViewState extends State<OnboardingView> {
     super.dispose();
   }
 
+  Future<void> _requestAllAndContinue() async {
+    if (widget.requestPermissionsOverride != null) {
+      final ok = await widget.requestPermissionsOverride!();
+      if (ok && mounted) widget.onComplete();
+      return;
+    }
+    setState(() {
+      _requesting = true;
+      _permissionNotice = null;
+    });
+
+    try {
+      final statuses = await [
+        Permission.locationWhenInUse,
+        Permission.microphone,
+        Permission.bluetoothConnect,
+        Permission.bluetoothScan,
+        Permission.notification,
+      ].request();
+
+      final locOk = statuses[Permission.locationWhenInUse]?.isGranted ?? false;
+      final micOk = statuses[Permission.microphone]?.isGranted ?? false;
+      final btOk = (statuses[Permission.bluetoothConnect]?.isGranted ?? true) &&
+          (statuses[Permission.bluetoothScan]?.isGranted ?? true);
+      final notifOk = statuses[Permission.notification]?.isGranted ?? true;
+
+      if (!mounted) return;
+      setState(() {
+        _granted['location'] = locOk;
+        _granted['mic'] = micOk;
+        _granted['bluetooth'] = btOk;
+        _granted['notifications'] = notifOk;
+        _requesting = false;
+      });
+
+      if (locOk && micOk) {
+        widget.onComplete();
+      } else {
+        setState(() {
+          _permissionNotice =
+              'Location and Microphone permissions are required for live map & intercom. Please grant them to continue.';
+        });
+      }
+    } on MissingPluginException {
+      // Headless widget tests without Android permission_handler plugin.
+      if (!mounted) return;
+      setState(() => _requesting = false);
+      widget.onComplete();
+    } on PlatformException {
+      if (!mounted) return;
+      setState(() => _requesting = false);
+      widget.onComplete();
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
+    final totalPages = _introPages.length + 1;
+    final isPermissionsPage = _page == totalPages - 1;
+
     return Scaffold(
       body: SafeArea(
         child: Padding(
@@ -52,55 +148,136 @@ class _OnboardingViewState extends State<OnboardingView> {
             children: [
               Align(
                 alignment: Alignment.centerRight,
-                child: TextButton(
-                  onPressed: widget.onComplete,
-                  child: const Text('Skip'),
-                ),
+                child: isPermissionsPage
+                    ? const SizedBox(height: 36)
+                    : TextButton(
+                        onPressed: () {
+                          _controller.animateToPage(
+                            totalPages - 1,
+                            duration: const Duration(milliseconds: 280),
+                            curve: Curves.easeOutCubic,
+                          );
+                        },
+                        child: const Text('Skip to Permissions'),
+                      ),
               ),
               Expanded(
                 child: PageView.builder(
                   controller: _controller,
                   onPageChanged: (i) => setState(() => _page = i),
-                  itemCount: _pages.length,
+                  itemCount: totalPages,
                   itemBuilder: (_, idx) {
-                    final p = _pages[idx];
-                    return Column(
-                      mainAxisAlignment: MainAxisAlignment.center,
-                      children: [
-                        Container(
-                          width: 92,
-                          height: 92,
-                          decoration: const BoxDecoration(
-                            color: RideLinkTheme.accentSoft,
-                            shape: BoxShape.circle,
+                    if (idx < _introPages.length) {
+                      final p = _introPages[idx];
+                      return Column(
+                        mainAxisAlignment: MainAxisAlignment.center,
+                        children: [
+                          Container(
+                            width: 92,
+                            height: 92,
+                            decoration: const BoxDecoration(
+                              color: RideLinkTheme.accentSoft,
+                              shape: BoxShape.circle,
+                            ),
+                            child: Icon(
+                              p.icon,
+                              size: 44,
+                              color: RideLinkTheme.accentAmber,
+                            ),
                           ),
-                          child: Icon(
-                            p.icon,
-                            size: 44,
-                            color: RideLinkTheme.accentAmber,
+                          const SizedBox(height: 28),
+                          Text(
+                            p.title,
+                            textAlign: TextAlign.center,
+                            style: const TextStyle(
+                              fontSize: 24,
+                              fontWeight: FontWeight.w800,
+                              letterSpacing: -0.5,
+                            ),
                           ),
-                        ),
-                        const SizedBox(height: 28),
-                        Text(
-                          p.title,
-                          textAlign: TextAlign.center,
-                          style: const TextStyle(
-                            fontSize: 24,
-                            fontWeight: FontWeight.w800,
-                            letterSpacing: -0.5,
+                          const SizedBox(height: 14),
+                          Text(
+                            p.body,
+                            textAlign: TextAlign.center,
+                            style: const TextStyle(
+                              fontSize: 15,
+                              height: 1.5,
+                              color: RideLinkTheme.textSecondary,
+                            ),
                           ),
-                        ),
-                        const SizedBox(height: 14),
-                        Text(
-                          p.body,
-                          textAlign: TextAlign.center,
-                          style: const TextStyle(
-                            fontSize: 15,
-                            height: 1.5,
-                            color: RideLinkTheme.textSecondary,
+                        ],
+                      );
+                    }
+
+                    // Page 3: Interactive Permissions + Why Required
+                    return SingleChildScrollView(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          const Text(
+                            'Plain-language permissions',
+                            style: TextStyle(
+                              fontSize: 22,
+                              fontWeight: FontWeight.w800,
+                              letterSpacing: -0.5,
+                            ),
                           ),
-                        ),
-                      ],
+                          const SizedBox(height: 6),
+                          const Text(
+                            'RideLink only asks for what is needed to keep you connected and safe while riding.',
+                            style: TextStyle(
+                              fontSize: 13.5,
+                              color: RideLinkTheme.textSecondary,
+                            ),
+                          ),
+                          const SizedBox(height: 14),
+                          ..._permissionItems.map((item) {
+                            final ok = _granted[item.key] ?? false;
+                            return Card(
+                              margin: const EdgeInsets.only(bottom: 10),
+                              child: ListTile(
+                                leading: CircleAvatar(
+                                  backgroundColor: ok
+                                      ? RideLinkTheme.accentGreen
+                                          .withValues(alpha: 0.15)
+                                      : RideLinkTheme.accentSoft,
+                                  child: Icon(
+                                    ok ? Icons.check_rounded : item.icon,
+                                    color: ok
+                                        ? RideLinkTheme.accentGreen
+                                        : RideLinkTheme.accentAmber,
+                                  ),
+                                ),
+                                title: Text(
+                                  item.title,
+                                  style: const TextStyle(
+                                    fontWeight: FontWeight.w700,
+                                    fontSize: 14,
+                                  ),
+                                ),
+                                subtitle: Padding(
+                                  padding: const EdgeInsets.only(top: 3),
+                                  child: Text(
+                                    item.why,
+                                    style: const TextStyle(fontSize: 12),
+                                  ),
+                                ),
+                              ),
+                            );
+                          }),
+                          if (_permissionNotice != null) ...[
+                            const SizedBox(height: 6),
+                            Text(
+                              _permissionNotice!,
+                              style: const TextStyle(
+                                color: RideLinkTheme.accentRed,
+                                fontSize: 12.5,
+                                fontWeight: FontWeight.w600,
+                              ),
+                            ),
+                          ],
+                        ],
+                      ),
                     );
                   },
                 ),
@@ -108,7 +285,7 @@ class _OnboardingViewState extends State<OnboardingView> {
               Row(
                 mainAxisAlignment: MainAxisAlignment.center,
                 children: List.generate(
-                  _pages.length,
+                  totalPages,
                   (i) => Container(
                     width: i == _page ? 22 : 8,
                     height: 8,
@@ -122,23 +299,29 @@ class _OnboardingViewState extends State<OnboardingView> {
                   ),
                 ),
               ),
-              const SizedBox(height: 24),
+              const SizedBox(height: 20),
               SizedBox(
                 width: double.infinity,
-                height: 58, // Glove-friendly 58dp target
+                height: 58,
                 child: FilledButton(
-                  onPressed: () {
-                    if (_page < _pages.length - 1) {
-                      _controller.nextPage(
-                        duration: const Duration(milliseconds: 280),
-                        curve: Curves.easeOutCubic,
-                      );
-                    } else {
-                      widget.onComplete();
-                    }
-                  },
+                  onPressed: _requesting
+                      ? null
+                      : () {
+                          if (_page < totalPages - 1) {
+                            _controller.nextPage(
+                              duration: const Duration(milliseconds: 280),
+                              curve: Curves.easeOutCubic,
+                            );
+                          } else {
+                            _requestAllAndContinue();
+                          }
+                        },
                   child: Text(
-                    _page < _pages.length - 1 ? 'Continue' : 'Start Riding',
+                    _requesting
+                        ? 'Requesting Permissions...'
+                        : _page < totalPages - 1
+                            ? 'Continue'
+                            : 'Start Riding',
                     style: const TextStyle(fontSize: 16),
                   ),
                 ),

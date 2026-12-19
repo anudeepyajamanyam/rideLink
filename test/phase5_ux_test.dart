@@ -9,7 +9,12 @@ void main() {
       (tester) async {
     var completed = false;
     await tester.pumpWidget(
-      MaterialApp(home: OnboardingView(onComplete: () => completed = true)),
+      MaterialApp(
+        home: OnboardingView(
+          onComplete: () => completed = true,
+          requestPermissionsOverride: () async => true,
+        ),
+      ),
     );
 
     expect(find.text('Any intercom, one channel'), findsOneWidget);
