@@ -5,6 +5,7 @@ import '../../../data/services/network_resilience_service.dart';
 import '../../../domain/models/ride_group.dart';
 import '../../../domain/models/rider_profile.dart';
 import '../../../services/audio_router_service.dart';
+import '../../core/ridelink_logo.dart';
 import '../../core/ridelink_widgets.dart';
 import '../../core/theme.dart';
 
@@ -90,19 +91,7 @@ class _HomeViewState extends State<HomeView> {
                 // Top Header: RideLink Logo + Theme Toggle + Bell + Top-Right Profile Avatar
                 Row(
                   children: [
-                    Container(
-                      width: 36,
-                      height: 36,
-                      decoration: BoxDecoration(
-                        color: RideLinkTheme.brandOrange,
-                        borderRadius: BorderRadius.circular(10),
-                      ),
-                      child: const Icon(
-                        Icons.two_wheeler_rounded,
-                        color: RideLinkTheme.white,
-                        size: 20,
-                      ),
-                    ),
+                    const RideLinkLogo(size: 38),
                     const SizedBox(width: 10),
                     Expanded(
                       child: Text(

@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../../core/ridelink_logo.dart';
 import '../../core/theme.dart';
 
 class WelcomeScreen extends StatelessWidget {
@@ -51,19 +52,7 @@ class WelcomeScreen extends StatelessWidget {
             children: [
               Row(
                 children: [
-                  Container(
-                    width: 48,
-                    height: 48,
-                    decoration: BoxDecoration(
-                      color: RideLinkTheme.brandOrange,
-                      borderRadius: BorderRadius.circular(14),
-                    ),
-                    child: const Icon(
-                      Icons.two_wheeler_rounded,
-                      color: RideLinkTheme.white,
-                      size: 28,
-                    ),
-                  ),
+                  const RideLinkLogo(size: 52),
                   const SizedBox(width: 12),
                   const Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
