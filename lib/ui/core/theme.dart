@@ -1,139 +1,234 @@
 import 'package:flutter/material.dart';
+import 'package:google_fonts/google_fonts.dart';
 
-/// Warm daylight motorsport design system matching the uploaded RideLink redesign.
 class RideLinkTheme {
-  static const Color bgDark = Color(0xFFF4F1EA); // Warm cream canvas
-  static const Color cardDark = Color(0xFFFFFFFF); // Crisp white cards
-  static const Color surfaceElevated = Color(0xFFE8E4DA); // Segmented pill track
-  static const Color hairline = Color(0xFFEAE6DD); // Warm subtle divider
+  // Exact Handoff Colour Tokens (Section 2.2)
+  static const Color brandOrange = Color(0xFFF05A24);
+  static const Color brandOrangeAccessible = Color(0xFFC84314);
+  static const Color midnight = Color(0xFF101820);
+  static const Color midnightSurface = Color(0xFF18222D);
+  static const Color midnightElevated = Color(0xFF1F2B38);
+  static const Color successGreen = Color(0xFF159B75);
+  static const Color warningAmber = Color(0xFFF2B544);
+  static const Color emergencyRed = Color(0xFFE53945);
+  static const Color warmIvory = Color(0xFFF5F3EC);
+  static const Color white = Color(0xFFFFFFFF);
+  static const Color slate = Color(0xFF64748B);
+  static const Color deepNavy = Color(0xFF203247);
+  static const Color hairlineLight = Color(0xFFE5E0D5);
+  static const Color hairlineDark = Color(0xFF273444);
 
-  static const Color accentAmber = Color(0xFFD94A16); // Burnt signal orange
-  static const Color accentSoft = Color(0xFFFDF1EB); // Soft peach wash
-  static const Color accentGreen = Color(0xFF0E8A5E); // Crisp emerald
-  static const Color accentGreenSoft = Color(0xFFE6F5EE); // Mint pill bg
-  static const Color accentRed = Color(0xFFD92638); // SOS red
-  static const Color accentWarn = Color(0xFFD97706); // Low-BW amber
-  static const Color accentBlue = Color(0xFF2563EB);
-  static const Color accentPurple = Color(0xFF7C3AED);
+  // Backwards-compatible semantic aliases
+  static const Color bgVoid = warmIvory;
+  static const Color bgDark = warmIvory;
+  static const Color surfaceElevated = white;
+  static const Color cardDark = white;
+  static const Color surfaceBorder = hairlineLight;
+  static const Color hairline = hairlineLight;
+  static const Color accentAmber = brandOrange;
+  static const Color accentSoft = Color(0x1FF05A24);
+  static const Color accentGreen = successGreen;
+  static const Color accentGreenSoft = Color(0x1F159B75);
+  static const Color accentRed = emergencyRed;
+  static const Color accentWarn = warningAmber;
+  static const Color textPrimary = midnight;
+  static const Color textSecondary = slate;
 
-  static const Color textPrimary = Color(0xFF17181C); // Deep charcoal ink
-  static const Color textSecondary = Color(0xFF6B675F); // Warm slate
-  static const Color textMuted = Color(0xFF7C7870);
+  static Color avatarColorFor(String seed) {
+    const palette = [
+      brandOrange,
+      successGreen,
+      deepNavy,
+      Color(0xFF0284C7),
+      Color(0xFF7C3AED),
+    ];
+    final idx = seed.codeUnits.fold<int>(0, (a, b) => a + b) % palette.length;
+    return palette[idx];
+  }
 
   static const List<BoxShadow> softShadow = [
     BoxShadow(
-      color: Color(0x0D17181C),
+      color: Color(0x0D101820),
       blurRadius: 16,
       offset: Offset(0, 4),
     ),
   ];
 
-  static Color avatarColorFor(String name) {
-    final lower = name.toLowerCase();
-    if (lower.startsWith('y') || lower.startsWith('c')) return accentAmber;
-    if (lower.startsWith('a') || lower.startsWith('s')) return accentBlue;
-    if (lower.startsWith('m') || lower.startsWith('f')) return accentGreen;
-    if (lower.startsWith('k') || lower.startsWith('b')) return accentPurple;
-    return const Color(0xFF181A20);
-  }
-
-  static ThemeData get darkTheme {
-    final base = ThemeData.dark(useMaterial3: true);
-    return base.copyWith(
-      scaffoldBackgroundColor: const Color(0xFF0C0E12),
-      splashFactory: InkSparkle.splashFactory,
-      colorScheme: const ColorScheme.dark(
-        primary: Color(0xFFFF6B3D),
-        secondary: Color(0xFFF4F5F7),
-        surface: Color(0xFF15181F),
-        error: Color(0xFFFF4D5E),
-      ),
-      cardTheme: CardThemeData(
-        color: const Color(0xFF15181F),
-        elevation: 0,
-        margin: EdgeInsets.zero,
-        shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(22),
-        ),
-      ),
-    );
-  }
-
   static ThemeData get lightTheme {
-    final base = ThemeData.light(useMaterial3: true);
-    return base.copyWith(
-      scaffoldBackgroundColor: bgDark,
-      splashFactory: InkSparkle.splashFactory,
+    final baseText = GoogleFonts.interTextTheme();
+    return ThemeData(
+      useMaterial3: true,
+      brightness: Brightness.light,
+      scaffoldBackgroundColor: warmIvory,
       colorScheme: const ColorScheme.light(
-        primary: accentAmber,
-        secondary: textPrimary,
-        surface: cardDark,
-        error: accentRed,
+        primary: brandOrange,
+        onPrimary: white,
+        secondary: deepNavy,
+        onSecondary: white,
+        surface: white,
+        onSurface: midnight,
+        error: emergencyRed,
+        onError: white,
       ),
-      cardTheme: CardThemeData(
-        color: cardDark,
-        elevation: 0,
-        margin: EdgeInsets.zero,
-        shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(22),
+      textTheme: baseText.copyWith(
+        displayLarge: baseText.displayLarge?.copyWith(
+          fontSize: 31,
+          fontWeight: FontWeight.w700,
+          color: midnight,
+          letterSpacing: -0.8,
         ),
-      ),
-      appBarTheme: const AppBarTheme(
-        backgroundColor: bgDark,
-        surfaceTintColor: Colors.transparent,
-        elevation: 0,
-        centerTitle: false,
-        titleTextStyle: TextStyle(
-          color: textPrimary,
-          fontSize: 22,
-          fontWeight: FontWeight.w800,
+        headlineMedium: baseText.headlineMedium?.copyWith(
+          fontSize: 26,
+          fontWeight: FontWeight.w700,
+          color: midnight,
           letterSpacing: -0.6,
         ),
-      ),
-      dividerTheme: const DividerThemeData(
-        color: hairline,
-        thickness: 1,
-        space: 1,
-      ),
-      inputDecorationTheme: InputDecorationTheme(
-        filled: true,
-        fillColor: const Color(0xFFF6F4EE),
-        border: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(14),
-          borderSide: BorderSide.none,
+        titleLarge: baseText.titleLarge?.copyWith(
+          fontSize: 19,
+          fontWeight: FontWeight.w600,
+          color: midnight,
         ),
-        enabledBorder: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(14),
-          borderSide: const BorderSide(color: hairline),
+        titleMedium: baseText.titleMedium?.copyWith(
+          fontSize: 16,
+          fontWeight: FontWeight.w600,
+          color: midnight,
         ),
-        focusedBorder: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(14),
-          borderSide: const BorderSide(color: accentAmber, width: 1.5),
+        bodyMedium: baseText.bodyMedium?.copyWith(
+          fontSize: 14.5,
+          color: midnight,
         ),
-        contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 14),
-        labelStyle: const TextStyle(color: textSecondary, fontSize: 13.5),
+        bodySmall: baseText.bodySmall?.copyWith(
+          fontSize: 12.5,
+          color: slate,
+        ),
       ),
-      outlinedButtonTheme: OutlinedButtonThemeData(
-        style: OutlinedButton.styleFrom(
-          foregroundColor: textPrimary,
-          side: const BorderSide(color: Color(0xFFDDD8CD)),
-          shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(28),
-          ),
-          padding: const EdgeInsets.symmetric(vertical: 14, horizontal: 16),
-          textStyle: const TextStyle(fontWeight: FontWeight.w700, fontSize: 14),
+      cardTheme: CardThemeData(
+        color: white,
+        elevation: 0,
+        margin: EdgeInsets.zero,
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(20),
+          side: const BorderSide(color: hairlineLight, width: 1),
         ),
       ),
       filledButtonTheme: FilledButtonThemeData(
         style: FilledButton.styleFrom(
-          backgroundColor: accentAmber,
-          foregroundColor: Colors.white,
+          backgroundColor: brandOrange,
+          foregroundColor: white,
+          minimumSize: const Size(64, 54),
           shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(28),
+            borderRadius: BorderRadius.circular(18),
           ),
-          textStyle: const TextStyle(fontWeight: FontWeight.w700, fontSize: 14),
+          textStyle: const TextStyle(
+            fontSize: 15.5,
+            fontWeight: FontWeight.w600,
+          ),
         ),
       ),
+      outlinedButtonTheme: OutlinedButtonThemeData(
+        style: OutlinedButton.styleFrom(
+          foregroundColor: deepNavy,
+          minimumSize: const Size(64, 48),
+          side: const BorderSide(color: hairlineLight, width: 1.3),
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(18),
+          ),
+          textStyle: const TextStyle(
+            fontSize: 14.5,
+            fontWeight: FontWeight.w600,
+          ),
+        ),
+      ),
+      inputDecorationTheme: InputDecorationTheme(
+        filled: true,
+        fillColor: warmIvory,
+        border: OutlineInputBorder(
+          borderRadius: BorderRadius.circular(16),
+          borderSide: BorderSide.none,
+        ),
+        enabledBorder: OutlineInputBorder(
+          borderRadius: BorderRadius.circular(16),
+          borderSide: const BorderSide(color: hairlineLight),
+        ),
+        focusedBorder: OutlineInputBorder(
+          borderRadius: BorderRadius.circular(16),
+          borderSide: const BorderSide(color: brandOrange, width: 1.5),
+        ),
+      ),
+      dividerColor: hairlineLight,
+    );
+  }
+
+  static ThemeData get darkTheme {
+    final baseText = GoogleFonts.interTextTheme(ThemeData.dark().textTheme);
+    return ThemeData(
+      useMaterial3: true,
+      brightness: Brightness.dark,
+      scaffoldBackgroundColor: midnight,
+      colorScheme: const ColorScheme.dark(
+        primary: brandOrange,
+        onPrimary: white,
+        secondary: successGreen,
+        onSecondary: white,
+        surface: midnightSurface,
+        onSurface: white,
+        error: emergencyRed,
+        onError: white,
+      ),
+      textTheme: baseText.apply(
+        bodyColor: white,
+        displayColor: white,
+      ),
+      cardTheme: CardThemeData(
+        color: midnightSurface,
+        elevation: 0,
+        margin: EdgeInsets.zero,
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(20),
+          side: const BorderSide(color: hairlineDark, width: 1),
+        ),
+      ),
+      filledButtonTheme: FilledButtonThemeData(
+        style: FilledButton.styleFrom(
+          backgroundColor: brandOrange,
+          foregroundColor: white,
+          minimumSize: const Size(64, 54),
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(18),
+          ),
+          textStyle: const TextStyle(
+            fontSize: 15.5,
+            fontWeight: FontWeight.w600,
+          ),
+        ),
+      ),
+      outlinedButtonTheme: OutlinedButtonThemeData(
+        style: OutlinedButton.styleFrom(
+          foregroundColor: white,
+          minimumSize: const Size(64, 48),
+          side: const BorderSide(color: hairlineDark, width: 1.3),
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(18),
+          ),
+        ),
+      ),
+      inputDecorationTheme: InputDecorationTheme(
+        filled: true,
+        fillColor: midnightElevated,
+        border: OutlineInputBorder(
+          borderRadius: BorderRadius.circular(16),
+          borderSide: BorderSide.none,
+        ),
+        enabledBorder: OutlineInputBorder(
+          borderRadius: BorderRadius.circular(16),
+          borderSide: const BorderSide(color: hairlineDark),
+        ),
+        focusedBorder: OutlineInputBorder(
+          borderRadius: BorderRadius.circular(16),
+          borderSide: const BorderSide(color: brandOrange, width: 1.5),
+        ),
+      ),
+      dividerColor: hairlineDark,
     );
   }
 }

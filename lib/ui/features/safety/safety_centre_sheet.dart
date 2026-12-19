@@ -1,0 +1,224 @@
+import 'package:flutter/material.dart';
+import 'package:url_launcher/url_launcher.dart';
+import '../../../data/services/check_in_service.dart';
+import '../../../data/services/emergency_card_repository.dart';
+import '../../../data/services/safety_moderation_service.dart';
+import '../../../data/services/sos_service.dart';
+import '../../../data/services/trip_share_service.dart';
+import '../../../domain/models/rider.dart';
+import '../../core/theme.dart';
+import 'emergency_card_sheet.dart';
+import 'safety_privacy_sheet.dart';
+
+class SafetyCentreSheet extends StatefulWidget {
+  const SafetyCentreSheet({
+    super.key,
+    required this.emergencyCardRepository,
+    required this.members,
+    required this.currentLat,
+    required this.currentLng,
+    required this.onTriggerSos,
+    required this.onSilentLeave,
+    required this.onDeleteAllData,
+  });
+
+  final EmergencyCardRepository emergencyCardRepository;
+  final List<Rider> members;
+  final double currentLat;
+  final double currentLng;
+  final VoidCallback onTriggerSos;
+  final VoidCallback onSilentLeave;
+  final Future<void> Function() onDeleteAllData;
+
+  @override
+  State<SafetyCentreSheet> createState() => _SafetyCentreSheetState();
+}
+
+class _SafetyCentreSheetState extends State<SafetyCentreSheet> {
+  final _tripShare = DemoTripShareService();
+  final _checkIn = CheckInService(sosService: DemoSosService());
+  final _moderation = SafetyModerationService();
+
+  bool _holdingSos = false;
+  double _holdProgress = 0;
+
+  @override
+  void dispose() {
+    _checkIn.dispose();
+    _moderation.dispose();
+    super.dispose();
+  }
+
+  Future<void> _call112() async {
+    final uri = Uri.parse('tel:112');
+    if (await canLaunchUrl(uri)) {
+      await launchUrl(uri);
+    }
+  }
+
+  Future<void> _startHoldSos() async {
+    setState(() {
+      _holdingSos = true;
+      _holdProgress = 0;
+    });
+    for (var i = 1; i <= 10; i++) {
+      await Future<void>.delayed(const Duration(milliseconds: 200));
+      if (!mounted || !_holdingSos) return;
+      setState(() => _holdProgress = i / 10);
+    }
+    if (!mounted || !_holdingSos) return;
+    setState(() => _holdingSos = false);
+    Navigator.pop(context);
+    widget.onTriggerSos();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      padding: const EdgeInsets.fromLTRB(20, 16, 20, 24),
+      child: SingleChildScrollView(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            const Row(
+              children: [
+                Icon(Icons.shield_rounded, color: RideLinkTheme.emergencyRed),
+                SizedBox(width: 8),
+                Text(
+                  'Safety Centre',
+                  style: TextStyle(fontSize: 20, fontWeight: FontWeight.w700),
+                ),
+              ],
+            ),
+            const SizedBox(height: 4),
+            const Text(
+              'Hold SOS for 2 seconds to alert your pack and contacts. No accidental taps.',
+              style: TextStyle(fontSize: 12.5, color: RideLinkTheme.slate),
+            ),
+            const SizedBox(height: 16),
+
+            // Hold-to-SOS + 112 Call
+            GestureDetector(
+              onLongPressStart: (_) => _startHoldSos(),
+              onLongPressEnd: (_) => setState(() {
+                _holdingSos = false;
+                _holdProgress = 0;
+              }),
+              child: Container(
+                width: double.infinity,
+                height: 64,
+                decoration: BoxDecoration(
+                  color: RideLinkTheme.emergencyRed,
+                  borderRadius: BorderRadius.circular(18),
+                ),
+                clipBehavior: Clip.antiAlias,
+                child: Stack(
+                  alignment: Alignment.center,
+                  children: [
+                    if (_holdingSos)
+                      Align(
+                        alignment: Alignment.centerLeft,
+                        child: FractionallySizedBox(
+                          widthFactor: _holdProgress,
+                          heightFactor: 1,
+                          child: Container(
+                            color: Colors.black.withValues(alpha: 0.25),
+                          ),
+                        ),
+                      ),
+                    Text(
+                      _holdingSos
+                          ? 'Keep holding...'
+                          : 'HOLD 2s FOR SOS ALERT',
+                      style: const TextStyle(
+                        color: Colors.white,
+                        fontSize: 15.5,
+                        fontWeight: FontWeight.w800,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+            const SizedBox(height: 10),
+            SizedBox(
+              width: double.infinity,
+              height: 50,
+              child: OutlinedButton.icon(
+                onPressed: _call112,
+                style: OutlinedButton.styleFrom(
+                  foregroundColor: RideLinkTheme.emergencyRed,
+                  side: const BorderSide(color: RideLinkTheme.emergencyRed),
+                ),
+                icon: const Icon(Icons.call_rounded),
+                label: const Text('Call 112 Emergency'),
+              ),
+            ),
+            const SizedBox(height: 14),
+
+            Card(
+              child: Column(
+                children: [
+                  ListTile(
+                    leading: const Icon(
+                      Icons.medical_services_rounded,
+                      color: RideLinkTheme.emergencyRed,
+                    ),
+                    title: const Text(
+                      'Emergency & Medical Card',
+                      style: TextStyle(fontWeight: FontWeight.w600),
+                    ),
+                    subtitle: const Text('Blood group, allergies, SOS contacts'),
+                    trailing: const Icon(Icons.chevron_right_rounded),
+                    onTap: () {
+                      showModalBottomSheet<void>(
+                        context: context,
+                        isScrollControlled: true,
+                        builder: (_) => EmergencyCardSheet(
+                          repository: widget.emergencyCardRepository,
+                        ),
+                      );
+                    },
+                  ),
+                  const Divider(height: 1),
+                  ListTile(
+                    leading: const Icon(
+                      Icons.share_location_rounded,
+                      color: RideLinkTheme.successGreen,
+                    ),
+                    title: const Text(
+                      'Live Trip-Share, Check-in & Privacy',
+                      style: TextStyle(fontWeight: FontWeight.w600),
+                    ),
+                    subtitle: const Text(
+                      'Share live link, set destination timer, block/report',
+                    ),
+                    trailing: const Icon(Icons.chevron_right_rounded),
+                    onTap: () {
+                      showModalBottomSheet<void>(
+                        context: context,
+                        isScrollControlled: true,
+                        builder: (_) => SafetyPrivacySheet(
+                          tripShareService: _tripShare,
+                          checkInService: _checkIn,
+                          moderationService: _moderation,
+                          emergencyCardRepository: widget.emergencyCardRepository,
+                          members: widget.members,
+                          currentLat: widget.currentLat,
+                          currentLng: widget.currentLng,
+                          onSilentLeave: widget.onSilentLeave,
+                          onDeleteAllData: widget.onDeleteAllData,
+                        ),
+                      );
+                    },
+                  ),
+                ],
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}

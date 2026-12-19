@@ -105,7 +105,7 @@ void main() {
     service.dispose();
   });
 
-  testWidgets('RideLinkApp renders Create/Join room without Demo Mode', (tester) async {
+  testWidgets('RideLinkApp renders Home, 5 tabs, and Intercom without Demo Mode', (tester) async {
     final repo = LocalRideRepository();
     final webrtc = WebRtcIntercomService();
 
@@ -114,16 +114,23 @@ void main() {
     );
     await tester.pump(const Duration(milliseconds: 600));
 
-    expect(find.text('RideLink'), findsOneWidget);
     expect(find.text('Demo Mode'), findsNothing);
+    expect(find.text('Start Ride'), findsOneWidget);
+    expect(find.text('Ride Readiness'), findsOneWidget);
+    expect(find.text('Home'), findsOneWidget);
+    expect(find.text('Intercom'), findsWidgets);
+    expect(find.text('Map'), findsOneWidget);
+    expect(find.text('Expenses'), findsOneWidget);
+    expect(find.text('Profile'), findsOneWidget);
+
+    await tester.tap(find.text('Intercom').last);
+    await tester.pumpAndSettle();
+
     expect(find.text('AUDIO ROUTE'), findsOneWidget);
     expect(find.text('NETWORK'), findsOneWidget);
     expect(find.text('Create Room'), findsOneWidget);
     expect(find.text('Join Code / Link'), findsOneWidget);
     expect(find.text('HOLD TO TALK'), findsOneWidget);
-    expect(find.text('Intercom'), findsOneWidget);
-    expect(find.text('Map'), findsOneWidget);
-    expect(find.text('Split'), findsOneWidget);
   });
 
   test('LocalRideRepository creates room and adds members manually', () async {

@@ -22,13 +22,18 @@ import 'services/voice_announcer_service.dart';
 import 'ui/cockpit/rider_cockpit_screen.dart';
 import 'ui/core/motion_widgets.dart';
 import 'ui/core/theme.dart';
+import 'ui/features/auth/auth_screen.dart';
 import 'ui/features/expenses/view_models/expenses_view_model.dart';
 import 'ui/features/expenses/views/expenses_view.dart';
+import 'ui/features/home/home_view.dart';
 import 'ui/features/intercom/view_models/intercom_view_model.dart';
 import 'ui/features/intercom/views/intercom_view.dart';
 import 'ui/features/intercom/views/ride_mode_overlay.dart';
 import 'ui/features/onboarding/onboarding_view.dart';
+import 'ui/features/onboarding/welcome_screen.dart';
 import 'ui/features/profile/profile_view.dart';
+import 'ui/features/rides/create_ride_sheet.dart';
+import 'ui/features/safety/safety_centre_sheet.dart';
 import 'ui/features/tracking/view_models/tracking_view_model.dart';
 import 'ui/features/tracking/views/tracking_view.dart';
 
@@ -85,16 +90,39 @@ class RideLinkApp extends StatefulWidget {
   State<RideLinkApp> createState() => _RideLinkAppState();
 }
 
+enum _AppEntryStage { welcome, onboarding, auth, shell }
+
 class _RideLinkAppState extends State<RideLinkApp> {
   ThemeMode _themeMode = ThemeMode.light;
-  late bool _showOnboarding = widget.showOnboarding;
+  late _AppEntryStage _stage =
+      widget.showOnboarding ? _AppEntryStage.welcome : _AppEntryStage.shell;
+  bool _authSignUpMode = false;
+  late final RiderAuthService _authService = AppRiderAuthService(
+    firebaseAuth: widget.rideRepository.isFirebaseBacked
+        ? FirebaseAuth.instance
+        : null,
+  )..initialize();
 
   Future<void> _completeOnboarding() async {
-    setState(() => _showOnboarding = false);
+    setState(() => _stage = _AppEntryStage.auth);
     try {
       final prefs = await SharedPreferences.getInstance();
       await prefs.setBool('ridelink_onboarded_v1', true);
     } catch (_) {}
+  }
+
+  Future<void> _enterShell() async {
+    setState(() => _stage = _AppEntryStage.shell);
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      await prefs.setBool('ridelink_onboarded_v1', true);
+    } catch (_) {}
+  }
+
+  @override
+  void dispose() {
+    _authService.dispose();
+    super.dispose();
   }
 
   void _cycleThemeMode() {
@@ -109,19 +137,41 @@ class _RideLinkAppState extends State<RideLinkApp> {
 
   @override
   Widget build(BuildContext context) {
+    final homeWidget = switch (_stage) {
+      _AppEntryStage.welcome => WelcomeScreen(
+          onGetStarted: () => setState(() {
+            _authSignUpMode = true;
+            _stage = _AppEntryStage.onboarding;
+          }),
+          onSignIn: () => setState(() {
+            _authSignUpMode = false;
+            _stage = _AppEntryStage.auth;
+          }),
+        ),
+      _AppEntryStage.onboarding => OnboardingView(
+          onComplete: _completeOnboarding,
+        ),
+      _AppEntryStage.auth => AuthScreen(
+          authService: _authService,
+          initialSignUp: _authSignUpMode,
+          onAuthenticated: _enterShell,
+          onContinueAsGuest: _enterShell,
+        ),
+      _AppEntryStage.shell => RideLinkShell(
+          rideRepository: widget.rideRepository,
+          webrtcService: widget.webrtcService,
+          authService: _authService,
+          onToggleTheme: _cycleThemeMode,
+        ),
+    };
+
     return MaterialApp(
       title: 'RideLink',
       debugShowCheckedModeBanner: false,
       theme: RideLinkTheme.lightTheme,
       darkTheme: RideLinkTheme.darkTheme,
       themeMode: _themeMode,
-      home: _showOnboarding
-          ? OnboardingView(onComplete: _completeOnboarding)
-          : RideLinkShell(
-              rideRepository: widget.rideRepository,
-              webrtcService: widget.webrtcService,
-              onToggleTheme: _cycleThemeMode,
-            ),
+      home: homeWidget,
     );
   }
 }
@@ -131,11 +181,13 @@ class RideLinkShell extends StatefulWidget {
     super.key,
     required this.rideRepository,
     required this.webrtcService,
+    this.authService,
     this.onToggleTheme,
   });
 
   final RideRepository rideRepository;
   final WebRtcIntercomService webrtcService;
+  final RiderAuthService? authService;
   final VoidCallback? onToggleTheme;
 
   @override
@@ -145,6 +197,7 @@ class RideLinkShell extends StatefulWidget {
 class _RideLinkShellState extends State<RideLinkShell> {
   int _selectedIndex = 0;
   bool _isRideMode = false;
+  bool _isCockpitOpen = false;
   RiderProfile _riderProfile = const RiderProfile();
   final _profileRepo = RiderProfileRepository();
 
@@ -200,10 +253,12 @@ class _RideLinkShellState extends State<RideLinkShell> {
       audioRouter: _audioRouterService,
       voiceAnnouncer: _voiceAnnouncerService,
     );
-    _authService = AppRiderAuthService(
-      firebaseAuth:
-          widget.rideRepository.isFirebaseBacked ? FirebaseAuth.instance : null,
-    )..initialize();
+    _authService = widget.authService ??
+        (AppRiderAuthService(
+          firebaseAuth: widget.rideRepository.isFirebaseBacked
+              ? FirebaseAuth.instance
+              : null,
+        )..initialize());
 
     _deepLinkSub = _deepLinkService.incomingRoomCodes.listen((code) {
       _intercomVm.joinRideByCode(
@@ -220,7 +275,9 @@ class _RideLinkShellState extends State<RideLinkShell> {
   @override
   void dispose() {
     _deepLinkSub?.cancel();
-    _authService.dispose();
+    if (widget.authService == null) {
+      _authService.dispose();
+    }
     _roomSyncService.dispose();
     _audioRouterService.dispose();
     _intercomVm.dispose();
@@ -247,23 +304,73 @@ class _RideLinkShellState extends State<RideLinkShell> {
       );
     }
 
+    if (_isCockpitOpen) {
+      return RiderCockpitScreen(
+        roomSync: _roomSyncService,
+        overpassService: _overpassPitstopService,
+        onCreateOrJoinRoom: () => setState(() {
+          _isCockpitOpen = false;
+          _selectedIndex = 1;
+        }),
+        onExitCockpit: () => setState(() => _isCockpitOpen = false),
+      );
+    }
+
     final pages = [
-      IntercomView(
+      HomeView(
         key: const ValueKey(0),
+        riderProfile: _riderProfile,
+        audioRouter: _audioRouterService,
+        networkService: _networkService,
+        emergencyCardRepository: _emergencyCardRepo,
+        activeGroup: _intercomVm.group,
+        onStartRide: () => setState(() => _isCockpitOpen = true),
+        onOpenIntercom: () => setState(() => _selectedIndex = 1),
+        onOpenMap: () => setState(() => _selectedIndex = 2),
+        onOpenProfile: () => setState(() => _selectedIndex = 4),
+        onOpenSafety: () => showModalBottomSheet<void>(
+          context: context,
+          isScrollControlled: true,
+          backgroundColor: RideLinkTheme.white,
+          shape: const RoundedRectangleBorder(
+            borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
+          ),
+          builder: (_) => SafetyCentreSheet(
+            emergencyCardRepository: _emergencyCardRepo,
+            members: _intercomVm.members,
+            currentLat: _roomSyncService.selfPosition?.latitude ?? 12.9716,
+            currentLng: _roomSyncService.selfPosition?.longitude ?? 77.5946,
+            onTriggerSos: _trackingVm.triggerSos,
+            onSilentLeave: () => setState(() => _selectedIndex = 0),
+            onDeleteAllData: _authService.deleteAccountAndLocalData,
+          ),
+        ),
+        onCreateRide: () => showModalBottomSheet<void>(
+          context: context,
+          isScrollControlled: true,
+          backgroundColor: RideLinkTheme.white,
+          shape: const RoundedRectangleBorder(
+            borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
+          ),
+          builder: (_) => CreateRideSheet(
+            onCreateRide: (res) => _intercomVm.createRideGroup(
+              groupName: res.groupName,
+              riderName: _riderProfile.name,
+              bikeName: _riderProfile.fullBikeName,
+            ),
+          ),
+        ),
+      ),
+      IntercomView(
+        key: const ValueKey(1),
         viewModel: _intercomVm,
         emergencyCardRepository: _emergencyCardRepo,
-        onOpenRideMode: () => setState(() => _isRideMode = true),
+        onOpenRideMode: () => setState(() => _isCockpitOpen = true),
         riderProfile: _riderProfile,
         onProfileUpdated: (p) {
           setState(() => _riderProfile = p);
           _profileRepo.save(p);
         },
-      ),
-      RiderCockpitScreen(
-        key: const ValueKey(1),
-        roomSync: _roomSyncService,
-        overpassService: _overpassPitstopService,
-        onCreateOrJoinRoom: () => setState(() => _selectedIndex = 0),
       ),
       TrackingView(key: const ValueKey(2), viewModel: _trackingVm),
       ExpensesView(key: const ValueKey(3), viewModel: _expensesVm),

@@ -14,6 +14,7 @@ class RiderCockpitScreen extends StatefulWidget {
     required this.roomSync,
     required this.overpassService,
     this.onCreateOrJoinRoom,
+    this.onExitCockpit,
     this.forceFallbackMap = false,
     this.skipInitialGps = false,
   });
@@ -21,6 +22,7 @@ class RiderCockpitScreen extends StatefulWidget {
   final RoomSyncService roomSync;
   final OverpassPitstopService overpassService;
   final VoidCallback? onCreateOrJoinRoom;
+  final VoidCallback? onExitCockpit;
   final bool forceFallbackMap;
   final bool skipInitialGps;
 
@@ -127,6 +129,42 @@ class _RiderCockpitScreenState extends State<RiderCockpitScreen> {
                           ),
                           child: Row(
                             children: [
+                              if (widget.onExitCockpit != null) ...[
+                                InkWell(
+                                  borderRadius: BorderRadius.circular(999),
+                                  onTap: widget.onExitCockpit,
+                                  child: Container(
+                                    padding: const EdgeInsets.symmetric(
+                                      horizontal: 10,
+                                      vertical: 6,
+                                    ),
+                                    decoration: BoxDecoration(
+                                      color: const Color(0xFF1E293B),
+                                      borderRadius: BorderRadius.circular(999),
+                                    ),
+                                    child: const Row(
+                                      mainAxisSize: MainAxisSize.min,
+                                      children: [
+                                        Icon(
+                                          Icons.arrow_back_ios_new_rounded,
+                                          size: 13,
+                                          color: Colors.white,
+                                        ),
+                                        SizedBox(width: 4),
+                                        Text(
+                                          'Exit',
+                                          style: TextStyle(
+                                            color: Colors.white,
+                                            fontSize: 12,
+                                            fontWeight: FontWeight.w700,
+                                          ),
+                                        ),
+                                      ],
+                                    ),
+                                  ),
+                                ),
+                                const SizedBox(width: 6),
+                              ],
                               // Room Code / Share Pill
                               InkWell(
                                 borderRadius: BorderRadius.circular(999),

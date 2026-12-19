@@ -1,0 +1,74 @@
+import 'package:flutter/material.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:ridelink/services/auth_service.dart';
+import 'package:ridelink/ui/core/theme.dart';
+import 'package:ridelink/ui/features/auth/auth_screen.dart';
+import 'package:ridelink/ui/features/onboarding/welcome_screen.dart';
+import 'package:shared_preferences/shared_preferences.dart';
+
+void main() {
+  TestWidgetsFlutterBinding.ensureInitialized();
+
+  test('RideLinkTheme uses exact handoff color tokens', () {
+    expect(RideLinkTheme.brandOrange, const Color(0xFFF05A24));
+    expect(RideLinkTheme.midnight, const Color(0xFF101820));
+    expect(RideLinkTheme.successGreen, const Color(0xFF159B75));
+    expect(RideLinkTheme.warningAmber, const Color(0xFFF2B544));
+    expect(RideLinkTheme.emergencyRed, const Color(0xFFE53945));
+    expect(RideLinkTheme.warmIvory, const Color(0xFFF5F3EC));
+  });
+
+  testWidgets('WelcomeScreen triggers Get Started and Sign In', (tester) async {
+    var started = false;
+    var signedIn = false;
+    await tester.pumpWidget(
+      MaterialApp(
+        home: WelcomeScreen(
+          onGetStarted: () => started = true,
+          onSignIn: () => signedIn = true,
+        ),
+      ),
+    );
+
+    expect(find.text('RideLink'), findsOneWidget);
+    expect(find.text('One ride. One voice. One connected crew.'), findsOneWidget);
+    await tester.tap(find.text('Get Started'));
+    expect(started, isTrue);
+    await tester.tap(find.text('Sign In'));
+    expect(signedIn, isTrue);
+  });
+
+  testWidgets('AuthScreen validates password mismatch on Sign Up', (tester) async {
+    SharedPreferences.setMockInitialValues({});
+    final auth = AppRiderAuthService();
+    await auth.initialize();
+
+    await tester.pumpWidget(
+      MaterialApp(
+        home: AuthScreen(
+          authService: auth,
+          initialSignUp: true,
+          onAuthenticated: () {},
+        ),
+      ),
+    );
+
+    await tester.enterText(find.widgetWithText(TextField, 'Rider Name'), 'Anudeep');
+    await tester.enterText(
+      find.widgetWithText(TextField, 'Email Address'),
+      'anudeep@ridelink.app',
+    );
+    await tester.enterText(
+      find.widgetWithText(TextField, 'Password (6+ characters)'),
+      'secret123',
+    );
+    await tester.enterText(
+      find.widgetWithText(TextField, 'Confirm Password'),
+      'different123',
+    );
+
+    await tester.tap(find.widgetWithText(FilledButton, 'Create Account'));
+    await tester.pump();
+    expect(find.text('Passwords do not match.'), findsOneWidget);
+  });
+}
