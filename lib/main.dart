@@ -31,6 +31,7 @@ import 'ui/features/intercom/views/intercom_view.dart';
 import 'ui/features/intercom/views/ride_mode_overlay.dart';
 import 'ui/features/onboarding/onboarding_view.dart';
 import 'ui/features/onboarding/rider_setup_screen.dart';
+import 'ui/features/onboarding/splash_reveal_screen.dart';
 import 'ui/features/onboarding/welcome_screen.dart';
 import 'ui/features/profile/profile_view.dart';
 import 'ui/features/rides/create_ride_sheet.dart';
@@ -71,6 +72,7 @@ Future<void> main() async {
       rideRepository: rideRepository,
       webrtcService: webrtcService,
       showOnboarding: showOnboarding,
+      showSplash: true,
     ),
   );
 }
@@ -81,22 +83,27 @@ class RideLinkApp extends StatefulWidget {
     required this.rideRepository,
     required this.webrtcService,
     this.showOnboarding = false,
+    this.showSplash = false,
   });
 
   final RideRepository rideRepository;
   final WebRtcIntercomService webrtcService;
   final bool showOnboarding;
+  final bool showSplash;
 
   @override
   State<RideLinkApp> createState() => _RideLinkAppState();
 }
 
-enum _AppEntryStage { welcome, onboarding, auth, riderSetup, shell }
+enum _AppEntryStage { splash, welcome, onboarding, auth, riderSetup, shell }
 
 class _RideLinkAppState extends State<RideLinkApp> {
   ThemeMode _themeMode = ThemeMode.light;
-  late _AppEntryStage _stage =
-      widget.showOnboarding ? _AppEntryStage.welcome : _AppEntryStage.shell;
+  late _AppEntryStage _stage = widget.showSplash
+      ? _AppEntryStage.splash
+      : (widget.showOnboarding
+          ? _AppEntryStage.welcome
+          : _AppEntryStage.shell);
   bool _authSignUpMode = false;
   late final RiderAuthService _authService = AppRiderAuthService(
     firebaseAuth: widget.rideRepository.isFirebaseBacked
@@ -147,6 +154,13 @@ class _RideLinkAppState extends State<RideLinkApp> {
   @override
   Widget build(BuildContext context) {
     final homeWidget = switch (_stage) {
+      _AppEntryStage.splash => SplashRevealScreen(
+          onFinished: () => setState(() {
+            _stage = widget.showOnboarding
+                ? _AppEntryStage.welcome
+                : _AppEntryStage.shell;
+          }),
+        ),
       _AppEntryStage.welcome => WelcomeScreen(
           onGetStarted: () => setState(() {
             _authSignUpMode = true;

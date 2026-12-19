@@ -139,16 +139,8 @@ class _HomeViewState extends State<HomeView> {
                         child: CircleAvatar(
                           radius: 17,
                           backgroundColor: iconTileBg,
-                          child: Text(
-                            widget.riderProfile.name.isNotEmpty
-                                ? widget.riderProfile.name[0].toUpperCase()
-                                : 'R',
-                            style: TextStyle(
-                              color: onSurface,
-                              fontWeight: FontWeight.w700,
-                              fontSize: 13,
-                            ),
-                          ),
+                          backgroundImage:
+                              const AssetImage('assets/images/rider_avatar.png'),
                         ),
                       ),
                     ),
@@ -171,16 +163,22 @@ class _HomeViewState extends State<HomeView> {
                   ),
                   child: Row(
                     children: [
-                      Container(
-                        width: 46,
-                        height: 46,
-                        decoration: BoxDecoration(
-                          color: iconTileBg,
-                          borderRadius: BorderRadius.circular(12),
-                        ),
-                        child: const Icon(
-                          Icons.groups_rounded,
-                          color: RideLinkTheme.brandOrange,
+                      ClipRRect(
+                        borderRadius: BorderRadius.circular(12),
+                        child: Image.asset(
+                          'assets/images/weekend_crew.png',
+                          width: 46,
+                          height: 46,
+                          fit: BoxFit.cover,
+                          errorBuilder: (_, _, _) => Container(
+                            width: 46,
+                            height: 46,
+                            color: iconTileBg,
+                            child: const Icon(
+                              Icons.groups_rounded,
+                              color: RideLinkTheme.brandOrange,
+                            ),
+                          ),
                         ),
                       ),
                       const SizedBox(width: 12),
@@ -318,16 +316,22 @@ class _HomeViewState extends State<HomeView> {
                     ),
                     child: Row(
                       children: [
-                        Container(
-                          width: 48,
-                          height: 48,
-                          decoration: BoxDecoration(
-                            color: iconTileBg,
-                            borderRadius: BorderRadius.circular(12),
-                          ),
-                          child: const Icon(
-                            Icons.landscape_rounded,
-                            color: RideLinkTheme.brandOrange,
+                        ClipRRect(
+                          borderRadius: BorderRadius.circular(12),
+                          child: Image.asset(
+                            'assets/images/nandi_hills.png',
+                            width: 48,
+                            height: 48,
+                            fit: BoxFit.cover,
+                            errorBuilder: (_, _, _) => Container(
+                              width: 48,
+                              height: 48,
+                              color: iconTileBg,
+                              child: const Icon(
+                                Icons.landscape_rounded,
+                                color: RideLinkTheme.brandOrange,
+                              ),
+                            ),
                           ),
                         ),
                         const SizedBox(width: 12),

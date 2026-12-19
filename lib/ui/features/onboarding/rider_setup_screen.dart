@@ -98,15 +98,8 @@ class _RiderSetupScreenState extends State<RiderSetupScreen> {
                           CircleAvatar(
                             radius: 38,
                             backgroundColor: RideLinkTheme.midnightElevated,
-                            child: Text(
-                              _profile.name.isNotEmpty
-                                  ? _profile.name[0].toUpperCase()
-                                  : 'R',
-                              style: const TextStyle(
-                                fontSize: 28,
-                                fontWeight: FontWeight.w800,
-                                color: RideLinkTheme.white,
-                              ),
+                            backgroundImage: const AssetImage(
+                              'assets/images/rider_avatar.png',
                             ),
                           ),
                           Positioned(

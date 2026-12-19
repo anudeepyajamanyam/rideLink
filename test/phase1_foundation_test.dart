@@ -9,13 +9,13 @@ import 'package:shared_preferences/shared_preferences.dart';
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
 
-  test('RideLinkTheme uses exact handoff color tokens', () {
-    expect(RideLinkTheme.brandOrange, const Color(0xFFF05A24));
-    expect(RideLinkTheme.midnight, const Color(0xFF101820));
-    expect(RideLinkTheme.successGreen, const Color(0xFF159B75));
-    expect(RideLinkTheme.warningAmber, const Color(0xFFF2B544));
-    expect(RideLinkTheme.emergencyRed, const Color(0xFFE53945));
-    expect(RideLinkTheme.warmIvory, const Color(0xFFF5F3EC));
+  test('RideLinkTheme uses exact Stitch design system color tokens', () {
+    expect(RideLinkTheme.brandOrange, const Color(0xFFF95E13));
+    expect(RideLinkTheme.midnight, const Color(0xFF111214));
+    expect(RideLinkTheme.successGreen, const Color(0xFF22C55E));
+    expect(RideLinkTheme.warningAmber, const Color(0xFFF59E0B));
+    expect(RideLinkTheme.emergencyRed, const Color(0xFFEF4444));
+    expect(RideLinkTheme.warmIvory, const Color(0xFFF7F7F8));
   });
 
   testWidgets('WelcomeScreen triggers Get Started and Sign In', (tester) async {
@@ -67,7 +67,9 @@ void main() {
       'different123',
     );
 
-    await tester.tap(find.widgetWithText(FilledButton, 'Create Account'));
+    final createBtn = find.widgetWithText(FilledButton, 'Create Account');
+    await tester.ensureVisible(createBtn);
+    await tester.tap(createBtn);
     await tester.pump();
     expect(find.text('Passwords do not match.'), findsOneWidget);
   });

@@ -2,21 +2,21 @@ import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
 
 class RideLinkTheme {
-  // Exact Handoff Colour Tokens (Section 2.2)
-  static const Color brandOrange = Color(0xFFF05A24);
-  static const Color brandOrangeAccessible = Color(0xFFC84314);
-  static const Color midnight = Color(0xFF101820);
-  static const Color midnightSurface = Color(0xFF18222D);
-  static const Color midnightElevated = Color(0xFF1F2B38);
-  static const Color successGreen = Color(0xFF159B75);
-  static const Color warningAmber = Color(0xFFF2B544);
-  static const Color emergencyRed = Color(0xFFE53945);
-  static const Color warmIvory = Color(0xFFF5F3EC);
+  // Exact Stitch Design System Tokens (ridelink_design_system.md)
+  static const Color brandOrange = Color(0xFFF95E13);
+  static const Color brandOrangeAccessible = Color(0xFFE04E08);
+  static const Color midnight = Color(0xFF111214);
+  static const Color midnightSurface = Color(0xFF1C1E22);
+  static const Color midnightElevated = Color(0xFF26292E);
+  static const Color successGreen = Color(0xFF22C55E);
+  static const Color warningAmber = Color(0xFFF59E0B);
+  static const Color emergencyRed = Color(0xFFEF4444);
+  static const Color warmIvory = Color(0xFFF7F7F8);
   static const Color white = Color(0xFFFFFFFF);
-  static const Color slate = Color(0xFF64748B);
-  static const Color deepNavy = Color(0xFF203247);
-  static const Color hairlineLight = Color(0xFFE5E0D5);
-  static const Color hairlineDark = Color(0xFF273444);
+  static const Color slate = Color(0xFF5B6370);
+  static const Color deepNavy = Color(0xFF2563EB);
+  static const Color hairlineLight = Color(0xFFE8E8EC);
+  static const Color hairlineDark = Color(0xFF2E3238);
 
   // Backwards-compatible semantic aliases
   static const Color bgVoid = warmIvory;
@@ -55,7 +55,7 @@ class RideLinkTheme {
   ];
 
   static ThemeData get lightTheme {
-    final baseText = GoogleFonts.interTextTheme();
+    final baseText = GoogleFonts.instrumentSansTextTheme();
     return ThemeData(
       useMaterial3: true,
       brightness: Brightness.light,
@@ -160,7 +160,7 @@ class RideLinkTheme {
   }
 
   static ThemeData get darkTheme {
-    final baseText = GoogleFonts.interTextTheme(ThemeData.dark().textTheme);
+    final baseText = GoogleFonts.instrumentSansTextTheme(ThemeData.dark().textTheme);
     return ThemeData(
       useMaterial3: true,
       brightness: Brightness.dark,
