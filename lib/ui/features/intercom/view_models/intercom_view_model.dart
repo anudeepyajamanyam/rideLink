@@ -304,6 +304,40 @@ class IntercomViewModel extends ChangeNotifier {
     return true;
   }
 
+  Future<void> addMemberManually({
+    required String name,
+    required String bikeName,
+    required String intercomBrand,
+    RiderRole role = RiderRole.member,
+  }) async {
+    final g = _group;
+    if (g == null) return;
+    await _rideRepository.addMemberManually(
+      rideId: g.id,
+      name: name,
+      bikeName: bikeName,
+      intercomBrand: intercomBrand,
+      role: role,
+    );
+    _statusMessage = 'Added $name to ${g.name}';
+    notifyListeners();
+  }
+
+  Future<void> usePhoneAudio() async {
+    _selectedHeadset = null;
+    await _bluetoothService.routeVoiceToBluetooth(false);
+    _isBluetoothRouted = false;
+    final g = _group;
+    if (g != null) {
+      await _rideRepository.updateSelfState(
+        rideId: g.id,
+        intercomBrand: 'Phone / Earbuds',
+      );
+    }
+    _statusMessage = 'Switched to Phone / Earbuds audio';
+    notifyListeners();
+  }
+
   Future<void> shareCurrentRideLink() async {
     final g = _group;
     if (g == null) return;

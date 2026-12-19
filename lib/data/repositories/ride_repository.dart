@@ -44,6 +44,14 @@ abstract class RideRepository {
     RiderRole? role,
   });
 
+  Future<void> addMemberManually({
+    required String rideId,
+    required String name,
+    required String bikeName,
+    required String intercomBrand,
+    RiderRole role = RiderRole.member,
+  });
+
   Future<void> addPin(String rideId, RidePin pin);
   Future<void> addExpense(String rideId, Expense expense);
   Future<void> settleDebt({
@@ -247,6 +255,34 @@ class FirebaseRideRepository implements RideRepository {
         .collection('members')
         .doc(uid)
         .set(updates, SetOptions(merge: true));
+  }
+
+  @override
+  Future<void> addMemberManually({
+    required String rideId,
+    required String name,
+    required String bikeName,
+    required String intercomBrand,
+    RiderRole role = RiderRole.member,
+  }) async {
+    final uid = _uuid.v4();
+    await _firestore
+        .collection('rides')
+        .doc(rideId)
+        .collection('members')
+        .doc(uid)
+        .set(
+          Rider(
+            uid: uid,
+            displayName: name,
+            bikeName: bikeName,
+            intercomBrand: intercomBrand,
+            lat: 12.9716,
+            lng: 77.5946,
+            role: role,
+            updatedAt: DateTime.now(),
+          ).toMap(),
+        );
   }
 
   @override
@@ -476,6 +512,31 @@ class LocalRideRepository implements RideRepository {
       intercomBrand: intercomBrand,
       role: role,
       updatedAt: DateTime.now(),
+    );
+    _membersController.add(List.unmodifiable(_members));
+  }
+
+  @override
+  Future<void> addMemberManually({
+    required String rideId,
+    required String name,
+    required String bikeName,
+    required String intercomBrand,
+    RiderRole role = RiderRole.member,
+  }) async {
+    final self = _members.where((m) => m.isCurrentUser).firstOrNull;
+    _members.add(
+      Rider(
+        uid: _uuid.v4(),
+        displayName: name,
+        bikeName: bikeName.isEmpty ? 'Motorcycle' : bikeName,
+        intercomBrand:
+            intercomBrand.isEmpty ? 'Bluetooth Headset' : intercomBrand,
+        lat: (self?.lat ?? 12.9716) + 0.001,
+        lng: (self?.lng ?? 77.5946) + 0.001,
+        role: role,
+        updatedAt: DateTime.now(),
+      ),
     );
     _membersController.add(List.unmodifiable(_members));
   }
@@ -774,6 +835,31 @@ class LocalDemoRideRepository implements RideRepository {
       intercomBrand: intercomBrand,
       role: role,
       updatedAt: DateTime.now(),
+    );
+    _membersController.add(List.unmodifiable(_members));
+  }
+
+  @override
+  Future<void> addMemberManually({
+    required String rideId,
+    required String name,
+    required String bikeName,
+    required String intercomBrand,
+    RiderRole role = RiderRole.member,
+  }) async {
+    final self = _members.where((m) => m.isCurrentUser).firstOrNull;
+    _members.add(
+      Rider(
+        uid: _uuid.v4(),
+        displayName: name,
+        bikeName: bikeName.isEmpty ? 'Motorcycle' : bikeName,
+        intercomBrand:
+            intercomBrand.isEmpty ? 'Bluetooth Headset' : intercomBrand,
+        lat: (self?.lat ?? 12.9716) + 0.001,
+        lng: (self?.lng ?? 77.5946) + 0.001,
+        role: role,
+        updatedAt: DateTime.now(),
+      ),
     );
     _membersController.add(List.unmodifiable(_members));
   }

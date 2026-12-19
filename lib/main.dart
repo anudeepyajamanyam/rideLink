@@ -3,6 +3,7 @@ import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:firebase_core/firebase_core.dart';
 import 'package:flutter/material.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 import 'data/repositories/ride_repository.dart';
 import 'data/services/background_ride_service.dart';
 import 'data/services/bluetooth_audio_service.dart';
@@ -19,6 +20,7 @@ import 'ui/features/expenses/views/expenses_view.dart';
 import 'ui/features/intercom/view_models/intercom_view_model.dart';
 import 'ui/features/intercom/views/intercom_view.dart';
 import 'ui/features/intercom/views/ride_mode_overlay.dart';
+import 'ui/features/onboarding/onboarding_view.dart';
 import 'ui/features/tracking/view_models/tracking_view_model.dart';
 import 'ui/features/tracking/views/tracking_view.dart';
 
@@ -44,10 +46,17 @@ Future<void> main() async {
     firestore: firebaseReady ? FirebaseFirestore.instance : null,
   );
 
+  bool showOnboarding = true;
+  try {
+    final prefs = await SharedPreferences.getInstance();
+    showOnboarding = !(prefs.getBool('ridelink_onboarded_v1') ?? false);
+  } catch (_) {}
+
   runApp(
     RideLinkApp(
       rideRepository: rideRepository,
       webrtcService: webrtcService,
+      showOnboarding: showOnboarding,
     ),
   );
 }
@@ -57,10 +66,12 @@ class RideLinkApp extends StatefulWidget {
     super.key,
     required this.rideRepository,
     required this.webrtcService,
+    this.showOnboarding = false,
   });
 
   final RideRepository rideRepository;
   final WebRtcIntercomService webrtcService;
+  final bool showOnboarding;
 
   @override
   State<RideLinkApp> createState() => _RideLinkAppState();
@@ -68,6 +79,15 @@ class RideLinkApp extends StatefulWidget {
 
 class _RideLinkAppState extends State<RideLinkApp> {
   ThemeMode _themeMode = ThemeMode.light;
+  late bool _showOnboarding = widget.showOnboarding;
+
+  Future<void> _completeOnboarding() async {
+    setState(() => _showOnboarding = false);
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      await prefs.setBool('ridelink_onboarded_v1', true);
+    } catch (_) {}
+  }
 
   void _cycleThemeMode() {
     setState(() {
@@ -87,11 +107,13 @@ class _RideLinkAppState extends State<RideLinkApp> {
       theme: RideLinkTheme.lightTheme,
       darkTheme: RideLinkTheme.darkTheme,
       themeMode: _themeMode,
-      home: RideLinkShell(
-        rideRepository: widget.rideRepository,
-        webrtcService: widget.webrtcService,
-        onToggleTheme: _cycleThemeMode,
-      ),
+      home: _showOnboarding
+          ? OnboardingView(onComplete: _completeOnboarding)
+          : RideLinkShell(
+              rideRepository: widget.rideRepository,
+              webrtcService: widget.webrtcService,
+              onToggleTheme: _cycleThemeMode,
+            ),
     );
   }
 }
@@ -194,6 +216,7 @@ class _RideLinkShellState extends State<RideLinkShell> {
         key: const ValueKey(0),
         viewModel: _intercomVm,
         emergencyCardRepository: _emergencyCardRepo,
+        onOpenRideMode: () => setState(() => _isRideMode = true),
       ),
       TrackingView(key: const ValueKey(1), viewModel: _trackingVm),
       ExpensesView(key: const ValueKey(2), viewModel: _expensesVm),

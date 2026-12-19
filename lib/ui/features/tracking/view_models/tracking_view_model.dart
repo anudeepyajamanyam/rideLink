@@ -118,13 +118,22 @@ class TrackingViewModel extends ChangeNotifier {
   bool _showStopsOverlay = false;
   bool get showStopsOverlay => _showStopsOverlay;
 
+  LatLng? _deviceLocation;
+  bool _hasRealGpsFix = false;
+  bool get hasRealGpsFix => _hasRealGpsFix;
+
+  String _mapStyleUrl = 'https://tiles.openfreemap.org/styles/liberty';
+  String get mapStyleUrl => _mapStyleUrl;
+
   VoidCallback? onCrashCountdownRequested;
+  void Function(LatLng target)? onLocationUpdated;
 
   LatLng get centerPoint {
+    if (_deviceLocation != null) return _deviceLocation!;
     final self = _members.where((m) => m.isCurrentUser).firstOrNull;
     if (self != null) return LatLng(self.lat, self.lng);
     if (_members.isNotEmpty) return LatLng(_members.first.lat, _members.first.lng);
-    return const LatLng(13.1986, 77.7066);
+    return const LatLng(12.9716, 77.5946);
   }
 
   double get averagePackSpeed {
@@ -169,7 +178,44 @@ class TrackingViewModel extends ChangeNotifier {
       }
       notifyListeners();
     });
+    _initCurrentLocation();
     _loadNavigationExtras();
+  }
+
+  Future<void> _initCurrentLocation() async {
+    final pos = await _locationService.getCurrentPosition();
+    if (pos == null) return;
+    _deviceLocation = LatLng(pos.latitude, pos.longitude);
+    _hasRealGpsFix = true;
+    onLocationUpdated?.call(_deviceLocation!);
+    if (_group != null) {
+      await _rideRepository.updateSelfState(
+        rideId: _group!.id,
+        lat: pos.latitude,
+        lng: pos.longitude,
+        speedKmh: (pos.speed * 3.6).clamp(0.0, 260.0),
+        heading: pos.heading,
+      );
+    }
+    notifyListeners();
+    await _loadNavigationExtras();
+  }
+
+  Future<void> recenterToCurrentLocation() async {
+    final pos = await _locationService.getCurrentPosition();
+    if (pos != null) {
+      _deviceLocation = LatLng(pos.latitude, pos.longitude);
+      _hasRealGpsFix = true;
+      onLocationUpdated?.call(_deviceLocation!);
+      notifyListeners();
+    } else {
+      onLocationUpdated?.call(centerPoint);
+    }
+  }
+
+  void setMapStyle(String styleUrl) {
+    _mapStyleUrl = styleUrl;
+    notifyListeners();
   }
 
   Future<void> _loadNavigationExtras() async {

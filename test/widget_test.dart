@@ -114,13 +114,36 @@ void main() {
     );
     await tester.pump(const Duration(milliseconds: 600));
 
-    expect(find.text('RideLink Intercom'), findsOneWidget);
+    expect(find.text('RideLink'), findsOneWidget);
     expect(find.text('Demo Mode'), findsNothing);
+    expect(find.text('AUDIO ROUTE'), findsOneWidget);
+    expect(find.text('NETWORK'), findsOneWidget);
     expect(find.text('Create Room'), findsOneWidget);
     expect(find.text('Join Code / Link'), findsOneWidget);
     expect(find.text('HOLD TO TALK'), findsOneWidget);
     expect(find.text('Intercom'), findsOneWidget);
     expect(find.text('Map'), findsOneWidget);
     expect(find.text('Split'), findsOneWidget);
+  });
+
+  test('LocalRideRepository creates room and adds members manually', () async {
+    final repo = LocalRideRepository();
+    final group = await repo.createRideGroup(
+      groupName: 'Weekend Twisties',
+      riderName: 'Anudeep',
+      bikeName: 'Duke 390',
+      intercomBrand: 'Sena 50S',
+    );
+    expect(group.code.length, 6);
+
+    await repo.addMemberManually(
+      rideId: group.id,
+      name: 'Riya',
+      bikeName: 'Himalayan',
+      intercomBrand: 'Cardo Edge',
+    );
+    final members = await repo.watchMembers(group.id).first;
+    expect(members.length, 2);
+    expect(members.last.displayName, 'Riya');
   });
 }

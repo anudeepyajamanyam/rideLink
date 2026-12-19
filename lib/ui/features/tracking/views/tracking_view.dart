@@ -34,9 +34,6 @@ class _TrackingViewState extends State<TrackingView> {
   double _sosHoldProgress = 0.0;
   bool _isHoldingSos = false;
 
-  static const String _openFreeMapStyle =
-      'https://tiles.openfreemap.org/styles/liberty';
-
   bool get _supportsNativeMapLibre {
     if (widget.useTestMapPlaceholder) return false;
     final isMobile = defaultTargetPlatform == TargetPlatform.android ||
@@ -51,12 +48,14 @@ class _TrackingViewState extends State<TrackingView> {
   void initState() {
     super.initState();
     widget.viewModel.onCrashCountdownRequested = _showCrashCountdown;
+    widget.viewModel.onLocationUpdated = (target) => _recenterMap(target);
   }
 
   @override
   void dispose() {
     _sosHoldTimer?.cancel();
     widget.viewModel.onCrashCountdownRequested = null;
+    widget.viewModel.onLocationUpdated = null;
     super.dispose();
   }
 
@@ -173,6 +172,68 @@ class _TrackingViewState extends State<TrackingView> {
         ),
       );
     } catch (_) {}
+  }
+
+  Future<void> _showMapStyleSheet(TrackingViewModel vm) async {
+    const styles = [
+      (
+        name: 'OpenFreeMap Liberty (Daylight)',
+        url: 'https://tiles.openfreemap.org/styles/liberty',
+      ),
+      (
+        name: 'OpenFreeMap Bright (Crisp)',
+        url: 'https://tiles.openfreemap.org/styles/bright',
+      ),
+      (
+        name: 'OpenFreeMap Positron (Minimal)',
+        url: 'https://tiles.openfreemap.org/styles/positron',
+      ),
+    ];
+    await showModalBottomSheet<void>(
+      context: context,
+      backgroundColor: RideLinkTheme.cardDark,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(26)),
+      ),
+      builder: (ctx) => SafeArea(
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(20, 16, 20, 20),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              const Text(
+                'Open-Source Map Styles',
+                style: TextStyle(fontSize: 18, fontWeight: FontWeight.w800),
+              ),
+              const SizedBox(height: 4),
+              const Text(
+                'Powered by MapLibre GL + OpenFreeMap + OpenStreetMap (no API key).',
+                style: TextStyle(
+                  fontSize: 12.5,
+                  color: RideLinkTheme.textSecondary,
+                ),
+              ),
+              const SizedBox(height: 12),
+              ...styles.map(
+                (s) => ListTile(
+                  title: Text(s.name,
+                      style: const TextStyle(fontWeight: FontWeight.w700)),
+                  trailing: vm.mapStyleUrl == s.url
+                      ? const Icon(Icons.check_circle_rounded,
+                          color: RideLinkTheme.accentAmber)
+                      : null,
+                  onTap: () {
+                    vm.setMapStyle(s.url);
+                    Navigator.pop(ctx);
+                  },
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
   }
 
   Future<void> _showRideInfoSheet(TrackingViewModel vm) async {
@@ -310,10 +371,11 @@ class _TrackingViewState extends State<TrackingView> {
               // MapLibre GL + OpenFreeMap vector tiles (with clean fallback in tests/desktop)
               if (_supportsNativeMapLibre)
                 ml.MapLibreMap(
-                  styleString: _openFreeMapStyle,
+                  key: ValueKey(vm.mapStyleUrl),
+                  styleString: vm.mapStyleUrl,
                   initialCameraPosition: ml.CameraPosition(
                     target: ml.LatLng(center.latitude, center.longitude),
-                    zoom: 13.5,
+                    zoom: 14.5,
                   ),
                   myLocationEnabled: true,
                   myLocationTrackingMode:
@@ -321,7 +383,10 @@ class _TrackingViewState extends State<TrackingView> {
                   onMapCreated: (ctrl) {
                     _mlController = ctrl;
                   },
-                  onStyleLoadedCallback: () => _syncMapLibreOverlays(vm),
+                  onStyleLoadedCallback: () {
+                    _syncMapLibreOverlays(vm);
+                    _recenterMap(vm.centerPoint);
+                  },
                 )
               else
                 _VectorStyleFallbackMap(
@@ -640,7 +705,12 @@ class _TrackingViewState extends State<TrackingView> {
                       const SizedBox(width: 8),
                       _MapPinChip(
                         label: 'Recenter',
-                        onTap: () => _recenterMap(center),
+                        onTap: () => vm.recenterToCurrentLocation(),
+                      ),
+                      const SizedBox(width: 8),
+                      _MapPinChip(
+                        label: 'Map Style',
+                        onTap: () => _showMapStyleSheet(vm),
                       ),
                       const SizedBox(width: 8),
                       _MapPinChip(

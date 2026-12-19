@@ -1,6 +1,5 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
-import 'package:qr_flutter/qr_flutter.dart';
 import '../../../../data/services/emergency_card_repository.dart';
 import '../../../../data/services/network_resilience_service.dart';
 import '../../../../domain/models/rider.dart';
@@ -8,16 +7,20 @@ import '../../../core/motion_widgets.dart';
 import '../../../core/theme.dart';
 import '../../safety/emergency_card_sheet.dart';
 import '../view_models/intercom_view_model.dart';
+import 'add_members_sheet.dart';
+import 'bluetooth_wizard_sheet.dart';
 
 class IntercomView extends StatefulWidget {
   const IntercomView({
     super.key,
     required this.viewModel,
     this.emergencyCardRepository,
+    this.onOpenRideMode,
   });
 
   final IntercomViewModel viewModel;
   final EmergencyCardRepository? emergencyCardRepository;
+  final VoidCallback? onOpenRideMode;
 
   @override
   State<IntercomView> createState() => _IntercomViewState();
@@ -32,8 +35,6 @@ class _IntercomViewState extends State<IntercomView> {
     'Hazard',
   ];
 
-  bool _useInAppRoom = false;
-
   @override
   Widget build(BuildContext context) {
     final viewModel = widget.viewModel;
@@ -43,8 +44,7 @@ class _IntercomViewState extends State<IntercomView> {
         final group = viewModel.group;
         final members = viewModel.members;
         final activeSpeaking = viewModel.isPttPressed || viewModel.isOpenMic;
-        final activeIntercom =
-            viewModel.selectedHeadset?.name ?? 'Connect Bluetooth';
+        final audioLabel = viewModel.selectedHeadset?.name ?? 'Phone / Earbuds';
 
         return Scaffold(
           body: SafeArea(
@@ -52,33 +52,32 @@ class _IntercomViewState extends State<IntercomView> {
             child: CustomScrollView(
               physics: const BouncingScrollPhysics(),
               slivers: [
-                // Header
+                // Wave-style Top Header
                 SliverToBoxAdapter(
                   child: Padding(
-                    padding: const EdgeInsets.fromLTRB(20, 14, 20, 14),
+                    padding: const EdgeInsets.fromLTRB(20, 14, 20, 12),
                     child: Row(
-                      crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
                         Expanded(
                           child: Column(
                             crossAxisAlignment: CrossAxisAlignment.start,
                             children: [
                               Text(
-                                group?.name ?? 'RideLink Intercom',
+                                group?.name ?? 'RideLink',
                                 maxLines: 1,
                                 overflow: TextOverflow.ellipsis,
                                 style: const TextStyle(
-                                  fontSize: 22,
+                                  fontSize: 24,
                                   fontWeight: FontWeight.w800,
-                                  letterSpacing: -0.6,
+                                  letterSpacing: -0.7,
                                   color: RideLinkTheme.textPrimary,
                                 ),
                               ),
-                              const SizedBox(height: 3),
+                              const SizedBox(height: 2),
                               Text(
                                 group != null
-                                    ? 'Room ${group.code} · ${members.length} rider${members.length == 1 ? '' : 's'}'
-                                    : 'Create a room or join with code / link',
+                                    ? 'Channel ${group.code} · ${members.length} rider${members.length == 1 ? '' : 's'} connected'
+                                    : 'Wave-style cross-brand rider intercom',
                                 style: const TextStyle(
                                   fontSize: 13,
                                   fontWeight: FontWeight.w500,
@@ -88,11 +87,45 @@ class _IntercomViewState extends State<IntercomView> {
                             ],
                           ),
                         ),
-                        const SizedBox(width: 8),
+                        if (widget.onOpenRideMode != null) ...[
+                          TactileScale(
+                            onTap: widget.onOpenRideMode,
+                            child: Container(
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 11,
+                                vertical: 7,
+                              ),
+                              decoration: BoxDecoration(
+                                color: RideLinkTheme.cardDark,
+                                borderRadius: BorderRadius.circular(18),
+                                boxShadow: RideLinkTheme.softShadow,
+                              ),
+                              child: const Row(
+                                mainAxisSize: MainAxisSize.min,
+                                children: [
+                                  Icon(
+                                    Icons.speed_rounded,
+                                    size: 15,
+                                    color: RideLinkTheme.accentAmber,
+                                  ),
+                                  SizedBox(width: 4),
+                                  Text(
+                                    'Ride Mode',
+                                    style: TextStyle(
+                                      fontSize: 11.5,
+                                      fontWeight: FontWeight.w700,
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            ),
+                          ),
+                          const SizedBox(width: 6),
+                        ],
                         TactileScale(
                           onTap: () => _showEmergencyCardSheet(context),
                           child: Container(
-                            padding: const EdgeInsets.all(8),
+                            padding: const EdgeInsets.all(9),
                             decoration: BoxDecoration(
                               color: RideLinkTheme.cardDark,
                               shape: BoxShape.circle,
@@ -105,18 +138,12 @@ class _IntercomViewState extends State<IntercomView> {
                             ),
                           ),
                         ),
-                        const SizedBox(width: 6),
-                        SignalPill(
-                          quality: viewModel.signalQuality,
-                          bitrateKbps: viewModel.bitrateKbps,
-                          onTap: () => _showNetworkModeSheet(context),
-                        ),
                       ],
                     ),
                   ),
                 ),
 
-                // Room Action Banner (Always clear: Create / Join / QR Invite)
+                // Wave Connectivity & Audio Dashboard Card
                 SliverToBoxAdapter(
                   child: Padding(
                     padding: const EdgeInsets.fromLTRB(20, 0, 20, 12),
@@ -124,11 +151,49 @@ class _IntercomViewState extends State<IntercomView> {
                       padding: const EdgeInsets.all(14),
                       decoration: BoxDecoration(
                         color: RideLinkTheme.cardDark,
-                        borderRadius: BorderRadius.circular(20),
+                        borderRadius: BorderRadius.circular(22),
                         boxShadow: RideLinkTheme.softShadow,
                       ),
-                      child: group == null
-                          ? Row(
+                      child: Column(
+                        children: [
+                          Row(
+                            children: [
+                              Expanded(
+                                child: _ConnectivityTile(
+                                  icon: Icons.bluetooth_audio_rounded,
+                                  label: 'AUDIO ROUTE',
+                                  value: audioLabel,
+                                  accent: viewModel.selectedHeadset != null
+                                      ? RideLinkTheme.accentGreen
+                                      : RideLinkTheme.accentAmber,
+                                  onTap: () => _openBluetoothWizard(context),
+                                ),
+                              ),
+                              Container(
+                                width: 1,
+                                height: 38,
+                                color: RideLinkTheme.hairline,
+                                margin:
+                                    const EdgeInsets.symmetric(horizontal: 10),
+                              ),
+                              Expanded(
+                                child: _ConnectivityTile(
+                                  icon: Icons.signal_cellular_alt_rounded,
+                                  label: 'NETWORK',
+                                  value:
+                                      '${viewModel.signalQuality.label} · ${viewModel.bitrateKbps}k',
+                                  accent: viewModel.signalQuality ==
+                                          SignalQuality.strong
+                                      ? RideLinkTheme.accentGreen
+                                      : RideLinkTheme.accentWarn,
+                                  onTap: () => _showNetworkModeSheet(context),
+                                ),
+                              ),
+                            ],
+                          ),
+                          const Divider(height: 22),
+                          if (group == null)
+                            Row(
                               children: [
                                 Expanded(
                                   child: FilledButton.icon(
@@ -143,170 +208,60 @@ class _IntercomViewState extends State<IntercomView> {
                                   child: OutlinedButton.icon(
                                     onPressed: () =>
                                         _showGroupDialog(context, isJoin: true),
-                                    icon: const Icon(Icons.qr_code_scanner_rounded,
+                                    icon: const Icon(
+                                        Icons.qr_code_scanner_rounded,
                                         size: 18),
                                     label: const Text('Join Code / Link'),
                                   ),
                                 ),
                               ],
                             )
-                          : Row(
+                          else
+                            Row(
                               children: [
                                 Expanded(
-                                  child: Column(
-                                    crossAxisAlignment: CrossAxisAlignment.start,
-                                    children: [
-                                      Text(
-                                        'Room Code: ${group.code}',
-                                        style: const TextStyle(
-                                          fontWeight: FontWeight.w800,
-                                          fontSize: 14,
-                                        ),
-                                      ),
-                                      const Text(
-                                        'Share QR or link so riders can join',
-                                        style: TextStyle(
-                                          fontSize: 11.5,
-                                          color: RideLinkTheme.textSecondary,
-                                        ),
-                                      ),
-                                    ],
+                                  child: FilledButton.icon(
+                                    onPressed: () => _openAddMembers(context),
+                                    icon: const Icon(Icons.person_add_rounded,
+                                        size: 18),
+                                    label: const Text('Add Members / QR'),
                                   ),
                                 ),
-                                TactileScale(
-                                  onTap: () => _showRoomQrSheet(context, group.name, group.code),
-                                  child: Container(
-                                    padding: const EdgeInsets.symmetric(
-                                      horizontal: 12,
-                                      vertical: 8,
-                                    ),
-                                    decoration: BoxDecoration(
-                                      color: RideLinkTheme.accentSoft,
-                                      borderRadius: BorderRadius.circular(18),
-                                    ),
-                                    child: const Row(
-                                      mainAxisSize: MainAxisSize.min,
-                                      children: [
-                                        Icon(
-                                          Icons.qr_code_2_rounded,
-                                          size: 17,
-                                          color: RideLinkTheme.accentAmber,
-                                        ),
-                                        SizedBox(width: 5),
-                                        Text(
-                                          'QR / Invite',
-                                          style: TextStyle(
-                                            fontSize: 12,
-                                            fontWeight: FontWeight.w700,
-                                            color: RideLinkTheme.accentAmber,
-                                          ),
-                                        ),
-                                      ],
-                                    ),
+                                const SizedBox(width: 10),
+                                OutlinedButton.icon(
+                                  onPressed: viewModel.isVoiceRoomActive
+                                      ? viewModel.toggleOpenMic
+                                      : viewModel.toggleVoiceRoom,
+                                  icon: Icon(
+                                    viewModel.isVoiceRoomActive
+                                        ? (viewModel.isOpenMic
+                                            ? Icons.mic_rounded
+                                            : Icons.mic_off_rounded)
+                                        : Icons.headset_mic_rounded,
+                                    size: 18,
+                                  ),
+                                  label: Text(
+                                    viewModel.isVoiceRoomActive
+                                        ? (viewModel.isOpenMic
+                                            ? 'Mic ON'
+                                            : 'Muted')
+                                        : 'Connect',
                                   ),
                                 ),
                               ],
                             ),
-                    ),
-                  ),
-                ),
-
-                // Segmented Switcher: [ Bluetooth / Intercom | In-app room ]
-                SliverToBoxAdapter(
-                  child: Padding(
-                    padding: const EdgeInsets.symmetric(horizontal: 20),
-                    child: Container(
-                      height: 48,
-                      padding: const EdgeInsets.all(4),
-                      decoration: BoxDecoration(
-                        color: RideLinkTheme.surfaceElevated,
-                        borderRadius: BorderRadius.circular(28),
-                      ),
-                      child: Row(
-                        children: [
-                          Expanded(
-                            child: GestureDetector(
-                              behavior: HitTestBehavior.opaque,
-                              onTap: () {
-                                setState(() => _useInAppRoom = false);
-                                _showConnectAudioSheet(context);
-                              },
-                              child: AnimatedContainer(
-                                duration: const Duration(milliseconds: 220),
-                                alignment: Alignment.center,
-                                padding:
-                                    const EdgeInsets.symmetric(horizontal: 8),
-                                decoration: BoxDecoration(
-                                  color: !_useInAppRoom
-                                      ? RideLinkTheme.cardDark
-                                      : Colors.transparent,
-                                  borderRadius: BorderRadius.circular(24),
-                                  boxShadow: !_useInAppRoom
-                                      ? RideLinkTheme.softShadow
-                                      : null,
-                                ),
-                                child: Text(
-                                  activeIntercom,
-                                  maxLines: 1,
-                                  overflow: TextOverflow.ellipsis,
-                                  style: TextStyle(
-                                    fontSize: 13,
-                                    fontWeight: !_useInAppRoom
-                                        ? FontWeight.w700
-                                        : FontWeight.w600,
-                                    color: !_useInAppRoom
-                                        ? RideLinkTheme.textPrimary
-                                        : RideLinkTheme.textSecondary,
-                                  ),
-                                ),
-                              ),
-                            ),
-                          ),
-                          Expanded(
-                            child: GestureDetector(
-                              behavior: HitTestBehavior.opaque,
-                              onTap: () {
-                                setState(() => _useInAppRoom = true);
-                              },
-                              child: AnimatedContainer(
-                                duration: const Duration(milliseconds: 220),
-                                alignment: Alignment.center,
-                                decoration: BoxDecoration(
-                                  color: _useInAppRoom
-                                      ? RideLinkTheme.cardDark
-                                      : Colors.transparent,
-                                  borderRadius: BorderRadius.circular(24),
-                                  boxShadow: _useInAppRoom
-                                      ? RideLinkTheme.softShadow
-                                      : null,
-                                ),
-                                child: Text(
-                                  'Phone / Earbuds',
-                                  style: TextStyle(
-                                    fontSize: 13,
-                                    fontWeight: _useInAppRoom
-                                        ? FontWeight.w700
-                                        : FontWeight.w600,
-                                    color: _useInAppRoom
-                                        ? RideLinkTheme.textPrimary
-                                        : RideLinkTheme.textSecondary,
-                                  ),
-                                ),
-                              ),
-                            ),
-                          ),
                         ],
                       ),
                     ),
                   ),
                 ),
 
-                // Centerpiece Huge Burnt-Orange Hold-to-Talk Orb
+                // Centerpiece Wave Voice Orb
                 SliverToBoxAdapter(
                   child: SmoothReveal(
                     delay: const Duration(milliseconds: 40),
                     child: Padding(
-                      padding: const EdgeInsets.only(top: 14, bottom: 10),
+                      padding: const EdgeInsets.only(top: 8, bottom: 8),
                       child: Center(
                         child: BreathingVoiceRing(
                           isActive: viewModel.isVoiceRoomActive,
@@ -334,8 +289,8 @@ class _IntercomViewState extends State<IntercomView> {
                             },
                             child: AnimatedContainer(
                               duration: const Duration(milliseconds: 220),
-                              width: 152,
-                              height: 152,
+                              width: 148,
+                              height: 148,
                               alignment: Alignment.center,
                               decoration: BoxDecoration(
                                 shape: BoxShape.circle,
@@ -350,19 +305,30 @@ class _IntercomViewState extends State<IntercomView> {
                                   ),
                                 ],
                               ),
-                              child: Text(
-                                viewModel.isPttPressed
-                                    ? 'TALKING'
-                                    : (viewModel.isVoiceRoomActive
-                                        ? 'HOLD TO TALK'
-                                        : 'HOLD TO TALK'),
-                                textAlign: TextAlign.center,
-                                style: const TextStyle(
-                                  fontSize: 13.5,
-                                  fontWeight: FontWeight.w800,
-                                  letterSpacing: 0.8,
-                                  color: Colors.white,
-                                ),
+                              child: Column(
+                                mainAxisAlignment: MainAxisAlignment.center,
+                                children: [
+                                  Icon(
+                                    viewModel.isPttPressed
+                                        ? Icons.graphic_eq_rounded
+                                        : Icons.mic_rounded,
+                                    color: Colors.white,
+                                    size: 32,
+                                  ),
+                                  const SizedBox(height: 6),
+                                  Text(
+                                    viewModel.isPttPressed
+                                        ? 'TALKING'
+                                        : 'HOLD TO TALK',
+                                    textAlign: TextAlign.center,
+                                    style: const TextStyle(
+                                      fontSize: 12.5,
+                                      fontWeight: FontWeight.w800,
+                                      letterSpacing: 0.8,
+                                      color: Colors.white,
+                                    ),
+                                  ),
+                                ],
                               ),
                             ),
                           ),
@@ -452,11 +418,11 @@ class _IntercomViewState extends State<IntercomView> {
                     ),
                   ),
 
-                // Rider Cards (or clear guidance when no room yet)
+                // Rider Cards (or Wave-style quick start steps when empty)
                 if (members.isEmpty)
                   SliverToBoxAdapter(
                     child: Padding(
-                      padding: const EdgeInsets.fromLTRB(20, 4, 20, 110),
+                      padding: const EdgeInsets.fromLTRB(20, 2, 20, 110),
                       child: Container(
                         padding: const EdgeInsets.all(16),
                         decoration: BoxDecoration(
@@ -468,7 +434,7 @@ class _IntercomViewState extends State<IntercomView> {
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
                             Text(
-                              'How to connect your intercom',
+                              'Ready to ride in 3 steps',
                               style: TextStyle(
                                 fontWeight: FontWeight.w800,
                                 fontSize: 15,
@@ -476,9 +442,9 @@ class _IntercomViewState extends State<IntercomView> {
                             ),
                             SizedBox(height: 8),
                             Text(
-                              '1. Pair your Cardo, Sena, FreedConn, or earbuds in Android Bluetooth.\n'
-                              '2. Tap "Connect Bluetooth" above to Scan & select your headset.\n'
-                              '3. Tap "Create Room" and share the QR code or link with your group.',
+                              '1. Tap AUDIO ROUTE above to pair or select your helmet intercom.\n'
+                              '2. Tap Create Room (or Join Code / Link) to start your channel.\n'
+                              '3. Tap Add Members / QR to invite riders across any intercom brand.',
                               style: TextStyle(
                                 fontSize: 13,
                                 height: 1.45,
@@ -557,7 +523,7 @@ class _IntercomViewState extends State<IntercomView> {
                                         Text(
                                           rider.isSpeaking
                                               ? '${rider.intercomBrand} · speaking'
-                                              : '${rider.intercomBrand} · ${rider.batteryPercent}%',
+                                              : '${rider.intercomBrand} · ${rider.bikeName}',
                                           maxLines: 1,
                                           overflow: TextOverflow.ellipsis,
                                           style: const TextStyle(
@@ -587,103 +553,27 @@ class _IntercomViewState extends State<IntercomView> {
     );
   }
 
-  Future<void> _showRoomQrSheet(
-    BuildContext context,
-    String rideName,
-    String code,
-  ) async {
-    final joinUrl = 'https://ridelink.app/join/$code';
+  Future<void> _openAddMembers(BuildContext context) async {
     await showModalBottomSheet<void>(
       context: context,
+      isScrollControlled: true,
       backgroundColor: RideLinkTheme.cardDark,
       shape: const RoundedRectangleBorder(
-        borderRadius: BorderRadius.vertical(top: Radius.circular(26)),
+        borderRadius: BorderRadius.vertical(top: Radius.circular(28)),
       ),
-      builder: (ctx) => SafeArea(
-        child: Padding(
-          padding: const EdgeInsets.fromLTRB(20, 14, 20, 22),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              Container(
-                width: 38,
-                height: 4,
-                decoration: BoxDecoration(
-                  color: const Color(0xFFD5CFC4),
-                  borderRadius: BorderRadius.circular(2),
-                ),
-              ),
-              const SizedBox(height: 16),
-              Text(
-                'Invite Riders · $rideName',
-                style: const TextStyle(
-                  fontSize: 18,
-                  fontWeight: FontWeight.w800,
-                ),
-              ),
-              const SizedBox(height: 4),
-              Text(
-                'Room Code: $code',
-                style: const TextStyle(
-                  fontSize: 14,
-                  fontWeight: FontWeight.w700,
-                  color: RideLinkTheme.accentAmber,
-                ),
-              ),
-              const SizedBox(height: 16),
-              Container(
-                padding: const EdgeInsets.all(14),
-                decoration: BoxDecoration(
-                  color: Colors.white,
-                  borderRadius: BorderRadius.circular(20),
-                  border: Border.all(color: RideLinkTheme.hairline),
-                ),
-                child: QrImageView(
-                  data: joinUrl,
-                  size: 176,
-                  backgroundColor: Colors.white,
-                ),
-              ),
-              const SizedBox(height: 14),
-              SelectableText(
-                joinUrl,
-                style: const TextStyle(
-                  fontSize: 12.5,
-                  color: RideLinkTheme.textSecondary,
-                ),
-              ),
-              const SizedBox(height: 16),
-              Row(
-                children: [
-                  Expanded(
-                    child: OutlinedButton.icon(
-                      onPressed: () {
-                        Clipboard.setData(ClipboardData(text: code));
-                        ScaffoldMessenger.of(context).showSnackBar(
-                          SnackBar(content: Text('Copied room code $code')),
-                        );
-                      },
-                      icon: const Icon(Icons.copy_rounded, size: 17),
-                      label: const Text('Copy Code'),
-                    ),
-                  ),
-                  const SizedBox(width: 10),
-                  Expanded(
-                    child: FilledButton.icon(
-                      onPressed: () {
-                        Navigator.pop(ctx);
-                        widget.viewModel.shareCurrentRideLink();
-                      },
-                      icon: const Icon(Icons.share_rounded, size: 17),
-                      label: const Text('Share Link'),
-                    ),
-                  ),
-                ],
-              ),
-            ],
-          ),
-        ),
+      builder: (_) => AddMembersSheet(viewModel: widget.viewModel),
+    );
+  }
+
+  Future<void> _openBluetoothWizard(BuildContext context) async {
+    await showModalBottomSheet<void>(
+      context: context,
+      isScrollControlled: true,
+      backgroundColor: RideLinkTheme.bgDark,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(28)),
       ),
+      builder: (_) => BluetoothWizardSheet(viewModel: widget.viewModel),
     );
   }
 
@@ -698,220 +588,6 @@ class _IntercomViewState extends State<IntercomView> {
         borderRadius: BorderRadius.vertical(top: Radius.circular(26)),
       ),
       builder: (_) => EmergencyCardSheet(repository: repo),
-    );
-  }
-
-  Future<void> _showConnectAudioSheet(BuildContext context) async {
-    final viewModel = widget.viewModel;
-    await showModalBottomSheet<void>(
-      context: context,
-      isScrollControlled: true,
-      backgroundColor: RideLinkTheme.bgDark,
-      shape: const RoundedRectangleBorder(
-        borderRadius: BorderRadius.vertical(top: Radius.circular(28)),
-      ),
-      builder: (ctx) => ListenableBuilder(
-        listenable: viewModel,
-        builder: (ctx, _) => SafeArea(
-          child: Padding(
-            padding: const EdgeInsets.fromLTRB(20, 14, 20, 20),
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Center(
-                  child: Container(
-                    width: 40,
-                    height: 4,
-                    decoration: BoxDecoration(
-                      color: const Color(0xFFD5CFC4),
-                      borderRadius: BorderRadius.circular(2),
-                    ),
-                  ),
-                ),
-                const SizedBox(height: 16),
-                Row(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    const Expanded(
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Text(
-                            'Connect Bluetooth / Intercom',
-                            style: TextStyle(
-                              fontSize: 20,
-                              fontWeight: FontWeight.w800,
-                              letterSpacing: -0.5,
-                            ),
-                          ),
-                          SizedBox(height: 3),
-                          Text(
-                            'Pair your Cardo, Sena, FreedConn, or earbuds in Android Bluetooth, then tap Scan.',
-                            style: TextStyle(
-                              fontSize: 12.5,
-                              color: RideLinkTheme.textSecondary,
-                            ),
-                          ),
-                        ],
-                      ),
-                    ),
-                    const SizedBox(width: 8),
-                    FilledButton(
-                      onPressed: viewModel.isScanning
-                          ? null
-                          : viewModel.scanForIntercoms,
-                      child: Text(viewModel.isScanning ? 'Scanning' : 'Scan'),
-                    ),
-                  ],
-                ),
-                const SizedBox(height: 12),
-                SizedBox(
-                  width: double.infinity,
-                  child: OutlinedButton.icon(
-                    style: OutlinedButton.styleFrom(
-                      backgroundColor: Colors.white,
-                    ),
-                    onPressed: viewModel.openSystemBluetoothSettings,
-                    icon: const Icon(Icons.bluetooth_rounded, size: 18),
-                    label: const Text('Open Android Bluetooth Settings'),
-                  ),
-                ),
-                const SizedBox(height: 16),
-                const Text(
-                  'PAIRED & NEARBY DEVICES',
-                  style: TextStyle(
-                    fontSize: 11.5,
-                    fontWeight: FontWeight.w700,
-                    letterSpacing: 1.0,
-                    color: RideLinkTheme.textSecondary,
-                  ),
-                ),
-                const SizedBox(height: 10),
-                if (viewModel.headsets.isEmpty)
-                  Container(
-                    width: double.infinity,
-                    padding: const EdgeInsets.all(14),
-                    decoration: BoxDecoration(
-                      color: RideLinkTheme.cardDark,
-                      borderRadius: BorderRadius.circular(18),
-                    ),
-                    child: const Text(
-                      'No Bluetooth headset detected yet. Pair your helmet intercom in Android Bluetooth Settings, then tap Scan.',
-                      style: TextStyle(
-                        fontSize: 13,
-                        color: RideLinkTheme.textSecondary,
-                      ),
-                    ),
-                  )
-                else
-                  Flexible(
-                    child: ListView.separated(
-                      shrinkWrap: true,
-                      itemCount: viewModel.headsets.length,
-                      separatorBuilder: (_, _) => const SizedBox(height: 9),
-                      itemBuilder: (_, idx) {
-                        final device = viewModel.headsets[idx];
-                        final isActive =
-                            viewModel.selectedHeadset?.id == device.id &&
-                                device.isConnected;
-                        final avatarColor =
-                            RideLinkTheme.avatarColorFor(device.brandHint);
-                        return Container(
-                          padding: const EdgeInsets.symmetric(
-                            horizontal: 14,
-                            vertical: 12,
-                          ),
-                          decoration: BoxDecoration(
-                            color: RideLinkTheme.cardDark,
-                            borderRadius: BorderRadius.circular(20),
-                            boxShadow: RideLinkTheme.softShadow,
-                          ),
-                          child: Row(
-                            children: [
-                              Container(
-                                width: 40,
-                                height: 40,
-                                alignment: Alignment.center,
-                                decoration: BoxDecoration(
-                                  color: isActive
-                                      ? const Color(0xFF17181C)
-                                      : avatarColor,
-                                  shape: BoxShape.circle,
-                                ),
-                                child: Text(
-                                  device.brandHint.characters.first
-                                      .toUpperCase(),
-                                  style: const TextStyle(
-                                    color: Colors.white,
-                                    fontWeight: FontWeight.w800,
-                                    fontSize: 15,
-                                  ),
-                                ),
-                              ),
-                              const SizedBox(width: 12),
-                              Expanded(
-                                child: Column(
-                                  crossAxisAlignment: CrossAxisAlignment.start,
-                                  children: [
-                                    Text(
-                                      device.name,
-                                      style: const TextStyle(
-                                        fontWeight: FontWeight.w700,
-                                        fontSize: 14.5,
-                                      ),
-                                    ),
-                                    const SizedBox(height: 2),
-                                    Text(
-                                      '${device.brandHint} · ${device.type}',
-                                      style: const TextStyle(
-                                        fontSize: 12,
-                                        color: RideLinkTheme.textSecondary,
-                                      ),
-                                    ),
-                                  ],
-                                ),
-                              ),
-                              const SizedBox(width: 8),
-                              TactileScale(
-                                onTap: () async {
-                                  await viewModel.selectHeadset(device);
-                                  if (ctx.mounted) Navigator.pop(ctx);
-                                },
-                                child: Container(
-                                  padding: const EdgeInsets.symmetric(
-                                    horizontal: 16,
-                                    vertical: 9,
-                                  ),
-                                  decoration: BoxDecoration(
-                                    color: isActive
-                                        ? RideLinkTheme.accentGreenSoft
-                                        : RideLinkTheme.accentAmber,
-                                    borderRadius: BorderRadius.circular(22),
-                                  ),
-                                  child: Text(
-                                    isActive ? 'Connected' : 'Connect',
-                                    style: TextStyle(
-                                      fontSize: 12.5,
-                                      fontWeight: FontWeight.w700,
-                                      color: isActive
-                                          ? RideLinkTheme.accentGreen
-                                          : Colors.white,
-                                    ),
-                                  ),
-                                ),
-                              ),
-                            ],
-                          ),
-                        );
-                      },
-                    ),
-                  ),
-              ],
-            ),
-          ),
-        ),
-      ),
     );
   }
 
@@ -1069,6 +745,68 @@ class _IntercomViewState extends State<IntercomView> {
               if (ctx.mounted) Navigator.pop(ctx);
             },
             child: Text(isJoin ? 'Join' : 'Create'),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _ConnectivityTile extends StatelessWidget {
+  const _ConnectivityTile({
+    required this.icon,
+    required this.label,
+    required this.value,
+    required this.accent,
+    required this.onTap,
+  });
+
+  final IconData icon;
+  final String label;
+  final String value;
+  final Color accent;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    return GestureDetector(
+      behavior: HitTestBehavior.opaque,
+      onTap: onTap,
+      child: Row(
+        children: [
+          Icon(icon, size: 19, color: accent),
+          const SizedBox(width: 8),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  label,
+                  style: const TextStyle(
+                    fontSize: 10,
+                    fontWeight: FontWeight.w700,
+                    letterSpacing: 0.8,
+                    color: RideLinkTheme.textSecondary,
+                  ),
+                ),
+                const SizedBox(height: 2),
+                Text(
+                  value,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: const TextStyle(
+                    fontSize: 12.5,
+                    fontWeight: FontWeight.w700,
+                    color: RideLinkTheme.textPrimary,
+                  ),
+                ),
+              ],
+            ),
+          ),
+          const Icon(
+            Icons.chevron_right_rounded,
+            size: 16,
+            color: RideLinkTheme.textSecondary,
           ),
         ],
       ),
