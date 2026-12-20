@@ -23,4 +23,7 @@
 # Keep Firebase / GMS safe under R8
 -dontwarn com.google.firebase.**
 -dontwarn com.google.android.gms.**
+-dontwarn com.google.android.play.core.splitcompat.**
+-dontwarn com.google.android.play.core.splitinstall.**
+-dontwarn com.google.android.play.core.tasks.**
 -keepattributes *Annotation*,Signature,InnerClasses,EnclosingMethod
