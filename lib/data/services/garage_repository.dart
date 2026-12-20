@@ -1,5 +1,68 @@
+import 'dart:convert';
 import 'package:flutter/foundation.dart';
+import '../../core/security/secure_kv_store.dart';
 import '../../domain/models/garage_item.dart';
+
+class FuelLogEntry {
+  const FuelLogEntry({
+    required this.id,
+    required this.date,
+    required this.odometerKm,
+    required this.liters,
+    required this.costInr,
+  });
+
+  final String id;
+  final DateTime date;
+  final double odometerKm;
+  final double liters;
+  final double costInr;
+
+  Map<String, dynamic> toMap() => {
+        'id': id,
+        'date': date.toIso8601String(),
+        'odometerKm': odometerKm,
+        'liters': liters,
+        'costInr': costInr,
+      };
+
+  factory FuelLogEntry.fromMap(Map<String, dynamic> map) => FuelLogEntry(
+        id: map['id'] as String? ?? '',
+        date: DateTime.tryParse(map['date']?.toString() ?? '') ?? DateTime.now(),
+        odometerKm: (map['odometerKm'] as num?)?.toDouble() ?? 0,
+        liters: (map['liters'] as num?)?.toDouble() ?? 0,
+        costInr: (map['costInr'] as num?)?.toDouble() ?? 0,
+      );
+}
+
+class GarageExpiryChecker {
+  const GarageExpiryChecker._();
+
+  static List<BikeDocument> expiringDocuments(
+    List<BikeDocument> docs, {
+    DateTime? now,
+  }) =>
+      docs.where((d) => d.isExpiringSoon(now)).toList();
+
+  static List<ServiceReminder> dueServices(
+    List<ServiceReminder> reminders, {
+    required int currentOdometerKm,
+  }) =>
+      reminders
+          .where((r) => !r.completed && currentOdometerKm >= r.dueKm - 500)
+          .toList();
+
+  /// Computes average mileage (km/L) across ordered fuel logs.
+  static double computeAverageMileageKmPerL(List<FuelLogEntry> logs) {
+    if (logs.length < 2) return 0;
+    final sorted = List<FuelLogEntry>.from(logs)
+      ..sort((a, b) => a.odometerKm.compareTo(b.odometerKm));
+    final distance = sorted.last.odometerKm - sorted.first.odometerKm;
+    final liters = sorted.skip(1).fold<double>(0, (s, e) => s + e.liters);
+    if (distance <= 0 || liters <= 0) return 0;
+    return distance / liters;
+  }
+}
 
 abstract class GarageRepository extends ChangeNotifier {
   List<BikeDocument> get documents;
@@ -10,6 +73,132 @@ abstract class GarageRepository extends ChangeNotifier {
   void addDocument(BikeDocument doc);
   void toggleReminder(String id);
   void toggleRsvp(String rideId);
+}
+
+/// Production encrypted garage repository stored on-device via Android Keystore
+/// AES-256-GCM (`SecureKvStore`). Starts empty — zero hardcoded mock records.
+class EncryptedGarageRepository extends GarageRepository {
+  EncryptedGarageRepository({SecureKvStore? store})
+      : _store = store ?? AndroidSecureKvStore();
+
+  static const _storageKey = 'ridelink_garage_vault_enc_v1';
+  final SecureKvStore _store;
+
+  final List<BikeDocument> _documents = [];
+  final List<ServiceReminder> _reminders = [];
+  final List<ScheduledRide> _scheduledRides = [];
+  final List<FuelLogEntry> _fuelLogs = [];
+
+  @override
+  List<BikeDocument> get documents => List.unmodifiable(_documents);
+
+  @override
+  List<ServiceReminder> get reminders => List.unmodifiable(_reminders);
+
+  @override
+  List<ScheduledRide> get scheduledRides => List.unmodifiable(_scheduledRides);
+
+  List<FuelLogEntry> get fuelLogs => List.unmodifiable(_fuelLogs);
+
+  @override
+  List<String> get badges => const [];
+
+  Future<void> load() async {
+    final raw = await _store.read(_storageKey);
+    if (raw == null || raw.isEmpty) return;
+    try {
+      final map = Map<String, dynamic>.from(jsonDecode(raw) as Map);
+      _documents
+        ..clear()
+        ..addAll(
+          (map['documents'] as List? ?? const [])
+              .map((e) => BikeDocument.fromMap(Map<String, dynamic>.from(e as Map))),
+        );
+      _reminders
+        ..clear()
+        ..addAll(
+          (map['reminders'] as List? ?? const []).map((e) {
+            final m = Map<String, dynamic>.from(e as Map);
+            return ServiceReminder(
+              id: m['id'] as String? ?? '',
+              title: m['title'] as String? ?? '',
+              dueKm: (m['dueKm'] as num?)?.toInt() ?? 0,
+              completed: m['completed'] as bool? ?? false,
+            );
+          }),
+        );
+      _fuelLogs
+        ..clear()
+        ..addAll(
+          (map['fuelLogs'] as List? ?? const [])
+              .map((e) => FuelLogEntry.fromMap(Map<String, dynamic>.from(e as Map))),
+        );
+      notifyListeners();
+    } catch (_) {}
+  }
+
+  Future<void> _persist() async {
+    final payload = jsonEncode({
+      'documents': _documents.map((d) => d.toMap()).toList(),
+      'reminders': _reminders
+          .map((r) => {
+                'id': r.id,
+                'title': r.title,
+                'dueKm': r.dueKm,
+                'completed': r.completed,
+              })
+          .toList(),
+      'fuelLogs': _fuelLogs.map((f) => f.toMap()).toList(),
+    });
+    await _store.write(_storageKey, payload);
+  }
+
+  @override
+  void addDocument(BikeDocument doc) {
+    _documents.add(doc);
+    notifyListeners();
+    _persist();
+  }
+
+  void addReminder(ServiceReminder reminder) {
+    _reminders.add(reminder);
+    notifyListeners();
+    _persist();
+  }
+
+  void addFuelLog(FuelLogEntry entry) {
+    _fuelLogs.add(entry);
+    notifyListeners();
+    _persist();
+  }
+
+  @override
+  void toggleReminder(String id) {
+    final idx = _reminders.indexWhere((r) => r.id == id);
+    if (idx == -1) return;
+    final cur = _reminders[idx];
+    _reminders[idx] = ServiceReminder(
+      id: cur.id,
+      title: cur.title,
+      dueKm: cur.dueKm,
+      completed: !cur.completed,
+    );
+    notifyListeners();
+    _persist();
+  }
+
+  @override
+  void toggleRsvp(String rideId) {
+    final idx = _scheduledRides.indexWhere((r) => r.id == rideId);
+    if (idx == -1) return;
+    final cur = _scheduledRides[idx];
+    final nextGoing = !cur.isGoing;
+    _scheduledRides[idx] = cur.copyWith(
+      isGoing: nextGoing,
+      rsvpCount: cur.rsvpCount + (nextGoing ? 1 : -1),
+    );
+    notifyListeners();
+  }
 }
 
 class DemoGarageRepository extends GarageRepository {
