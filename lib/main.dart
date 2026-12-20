@@ -11,6 +11,7 @@ import 'data/services/bluetooth_audio_service.dart';
 import 'data/services/deep_link_service.dart';
 import 'data/services/emergency_card_repository.dart';
 import 'data/services/location_service.dart';
+import 'data/services/location_transport.dart';
 import 'data/services/network_resilience_service.dart';
 import 'data/services/sos_service.dart';
 import 'data/services/webrtc_intercom_service.dart';
@@ -281,6 +282,12 @@ class _RideLinkShellState extends State<RideLinkShell> {
       networkService: _networkService,
       deepLinkService: _deepLinkService,
     );
+    final LocationTransport? locationTransport = cfg.hasRtdbUrl
+        ? FirebaseRtdbLocationTransport(databaseUrl: cfg.rtdbDatabaseUrl)
+        : (cfg.hasLocationWs
+            ? WebSocketLocationTransport(wsBaseUrl: cfg.locationWsUrl)
+            : null);
+
     _trackingVm = TrackingViewModel(
       rideRepository: widget.rideRepository,
       locationService: LocationService(),
@@ -289,6 +296,7 @@ class _RideLinkShellState extends State<RideLinkShell> {
           : AndroidSosService(allowNativeSms: cfg.allowNativeSms),
       emergencyCardRepository: _emergencyCardRepo,
       backgroundRideService: AndroidBackgroundRideService(),
+      locationTransport: locationTransport,
       openRouteServiceApiKey: cfg.openRouteServiceApiKey,
       allowNativeSms: cfg.allowNativeSms,
     );

@@ -8,6 +8,7 @@ import '../../../../data/repositories/ride_repository.dart';
 import '../../../../data/services/background_ride_service.dart';
 import '../../../../data/services/emergency_card_repository.dart';
 import '../../../../data/services/location_service.dart';
+import '../../../../data/services/location_transport.dart';
 import '../../../../data/services/offline_map_service.dart';
 import '../../../../data/services/poi_service.dart';
 import '../../../../data/services/routing_service.dart';
@@ -35,6 +36,7 @@ class TrackingViewModel extends ChangeNotifier {
     PoiService? poiService,
     WeatherService? weatherService,
     SilentSosAudioService? silentSosAudioService,
+    LocationTransport? locationTransport,
     String openRouteServiceApiKey = '',
     bool allowNativeSms = false,
   })  : _rideRepository = rideRepository,
@@ -52,7 +54,8 @@ class TrackingViewModel extends ChangeNotifier {
         _poiService = poiService ?? CachedOverpassPoiService(cacheBaseUrl: ''),
         _weatherService = weatherService ?? OpenMeteoWeatherService(),
         _silentSosAudioService =
-            silentSosAudioService ?? AndroidSilentSosAudioService() {
+            silentSosAudioService ?? AndroidSilentSosAudioService(),
+        _locationTransport = locationTransport {
     _init();
   }
 
@@ -68,6 +71,7 @@ class TrackingViewModel extends ChangeNotifier {
   final PoiService _poiService;
   final WeatherService _weatherService;
   final SilentSosAudioService _silentSosAudioService;
+  final LocationTransport? _locationTransport;
 
   final _uuid = const Uuid();
   final Distance _distance = const Distance();
@@ -335,6 +339,20 @@ class TrackingViewModel extends ChangeNotifier {
       }
     }
     _lastLocationSentAt = now;
+    final transport = _locationTransport;
+    if (transport != null) {
+      await transport.publish(
+        LiveLocationPacket(
+          uid: _rideRepository.currentUserId,
+          lat: pos.latitude,
+          lng: pos.longitude,
+          speedKmh: speedKmh,
+          heading: pos.heading,
+          timestamp: now,
+        ),
+      );
+      return;
+    }
     await _rideRepository.updateSelfState(
       rideId: rideId,
       lat: pos.latitude,
