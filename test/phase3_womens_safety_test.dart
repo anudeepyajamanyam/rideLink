@@ -7,6 +7,7 @@ import 'package:ridelink/domain/models/emergency_card.dart';
 import 'package:ridelink/domain/use_cases/silent_sos_detector.dart';
 
 void main() {
+  TestWidgetsFlutterBinding.ensureInitialized();
   group('TripShareService', () {
     test('creates and stops auto-expiring trip share link', () async {
       final service = DemoTripShareService();
