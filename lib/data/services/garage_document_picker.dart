@@ -24,7 +24,7 @@ class GarageDocumentPickerService {
     SecureKvStore? store,
     MethodChannel? channel,
   })  : _store = store ?? AndroidSecureKvStore(),
-        _channel = channel ?? const MethodChannel('com.ridelink.ridelink/audio');
+        _channel = channel ?? const MethodChannel('app.alongside.mobile/audio');
 
   final SecureKvStore _store;
   final MethodChannel _channel;

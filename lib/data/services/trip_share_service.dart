@@ -145,7 +145,7 @@ class DemoTripShareService implements TripShareService {
   }) async {
     _active = TripShareSession(
       token: 'demo77safe',
-      shareUrl: 'https://share.ridelink.app/t/demo77safe',
+      shareUrl: 'https://share.alongside.app/t/demo77safe',
       expiresAt: DateTime.now().add(ttl),
       isActive: true,
     );

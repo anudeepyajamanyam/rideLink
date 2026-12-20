@@ -9,7 +9,7 @@ abstract class SecureKvStore {
 }
 
 class AndroidSecureKvStore implements SecureKvStore {
-  static const _channel = MethodChannel('com.ridelink.ridelink/audio');
+  static const _channel = MethodChannel('app.alongside.mobile/audio');
 
   @override
   Future<void> write(String key, String value) async {

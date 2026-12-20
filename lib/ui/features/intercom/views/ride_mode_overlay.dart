@@ -36,7 +36,7 @@ class RideModeOverlay extends StatelessWidget {
                       vertical: 8,
                     ),
                     decoration: BoxDecoration(
-                      color: RideLinkTheme.accentGreenSoft,
+                      color: AlongsideTheme.accentGreenSoft,
                       borderRadius: BorderRadius.circular(20),
                     ),
                     child: const Text(
@@ -44,7 +44,7 @@ class RideModeOverlay extends StatelessWidget {
                       style: TextStyle(
                         fontSize: 12,
                         fontWeight: FontWeight.w800,
-                        color: RideLinkTheme.accentGreen,
+                        color: AlongsideTheme.accentGreen,
                       ),
                     ),
                   ),
@@ -73,7 +73,7 @@ class RideModeOverlay extends StatelessWidget {
                   fontSize: 14,
                   fontWeight: FontWeight.w700,
                   letterSpacing: 1.5,
-                  color: RideLinkTheme.textSecondary,
+                  color: AlongsideTheme.textSecondary,
                 ),
               ),
               const Spacer(),
@@ -90,7 +90,7 @@ class RideModeOverlay extends StatelessWidget {
                     shape: BoxShape.circle,
                     color: isPttPressed
                         ? const Color(0xFFB83B0E)
-                        : RideLinkTheme.accentAmber,
+                        : AlongsideTheme.accentAmber,
                     boxShadow: const [
                       BoxShadow(
                         color: Color(0x33D94A16),

@@ -90,7 +90,7 @@ class _ProfileViewState extends State<ProfileView> {
     await showModalBottomSheet<void>(
       context: context,
       isScrollControlled: true,
-      backgroundColor: RideLinkTheme.surfaceElevated,
+      backgroundColor: AlongsideTheme.surfaceElevated,
       shape: const RoundedRectangleBorder(
         borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
       ),
@@ -106,7 +106,7 @@ class _ProfileViewState extends State<ProfileView> {
     await showModalBottomSheet<void>(
       context: context,
       isScrollControlled: true,
-      backgroundColor: RideLinkTheme.surfaceElevated,
+      backgroundColor: AlongsideTheme.surfaceElevated,
       shape: const RoundedRectangleBorder(
         borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
       ),
@@ -140,7 +140,7 @@ class _ProfileViewState extends State<ProfileView> {
             child: const Text('Cancel'),
           ),
           FilledButton(
-            style: FilledButton.styleFrom(backgroundColor: RideLinkTheme.accentRed),
+            style: FilledButton.styleFrom(backgroundColor: AlongsideTheme.accentRed),
             onPressed: () => Navigator.pop(ctx, true),
             child: const Text('Delete All'),
           ),
@@ -193,7 +193,7 @@ class _ProfileViewState extends State<ProfileView> {
                             'Account, bike garage, headset & safety info',
                             style: TextStyle(
                               fontSize: 13,
-                              color: RideLinkTheme.textSecondary,
+                              color: AlongsideTheme.textSecondary,
                             ),
                           ),
                         ],
@@ -221,7 +221,7 @@ class _ProfileViewState extends State<ProfileView> {
                                 children: [
                                   CircleAvatar(
                                     radius: 24,
-                                    backgroundColor: RideLinkTheme.accentAmber,
+                                    backgroundColor: AlongsideTheme.accentAmber,
                                     child: Text(
                                       account.displayName.isNotEmpty
                                           ? account.displayName[0].toUpperCase()
@@ -250,7 +250,7 @@ class _ProfileViewState extends State<ProfileView> {
                                           account.email ?? 'Signed in',
                                           style: const TextStyle(
                                             fontSize: 12.5,
-                                            color: RideLinkTheme.textSecondary,
+                                            color: AlongsideTheme.textSecondary,
                                           ),
                                         ),
                                       ],
@@ -276,7 +276,7 @@ class _ProfileViewState extends State<ProfileView> {
                                       overflow: TextOverflow.ellipsis,
                                       style: const TextStyle(
                                         fontSize: 11.5,
-                                        color: RideLinkTheme.textSecondary,
+                                        color: AlongsideTheme.textSecondary,
                                       ),
                                     ),
                                   ),
@@ -296,7 +296,7 @@ class _ProfileViewState extends State<ProfileView> {
                                 children: [
                                   const Icon(
                                     Icons.login_rounded,
-                                    color: RideLinkTheme.accentAmber,
+                                    color: AlongsideTheme.accentAmber,
                                   ),
                                   const SizedBox(width: 8),
                                   Expanded(
@@ -353,7 +353,7 @@ class _ProfileViewState extends State<ProfileView> {
                                 Text(
                                   widget.authService.lastError!,
                                   style: const TextStyle(
-                                    color: RideLinkTheme.accentRed,
+                                    color: AlongsideTheme.accentRed,
                                     fontSize: 12.5,
                                     fontWeight: FontWeight.w600,
                                   ),
@@ -395,7 +395,7 @@ class _ProfileViewState extends State<ProfileView> {
                           children: [
                             const Icon(
                               Icons.two_wheeler_rounded,
-                              color: RideLinkTheme.accentAmber,
+                              color: AlongsideTheme.accentAmber,
                             ),
                             const SizedBox(width: 8),
                             const Expanded(
@@ -446,8 +446,8 @@ class _ProfileViewState extends State<ProfileView> {
                     leading: Icon(
                       Icons.headphones_rounded,
                       color: savedGear != null
-                          ? RideLinkTheme.accentGreen
-                          : RideLinkTheme.accentAmber,
+                          ? AlongsideTheme.accentGreen
+                          : AlongsideTheme.accentAmber,
                     ),
                     title: Text(
                       savedGear != null
@@ -473,7 +473,7 @@ class _ProfileViewState extends State<ProfileView> {
                   child: ListTile(
                     leading: const Icon(
                       Icons.medical_services_rounded,
-                      color: RideLinkTheme.accentRed,
+                      color: AlongsideTheme.accentRed,
                     ),
                     title: const Text(
                       'Emergency & Medical Card',
@@ -502,7 +502,7 @@ class _ProfileViewState extends State<ProfileView> {
                         const Row(
                           children: [
                             Icon(Icons.folder_shared_rounded,
-                                color: RideLinkTheme.accentAmber),
+                                color: AlongsideTheme.accentAmber),
                             SizedBox(width: 8),
                             Text(
                               'Bike Documents & Service',
@@ -543,8 +543,8 @@ class _ProfileViewState extends State<ProfileView> {
                 OutlinedButton.icon(
                   onPressed: _confirmDeleteAccount,
                   style: OutlinedButton.styleFrom(
-                    foregroundColor: RideLinkTheme.accentRed,
-                    side: const BorderSide(color: RideLinkTheme.accentRed),
+                    foregroundColor: AlongsideTheme.accentRed,
+                    side: const BorderSide(color: AlongsideTheme.accentRed),
                   ),
                   icon: const Icon(Icons.delete_forever_rounded),
                   label: const Text('Delete Account & All Local Data'),
@@ -576,7 +576,7 @@ class _InfoRow extends StatelessWidget {
               label,
               style: const TextStyle(
                 fontSize: 12.5,
-                color: RideLinkTheme.textSecondary,
+                color: AlongsideTheme.textSecondary,
                 fontWeight: FontWeight.w600,
               ),
             ),

@@ -5,7 +5,7 @@ import 'package:permission_handler/permission_handler.dart';
 import '../../domain/models/headset_device.dart';
 
 class BluetoothAudioService {
-  static const _channel = MethodChannel('com.ridelink.ridelink/audio');
+  static const _channel = MethodChannel('app.alongside.mobile/audio');
 
   Future<bool> requestBluetoothAndMicPermissions() async {
     final statuses = await [

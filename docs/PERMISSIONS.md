@@ -19,7 +19,7 @@ Every permission in `android/app/src/main/AndroidManifest.xml` is listed below w
 | `FOREGROUND_SERVICE_MICROPHONE` | Android 14+ typed FGS | Checked dynamically in `RideForegroundService.kt` before starting. |
 | `POST_NOTIFICATIONS` | Active ride & check-in alerts | Required on Android 13+ for foreground service and overdue check-in alerts. |
 | `REQUEST_IGNORE_BATTERY_OPTIMIZATIONS` | Prevent OEM killing during rides | Accompanied by plain-language OEM battery guide sheet (`OemBatteryGuideSheet`). |
-| `SCHEDULE_EXACT_ALARM` | Safety check-in alarms | Fires `CheckInAlarmReceiver` even if the OS kills RideLink. |
+| `SCHEDULE_EXACT_ALARM` | Safety check-in alarms | Fires `CheckInAlarmReceiver` even if the OS kills Alongside. |
 | `SEND_SMS` | Optional sideload native SOS SMS | **Sideload flavor only** (`APP_FLAVOR=sideload`). Play Store (`prod`) builds never request SMS permission and use the `sms:` composer fallback. |
 
 ## Privacy Guarantees

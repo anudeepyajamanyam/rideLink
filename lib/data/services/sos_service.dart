@@ -32,7 +32,7 @@ class AndroidSosService implements SosService {
     this.allowNativeSms = false,
     MethodChannel? channel,
     Future<bool> Function(Uri uri)? uriLauncher,
-  })  : _channel = channel ?? const MethodChannel('com.ridelink.ridelink/audio'),
+  })  : _channel = channel ?? const MethodChannel('app.alongside.mobile/audio'),
         _uriLauncher = uriLauncher ?? launchUrl;
 
   /// Only true for sideload APK builds; Play Store (`prod`) builds MUST use
@@ -52,7 +52,7 @@ class AndroidSosService implements SosService {
         'https://maps.google.com/?q=${lat.toStringAsFixed(5)},${lng.toStringAsFixed(5)}';
     final prefix = silent ? 'SILENT SOS' : 'SOS ALERT';
     final medical = card.toSosSummary();
-    return '$prefix from $riderName via RideLink. Last location: $mapsUrl'
+    return '$prefix from $riderName via Alongside. Last location: $mapsUrl'
         '${medical.isNotEmpty ? ' | $medical' : ''}';
   }
 

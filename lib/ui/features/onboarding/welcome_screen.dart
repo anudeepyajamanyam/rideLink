@@ -1,5 +1,5 @@
 import 'package:flutter/material.dart';
-import '../../core/ridelink_logo.dart';
+import '../../core/alongside_logo.dart';
 import '../../core/theme.dart';
 
 class WelcomeScreen extends StatelessWidget {
@@ -43,7 +43,7 @@ class WelcomeScreen extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: RideLinkTheme.midnight,
+      backgroundColor: AlongsideTheme.midnight,
       body: Stack(
         fit: StackFit.expand,
         children: [
@@ -73,28 +73,30 @@ class WelcomeScreen extends StatelessWidget {
             children: [
               Row(
                 children: [
-                  const RideLinkLogo(size: 52),
+                  const AlongsideLogo(size: 52),
                   const SizedBox(width: 12),
-                  const Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        'RideLink',
-                        style: TextStyle(
-                          fontSize: 28,
-                          fontWeight: FontWeight.w800,
-                          color: RideLinkTheme.white,
-                          letterSpacing: -0.7,
+                  const Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          'Alongside',
+                          style: TextStyle(
+                            fontSize: 28,
+                            fontWeight: FontWeight.w800,
+                            color: AlongsideTheme.white,
+                            letterSpacing: -0.7,
+                          ),
                         ),
-                      ),
-                      Text(
-                        'One ride. One voice. One connected crew.',
-                        style: TextStyle(
-                          fontSize: 12.5,
-                          color: Color(0xFF94A3B8),
+                        Text(
+                          'One ride. One voice. One connected crew.',
+                          style: TextStyle(
+                            fontSize: 12.5,
+                            color: Color(0xFF94A3B8),
+                          ),
                         ),
-                      ),
-                    ],
+                      ],
+                    ),
                   ),
                 ],
               ),
@@ -108,20 +110,20 @@ class WelcomeScreen extends StatelessWidget {
                     return Container(
                       padding: const EdgeInsets.all(14),
                       decoration: BoxDecoration(
-                        color: RideLinkTheme.midnightSurface,
+                        color: AlongsideTheme.midnightSurface,
                         borderRadius: BorderRadius.circular(18),
-                        border: Border.all(color: RideLinkTheme.hairlineDark),
+                        border: Border.all(color: AlongsideTheme.hairlineDark),
                       ),
                       child: Row(
                         children: [
                           CircleAvatar(
                             radius: 20,
                             backgroundColor:
-                                RideLinkTheme.brandOrange.withValues(alpha: 0.16),
+                                AlongsideTheme.brandOrange.withValues(alpha: 0.16),
                             child: Icon(
                               b.icon,
                               size: 20,
-                              color: RideLinkTheme.brandOrange,
+                              color: AlongsideTheme.brandOrange,
                             ),
                           ),
                           const SizedBox(width: 14),
@@ -134,7 +136,7 @@ class WelcomeScreen extends StatelessWidget {
                                   style: const TextStyle(
                                     fontSize: 15,
                                     fontWeight: FontWeight.w600,
-                                    color: RideLinkTheme.white,
+                                    color: AlongsideTheme.white,
                                   ),
                                 ),
                                 const SizedBox(height: 2),
@@ -171,8 +173,8 @@ class WelcomeScreen extends StatelessWidget {
                 child: OutlinedButton(
                   onPressed: onSignIn,
                   style: OutlinedButton.styleFrom(
-                    foregroundColor: RideLinkTheme.white,
-                    side: const BorderSide(color: RideLinkTheme.hairlineDark),
+                    foregroundColor: AlongsideTheme.white,
+                    side: const BorderSide(color: AlongsideTheme.hairlineDark),
                   ),
                   child: const Text('Sign In'),
                 ),

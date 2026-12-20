@@ -16,7 +16,7 @@ Indian mobile carriers use strict symmetric NAT/CGNAT. Without a TURN server, pe
 4. Set these values in your local `.env` (gitignored):
    ```env
    TURN_SERVER_URL=turn:YOUR_PUBLIC_IP:3478
-   TURN_USERNAME=ridelink
+   TURN_USERNAME=alongside
    TURN_CREDENTIAL=YOUR_STRONG_PASSWORD
    ```
 5. Verify with https://webrtc.github.io/samples/src/content/peerconnection/trickle-ice/.

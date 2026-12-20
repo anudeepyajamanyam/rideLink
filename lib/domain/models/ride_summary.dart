@@ -33,7 +33,7 @@ class RideSummary {
     final mins = movingTime.inMinutes;
     final h = mins ~/ 60;
     final m = mins % 60;
-    return 'RideLink Summary · $rideName\n'
+    return 'Alongside Summary · $rideName\n'
         'Distance: ${distanceKm.toStringAsFixed(1)} km\n'
         'Moving time: ${h}h ${m}m | Stops: $stopCount\n'
         'Max speed: ${maxSpeedKmh.round()} km/h | Avg: ${avgSpeedKmh.round()} km/h'

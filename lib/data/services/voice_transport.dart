@@ -10,7 +10,7 @@ enum VoiceTransportKind {
   final String label;
 }
 
-/// Unified voice transport abstraction allowing RideLink to run P2P WebRTC
+/// Unified voice transport abstraction allowing Alongside to run P2P WebRTC
 /// for small packs (≤4 riders) and switch to a LiveKit SFU for larger packs.
 abstract class VoiceTransport {
   VoiceTransportKind get kind;

@@ -71,7 +71,7 @@ class CachedOverpassPoiService implements PoiService {
       );
       final resp = await _client.get(
         uri,
-        headers: const {'User-Agent': 'RideLink/1.0 (https://ridelink.app)'},
+        headers: const {'User-Agent': 'Alongside/1.0 (https://alongside.app)'},
       );
       if (resp.statusCode != 200) return const [];
       final raw = jsonDecode(resp.body) as List;

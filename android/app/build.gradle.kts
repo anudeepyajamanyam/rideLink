@@ -14,10 +14,10 @@ if (keystorePropertiesFile.exists()) {
     keystoreProperties.load(FileInputStream(keystorePropertiesFile))
 }
 
-val envStoreFile: String? = System.getenv("RIDELINK_KEYSTORE_PATH")
-val envStorePassword: String? = System.getenv("RIDELINK_KEYSTORE_PASSWORD")
-val envKeyAlias: String? = System.getenv("RIDELINK_KEY_ALIAS")
-val envKeyPassword: String? = System.getenv("RIDELINK_KEY_PASSWORD")
+val envStoreFile: String? = System.getenv("ALONGSIDE_KEYSTORE_PATH")
+val envStorePassword: String? = System.getenv("ALONGSIDE_KEYSTORE_PASSWORD")
+val envKeyAlias: String? = System.getenv("ALONGSIDE_KEY_ALIAS")
+val envKeyPassword: String? = System.getenv("ALONGSIDE_KEY_PASSWORD")
 
 val hasReleaseSigning = (!envStoreFile.isNullOrBlank() &&
     !envStorePassword.isNullOrBlank() &&
@@ -25,7 +25,7 @@ val hasReleaseSigning = (!envStoreFile.isNullOrBlank() &&
     !envKeyPassword.isNullOrBlank()) || keystorePropertiesFile.exists()
 
 android {
-    namespace = "com.ridelink.ridelink"
+    namespace = "app.alongside.mobile"
     compileSdk = flutter.compileSdkVersion
     ndkVersion = flutter.ndkVersion
 
@@ -40,7 +40,7 @@ android {
     }
 
     defaultConfig {
-        applicationId = "com.ridelink.ridelink"
+        applicationId = "app.alongside.mobile"
         minSdk = 24
         targetSdk = flutter.targetSdkVersion
         versionCode = flutter.versionCode

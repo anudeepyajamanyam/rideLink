@@ -355,7 +355,7 @@ class IntercomViewModel extends ChangeNotifier {
     notifyListeners();
   }
 
-  Future<void> shareCurrentRideLink() async {
+  Future<void> shareCurrentAlongside() async {
     final g = _group;
     if (g == null) return;
     await _deepLinkService.shareRideInvite(rideName: g.name, roomCode: g.code);

@@ -1,7 +1,7 @@
 import 'package:flutter_test/flutter_test.dart';
-import 'package:ridelink/core/security/secure_kv_store.dart';
-import 'package:ridelink/data/services/garage_repository.dart';
-import 'package:ridelink/domain/models/garage_item.dart';
+import 'package:alongside/core/security/secure_kv_store.dart';
+import 'package:alongside/data/services/garage_repository.dart';
+import 'package:alongside/domain/models/garage_item.dart';
 
 void main() {
   group('Phase 6 encrypted garage & expiry checker', () {

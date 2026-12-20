@@ -1,9 +1,9 @@
-# RideLink Privacy & DPDP Act Alignment
+# Alongside Privacy & DPDP Act Alignment
 
-RideLink is built around **data minimization** and **explicit user consent**, aligned with India's Digital Personal Data Protection (DPDP) Act.
+Alongside is built around **data minimization** and **explicit user consent**, aligned with India's Digital Personal Data Protection (DPDP) Act.
 
 ## 1. Explicit Consent
-Before enabling any sensitive capability, RideLink presents a plain-language explanation and requests only the required permission:
+Before enabling any sensitive capability, Alongside presents a plain-language explanation and requests only the required permission:
 - **Location**: Used only while an active ride is running to show your position to riders in the same room.
 - **Microphone & Bluetooth**: Used only when you join a voice channel or press Hold-to-Talk.
 - **Notifications & Foreground Service**: Keeps GPS and intercom alive when the screen is off in your pocket or tank bag.

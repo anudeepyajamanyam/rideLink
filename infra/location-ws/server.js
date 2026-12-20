@@ -1,4 +1,4 @@
-// Lightweight WebSocket + Redis Pub/Sub live-location relay for RideLink.
+// Lightweight WebSocket + Redis Pub/Sub live-location relay for Alongside.
 // Keeps live GPS completely OUT of Firestore (zero per-write Firestore cost).
 // Deploy on 1 small VPS (e.g. Oracle Always Free ARM or Rs 400/mo Indian VPS).
 import { WebSocketServer } from 'ws';

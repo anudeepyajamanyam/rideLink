@@ -33,7 +33,7 @@ class _AddMembersSheetState extends State<AddMembersSheet> {
   Widget build(BuildContext context) {
     final group = widget.viewModel.group;
     if (group == null) return const SizedBox.shrink();
-    final joinUrl = 'https://ridelink.app/join/${group.code}';
+    final joinUrl = 'https://alongside.app/join/${group.code}';
 
     return SafeArea(
       child: Padding(
@@ -70,7 +70,7 @@ class _AddMembersSheetState extends State<AddMembersSheet> {
                 height: 44,
                 padding: const EdgeInsets.all(4),
                 decoration: BoxDecoration(
-                  color: RideLinkTheme.surfaceElevated,
+                  color: AlongsideTheme.surfaceElevated,
                   borderRadius: BorderRadius.circular(24),
                 ),
                 child: Row(
@@ -96,7 +96,7 @@ class _AddMembersSheetState extends State<AddMembersSheet> {
                   style: const TextStyle(
                     fontSize: 15,
                     fontWeight: FontWeight.w800,
-                    color: RideLinkTheme.accentAmber,
+                    color: AlongsideTheme.accentAmber,
                   ),
                 ),
                 const SizedBox(height: 12),
@@ -105,7 +105,7 @@ class _AddMembersSheetState extends State<AddMembersSheet> {
                   decoration: BoxDecoration(
                     color: Colors.white,
                     borderRadius: BorderRadius.circular(20),
-                    border: Border.all(color: RideLinkTheme.hairline),
+                    border: Border.all(color: AlongsideTheme.hairline),
                   ),
                   child: QrImageView(
                     data: joinUrl,
@@ -118,7 +118,7 @@ class _AddMembersSheetState extends State<AddMembersSheet> {
                   joinUrl,
                   style: const TextStyle(
                     fontSize: 12.5,
-                    color: RideLinkTheme.textSecondary,
+                    color: AlongsideTheme.textSecondary,
                   ),
                 ),
                 const SizedBox(height: 16),
@@ -143,7 +143,7 @@ class _AddMembersSheetState extends State<AddMembersSheet> {
                       child: FilledButton.icon(
                         onPressed: () {
                           Navigator.pop(context);
-                          widget.viewModel.shareCurrentRideLink();
+                          widget.viewModel.shareCurrentAlongside();
                         },
                         icon: const Icon(Icons.share_rounded, size: 17),
                         label: const Text('Share Link'),
@@ -233,9 +233,9 @@ class _TabBtn extends StatelessWidget {
         child: Container(
           alignment: Alignment.center,
           decoration: BoxDecoration(
-            color: selected ? RideLinkTheme.cardDark : Colors.transparent,
+            color: selected ? AlongsideTheme.cardDark : Colors.transparent,
             borderRadius: BorderRadius.circular(20),
-            boxShadow: selected ? RideLinkTheme.softShadow : null,
+            boxShadow: selected ? AlongsideTheme.softShadow : null,
           ),
           child: Text(
             label,
@@ -243,8 +243,8 @@ class _TabBtn extends StatelessWidget {
               fontSize: 12.5,
               fontWeight: selected ? FontWeight.w700 : FontWeight.w600,
               color: selected
-                  ? RideLinkTheme.textPrimary
-                  : RideLinkTheme.textSecondary,
+                  ? AlongsideTheme.textPrimary
+                  : AlongsideTheme.textSecondary,
             ),
           ),
         ),

@@ -61,7 +61,7 @@ abstract interface class AudioSharingService extends ChangeNotifier {
 
 class AndroidAudioSharingService extends ChangeNotifier
     implements AudioSharingService {
-  static const _channel = MethodChannel('com.ridelink.ridelink/audio');
+  static const _channel = MethodChannel('app.alongside.mobile/audio');
 
   AudioSharingState _state = const AudioSharingState();
 

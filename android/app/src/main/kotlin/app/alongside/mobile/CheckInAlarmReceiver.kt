@@ -1,4 +1,4 @@
-package com.ridelink.ridelink
+package app.alongside.mobile
 
 import android.app.NotificationChannel
 import android.app.NotificationManager
@@ -8,12 +8,12 @@ import android.content.Intent
 import android.os.Build
 
 /**
- * Survives process death when a RideLink safety check-in deadline expires.
+ * Survives process death when a Alongside safety check-in deadline expires.
  * Posts a high-priority notification prompting immediate confirmation/SOS.
  */
 class CheckInAlarmReceiver : BroadcastReceiver() {
     companion object {
-        const val CHANNEL_ID = "ridelink_checkin_alarm"
+        const val CHANNEL_ID = "alongside_checkin_alarm"
         const val NOTIFICATION_ID = 8002
         const val EXTRA_DESTINATION = "destination"
     }
@@ -41,7 +41,7 @@ class CheckInAlarmReceiver : BroadcastReceiver() {
         }
 
         val notification = builder
-            .setContentTitle("RideLink Check-In Overdue")
+            .setContentTitle("Alongside Check-In Overdue")
             .setContentText("No arrival check-in at $destination. Tap to confirm you are safe or send SOS.")
             .setSmallIcon(android.R.drawable.ic_dialog_alert)
             .setAutoCancel(true)

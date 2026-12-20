@@ -1,4 +1,4 @@
-name = "ridelink-token-worker"
+name = "alongside-token"
 main = "src/index.js"
 compatibility_date = "2026-01-01"
 

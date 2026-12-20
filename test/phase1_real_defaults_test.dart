@@ -1,9 +1,9 @@
 import 'package:flutter_test/flutter_test.dart';
-import 'package:ridelink/core/security/secure_kv_store.dart';
-import 'package:ridelink/data/services/emergency_card_repository.dart';
-import 'package:ridelink/data/services/silent_sos_audio_service.dart';
-import 'package:ridelink/data/services/sos_service.dart';
-import 'package:ridelink/domain/models/emergency_card.dart';
+import 'package:alongside/core/security/secure_kv_store.dart';
+import 'package:alongside/data/services/emergency_card_repository.dart';
+import 'package:alongside/data/services/silent_sos_audio_service.dart';
+import 'package:alongside/data/services/sos_service.dart';
+import 'package:alongside/domain/models/emergency_card.dart';
 
 void main() {
   group('Phase 1 real defaults & privacy', () {

@@ -50,11 +50,11 @@ class AppLinksDeepLinkService implements DeepLinkService {
     required String rideName,
     required String roomCode,
   }) async {
-    final link = 'https://ridelink.app/join/$roomCode';
+    final link = 'https://alongside.app/join/$roomCode';
     final text =
-        'Join "$rideName" on RideLink!\nRoom Code: $roomCode\nTap to join: $link';
+        'Join "$rideName" on Alongside!\nRoom Code: $roomCode\nTap to join: $link';
     try {
-      await Share.share(text, subject: 'RideLink Invite: $rideName');
+      await Share.share(text, subject: 'Alongside Invite: $rideName');
     } catch (_) {
       // Safe no-op in headless widget tests.
     }

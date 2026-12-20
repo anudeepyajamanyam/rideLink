@@ -50,12 +50,12 @@ class _AudioSharingSheetState extends State<AudioSharingSheet> {
                       width: 42,
                       height: 42,
                       decoration: BoxDecoration(
-                        color: RideLinkTheme.accentAmber.withValues(alpha: 0.14),
+                        color: AlongsideTheme.accentAmber.withValues(alpha: 0.14),
                         borderRadius: BorderRadius.circular(14),
                       ),
                       child: const Icon(
                         Icons.music_note_rounded,
-                        color: RideLinkTheme.accentAmber,
+                        color: AlongsideTheme.accentAmber,
                       ),
                     ),
                     const SizedBox(width: 12),
@@ -68,7 +68,7 @@ class _AudioSharingSheetState extends State<AudioSharingSheet> {
                             style: TextStyle(
                               fontSize: 18,
                               fontWeight: FontWeight.w800,
-                              color: RideLinkTheme.textPrimary,
+                              color: AlongsideTheme.textPrimary,
                             ),
                           ),
                           Text(
@@ -79,7 +79,7 @@ class _AudioSharingSheetState extends State<AudioSharingSheet> {
                                     : 'Voice-only mode (music pauses on talk)',
                             style: const TextStyle(
                               fontSize: 12.5,
-                              color: RideLinkTheme.textSecondary,
+                              color: AlongsideTheme.textSecondary,
                             ),
                           ),
                         ],
@@ -92,7 +92,7 @@ class _AudioSharingSheetState extends State<AudioSharingSheet> {
                           vertical: 5,
                         ),
                         decoration: BoxDecoration(
-                          color: RideLinkTheme.accentGreen.withValues(alpha: 0.16),
+                          color: AlongsideTheme.accentGreen.withValues(alpha: 0.16),
                           borderRadius: BorderRadius.circular(999),
                         ),
                         child: const Text(
@@ -100,7 +100,7 @@ class _AudioSharingSheetState extends State<AudioSharingSheet> {
                           style: TextStyle(
                             fontSize: 10.5,
                             fontWeight: FontWeight.w800,
-                            color: RideLinkTheme.accentGreen,
+                            color: AlongsideTheme.accentGreen,
                           ),
                         ),
                       ),
@@ -112,9 +112,9 @@ class _AudioSharingSheetState extends State<AudioSharingSheet> {
                 Container(
                   padding: const EdgeInsets.all(14),
                   decoration: BoxDecoration(
-                    color: RideLinkTheme.cardDark,
+                    color: AlongsideTheme.cardDark,
                     borderRadius: BorderRadius.circular(18),
-                    boxShadow: RideLinkTheme.softShadow,
+                    boxShadow: AlongsideTheme.softShadow,
                   ),
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
@@ -127,8 +127,8 @@ class _AudioSharingSheetState extends State<AudioSharingSheet> {
                                 : Icons.headphones_rounded,
                             size: 18,
                             color: audio.isMusicActive
-                                ? RideLinkTheme.accentGreen
-                                : RideLinkTheme.textSecondary,
+                                ? AlongsideTheme.accentGreen
+                                : AlongsideTheme.textSecondary,
                           ),
                           const SizedBox(width: 8),
                           Expanded(
@@ -139,7 +139,7 @@ class _AudioSharingSheetState extends State<AudioSharingSheet> {
                               style: const TextStyle(
                                 fontSize: 13.5,
                                 fontWeight: FontWeight.w700,
-                                color: RideLinkTheme.textPrimary,
+                                color: AlongsideTheme.textPrimary,
                               ),
                             ),
                           ),
@@ -212,7 +212,7 @@ class _AudioSharingSheetState extends State<AudioSharingSheet> {
                         style: TextStyle(
                           fontSize: 12.5,
                           fontWeight: FontWeight.w600,
-                          color: RideLinkTheme.textSecondary,
+                          color: AlongsideTheme.textSecondary,
                         ),
                       ),
                       Expanded(
@@ -304,8 +304,8 @@ class _GloveMediaButton extends StatelessWidget {
         height: 56,
         decoration: BoxDecoration(
           color: primary
-              ? RideLinkTheme.accentAmber
-              : RideLinkTheme.surfaceElevated,
+              ? AlongsideTheme.accentAmber
+              : AlongsideTheme.surfaceElevated,
           borderRadius: BorderRadius.circular(18),
         ),
         child: Column(
@@ -314,14 +314,14 @@ class _GloveMediaButton extends StatelessWidget {
             Icon(
               icon,
               size: 24,
-              color: primary ? Colors.white : RideLinkTheme.textPrimary,
+              color: primary ? Colors.white : AlongsideTheme.textPrimary,
             ),
             Text(
               label,
               style: TextStyle(
                 fontSize: 11,
                 fontWeight: FontWeight.w700,
-                color: primary ? Colors.white : RideLinkTheme.textSecondary,
+                color: primary ? Colors.white : AlongsideTheme.textSecondary,
               ),
             ),
           ],

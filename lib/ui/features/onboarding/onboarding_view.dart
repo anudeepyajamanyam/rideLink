@@ -37,7 +37,7 @@ class _OnboardingViewState extends State<OnboardingView> {
       icon: Icons.headset_mic_rounded,
       title: 'Any intercom, one channel',
       body:
-          'Pair your Cardo, Sena, EJEAS, BluArmor, or earbuds to your phone. RideLink bridges everyone into one voice room — even in weak signal.',
+          'Pair your Cardo, Sena, EJEAS, BluArmor, or earbuds to your phone. Alongside bridges everyone into one voice room — even in weak signal.',
     ),
     (
       icon: Icons.shield_outlined,
@@ -176,13 +176,13 @@ class _OnboardingViewState extends State<OnboardingView> {
                             width: 92,
                             height: 92,
                             decoration: const BoxDecoration(
-                              color: RideLinkTheme.accentSoft,
+                              color: AlongsideTheme.accentSoft,
                               shape: BoxShape.circle,
                             ),
                             child: Icon(
                               p.icon,
                               size: 44,
-                              color: RideLinkTheme.accentAmber,
+                              color: AlongsideTheme.accentAmber,
                             ),
                           ),
                           const SizedBox(height: 28),
@@ -202,7 +202,7 @@ class _OnboardingViewState extends State<OnboardingView> {
                             style: const TextStyle(
                               fontSize: 15,
                               height: 1.5,
-                              color: RideLinkTheme.textSecondary,
+                              color: AlongsideTheme.textSecondary,
                             ),
                           ),
                         ],
@@ -224,10 +224,10 @@ class _OnboardingViewState extends State<OnboardingView> {
                           ),
                           const SizedBox(height: 6),
                           const Text(
-                            'RideLink only asks for what is needed to keep you connected and safe while riding.',
+                            'Alongside only asks for what is needed to keep you connected and safe while riding.',
                             style: TextStyle(
                               fontSize: 13.5,
-                              color: RideLinkTheme.textSecondary,
+                              color: AlongsideTheme.textSecondary,
                             ),
                           ),
                           const SizedBox(height: 14),
@@ -237,17 +237,17 @@ class _OnboardingViewState extends State<OnboardingView> {
                               margin: const EdgeInsets.only(bottom: 10),
                               child: SwitchListTile.adaptive(
                                 value: ok,
-                                activeTrackColor: RideLinkTheme.brandOrange,
+                                activeTrackColor: AlongsideTheme.brandOrange,
                                 secondary: CircleAvatar(
                                   backgroundColor: ok
-                                      ? RideLinkTheme.accentGreen
+                                      ? AlongsideTheme.accentGreen
                                           .withValues(alpha: 0.15)
-                                      : RideLinkTheme.accentSoft,
+                                      : AlongsideTheme.accentSoft,
                                   child: Icon(
                                     ok ? Icons.check_rounded : item.icon,
                                     color: ok
-                                        ? RideLinkTheme.accentGreen
-                                        : RideLinkTheme.accentAmber,
+                                        ? AlongsideTheme.accentGreen
+                                        : AlongsideTheme.accentAmber,
                                   ),
                                 ),
                                 title: Text(
@@ -273,7 +273,7 @@ class _OnboardingViewState extends State<OnboardingView> {
                             Text(
                               _permissionNotice!,
                               style: const TextStyle(
-                                color: RideLinkTheme.accentRed,
+                                color: AlongsideTheme.accentRed,
                                 fontSize: 12.5,
                                 fontWeight: FontWeight.w600,
                               ),
@@ -295,8 +295,8 @@ class _OnboardingViewState extends State<OnboardingView> {
                     margin: const EdgeInsets.symmetric(horizontal: 4),
                     decoration: BoxDecoration(
                       color: i == _page
-                          ? RideLinkTheme.accentAmber
-                          : RideLinkTheme.surfaceElevated,
+                          ? AlongsideTheme.accentAmber
+                          : AlongsideTheme.surfaceElevated,
                       borderRadius: BorderRadius.circular(4),
                     ),
                   ),

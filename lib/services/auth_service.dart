@@ -40,10 +40,10 @@ class AppRiderAuthService extends ChangeNotifier implements RiderAuthService {
   AppRiderAuthService({FirebaseAuth? firebaseAuth})
       : _firebaseAuth = firebaseAuth;
 
-  static const _keyEmail = 'ridelink_auth_email';
-  static const _keyName = 'ridelink_auth_name';
-  static const _keyUid = 'ridelink_auth_uid';
-  static const _keySignedIn = 'ridelink_auth_signed_in';
+  static const _keyEmail = 'alongside_auth_email';
+  static const _keyName = 'alongside_auth_name';
+  static const _keyUid = 'alongside_auth_uid';
+  static const _keySignedIn = 'alongside_auth_signed_in';
 
   final FirebaseAuth? _firebaseAuth;
 

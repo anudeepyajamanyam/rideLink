@@ -1,9 +1,9 @@
 import 'dart:async';
 import 'package:flutter/material.dart';
-import '../../core/ridelink_logo.dart';
+import '../../core/alongside_logo.dart';
 import '../../core/theme.dart';
 
-/// Screen 00: Branded RideLink helmet reveal animation before routing to Welcome or Home.
+/// Screen 00: Branded Alongside helmet reveal animation before routing to Welcome or Home.
 class SplashRevealScreen extends StatefulWidget {
   const SplashRevealScreen({super.key, required this.onFinished});
 
@@ -44,7 +44,7 @@ class _SplashRevealScreenState extends State<SplashRevealScreen>
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: RideLinkTheme.midnight,
+      backgroundColor: AlongsideTheme.midnight,
       body: Center(
         child: FadeTransition(
           opacity: _opacity,
@@ -53,14 +53,14 @@ class _SplashRevealScreenState extends State<SplashRevealScreen>
             child: Column(
               mainAxisSize: MainAxisSize.min,
               children: [
-                const RideLinkLogo(size: 88),
+                const AlongsideLogo(size: 88),
                 const SizedBox(height: 18),
                 const Text(
-                  'RideLink',
+                  'Alongside',
                   style: TextStyle(
                     fontSize: 34,
                     fontWeight: FontWeight.w800,
-                    color: RideLinkTheme.white,
+                    color: AlongsideTheme.white,
                     letterSpacing: -0.8,
                   ),
                 ),

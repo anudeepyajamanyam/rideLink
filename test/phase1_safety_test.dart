@@ -1,14 +1,14 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:ridelink/data/repositories/ride_repository.dart';
-import 'package:ridelink/data/services/location_service.dart';
-import 'package:ridelink/data/services/sos_service.dart';
-import 'package:ridelink/domain/models/emergency_card.dart';
-import 'package:ridelink/domain/models/rider.dart';
-import 'package:ridelink/domain/use_cases/crash_detector.dart';
-import 'package:ridelink/domain/use_cases/pack_monitor.dart';
-import 'package:ridelink/ui/features/tracking/view_models/tracking_view_model.dart';
-import 'package:ridelink/ui/features/tracking/views/tracking_view.dart';
+import 'package:alongside/data/repositories/ride_repository.dart';
+import 'package:alongside/data/services/location_service.dart';
+import 'package:alongside/data/services/sos_service.dart';
+import 'package:alongside/domain/models/emergency_card.dart';
+import 'package:alongside/domain/models/rider.dart';
+import 'package:alongside/domain/use_cases/crash_detector.dart';
+import 'package:alongside/domain/use_cases/pack_monitor.dart';
+import 'package:alongside/ui/features/tracking/view_models/tracking_view_model.dart';
+import 'package:alongside/ui/features/tracking/views/tracking_view.dart';
 
 void main() {
   group('CrashDetector', () {

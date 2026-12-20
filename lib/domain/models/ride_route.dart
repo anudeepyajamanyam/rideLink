@@ -48,7 +48,7 @@ class RideRoute {
   /// Exports this route to standard GPX 1.1 XML.
   String toGpxString() {
     final gpx = Gpx();
-    gpx.creator = 'RideLink';
+    gpx.creator = 'Alongside';
     gpx.metadata = Metadata(name: name, time: DateTime.now());
     final trkseg = Trkseg(
       trkpts: points

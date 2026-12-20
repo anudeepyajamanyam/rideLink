@@ -1,4 +1,4 @@
-package com.ridelink.ridelink
+package app.alongside.mobile
 
 import android.Manifest
 import android.app.Notification
@@ -15,10 +15,10 @@ import androidx.core.content.ContextCompat
 
 class RideForegroundService : Service() {
     companion object {
-        const val CHANNEL_ID = "ridelink_active_ride"
+        const val CHANNEL_ID = "alongside_active_ride"
         const val NOTIFICATION_ID = 7001
-        const val ACTION_START = "com.ridelink.ridelink.START_RIDE"
-        const val ACTION_STOP = "com.ridelink.ridelink.STOP_RIDE"
+        const val ACTION_START = "app.alongside.mobile.START_RIDE"
+        const val ACTION_STOP = "app.alongside.mobile.STOP_RIDE"
         const val EXTRA_RIDE_NAME = "rideName"
     }
 
@@ -99,7 +99,7 @@ class RideForegroundService : Service() {
             Notification.Builder(this)
         }
         return builder
-            .setContentTitle("RideLink · $rideName")
+            .setContentTitle("Alongside · $rideName")
             .setContentText("Group GPS, crash detection & intercom active")
             .setSmallIcon(android.R.drawable.ic_menu_mylocation)
             .setOngoing(true)

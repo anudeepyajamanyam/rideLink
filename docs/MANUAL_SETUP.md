@@ -4,14 +4,14 @@ This file lists every account, API key, server deployment, or credential that **
 
 ## 1. Firebase Project (`android/app/google-services.json`)
 
-RideLink runs in local/offline mode without Firebase, and shows a clear in-app notice in `prod`/`sideload` builds when Firebase is missing.
+Alongside runs in local/offline mode without Firebase, and shows a clear in-app notice in `prod`/`sideload` builds when Firebase is missing.
 
 1. Go to https://console.firebase.google.com/ and create a project (Spark free plan is sufficient to start).
 2. Enable **Authentication** → **Email/Password** and **Anonymous** (for guest rides).
 3. Enable **Cloud Firestore** (for rides, members, pins, expenses, scheduled rides).
 4. Enable **Realtime Database** (optional; recommended simplest live-location transport).
    - Copy the RTDB URL into `FIREBASE_RTDB_URL` in `.env`.
-5. Register an Android app with package name `com.ridelink.ridelink`.
+5. Register an Android app with package name `app.alongside.mobile`.
 6. Download `google-services.json` and place it at:
    `android/app/google-services.json` (gitignored — do not commit).
 7. Deploy the security rules from `/backend/rules/` (Firestore and RTDB).
@@ -55,13 +55,13 @@ Never commit your keystore or passwords.
 
 1. Generate a keystore locally:
    ```bash
-   keytool -genkey -v -keystore ridelink-upload.jks -keyalg RSA -keysize 2048 -validity 10000 -alias ridelink
+   keytool -genkey -v -keystore alongside-upload.jks -keyalg RSA -keysize 2048 -validity 10000 -alias alongside
    ```
 2. Set these environment variables locally or in **GitHub Repository → Settings → Secrets and variables → Actions**:
-   - `RIDELINK_KEYSTORE_PATH` (absolute path to `ridelink-upload.jks`)
-   - `RIDELINK_KEYSTORE_PASSWORD`
-   - `RIDELINK_KEY_ALIAS` (`ridelink`)
-   - `RIDELINK_KEY_PASSWORD`
+   - `ALONGSIDE_KEYSTORE_PATH` (absolute path to `alongside-upload.jks`)
+   - `ALONGSIDE_KEYSTORE_PASSWORD`
+   - `ALONGSIDE_KEY_ALIAS` (`alongside`)
+   - `ALONGSIDE_KEY_PASSWORD`
 3. `android/app/build.gradle.kts` automatically picks up these env vars for signed release builds.
 
 ## 8. Worker Secrets (Never Put in `.env` or APK)

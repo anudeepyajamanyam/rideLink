@@ -9,7 +9,7 @@ Cloudflare R2 has **zero egress fees**, making it ideal for hosting downloadable
    - `nandi_hills.pmtiles`
    - `coorg.pmtiles`
    - `western_ghats.pmtiles`
-3. Create an R2 bucket in Cloudflare (e.g. `ridelink-maps`).
+3. Create an R2 bucket in Cloudflare (e.g. `alongside-maps`).
 4. Upload the `.pmtiles` files to the bucket root.
 5. Attach a custom domain or public `r2.dev` URL and set it in `.env`:
    ```env

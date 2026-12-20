@@ -1,8 +1,8 @@
 import 'package:flutter_test/flutter_test.dart';
-import 'package:ridelink/data/services/location_transport.dart';
-import 'package:ridelink/data/services/multi_room_coordinator.dart';
-import 'package:ridelink/data/services/webrtc_intercom_service.dart';
-import 'package:ridelink/domain/models/rider.dart';
+import 'package:alongside/data/services/location_transport.dart';
+import 'package:alongside/data/services/multi_room_coordinator.dart';
+import 'package:alongside/data/services/webrtc_intercom_service.dart';
+import 'package:alongside/domain/models/rider.dart';
 
 void main() {
   group('Phase 3 location transport & multi-room coordinator', () {

@@ -17,8 +17,8 @@
 
 # Keep flutter_local_notifications & Gson/reflection receivers
 -keep class com.dexterous.** { *; }
--keep class com.ridelink.ridelink.CheckInAlarmReceiver { *; }
--keep class com.ridelink.ridelink.RideForegroundService { *; }
+-keep class app.alongside.mobile.CheckInAlarmReceiver { *; }
+-keep class app.alongside.mobile.RideForegroundService { *; }
 
 # Keep Firebase / GMS safe under R8
 -dontwarn com.google.firebase.**

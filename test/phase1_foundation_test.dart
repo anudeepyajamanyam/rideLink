@@ -1,21 +1,21 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:ridelink/services/auth_service.dart';
-import 'package:ridelink/ui/core/theme.dart';
-import 'package:ridelink/ui/features/auth/auth_screen.dart';
-import 'package:ridelink/ui/features/onboarding/welcome_screen.dart';
+import 'package:alongside/services/auth_service.dart';
+import 'package:alongside/ui/core/theme.dart';
+import 'package:alongside/ui/features/auth/auth_screen.dart';
+import 'package:alongside/ui/features/onboarding/welcome_screen.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
 
-  test('RideLinkTheme uses exact Stitch design system color tokens', () {
-    expect(RideLinkTheme.brandOrange, const Color(0xFFF95E13));
-    expect(RideLinkTheme.midnight, const Color(0xFF111214));
-    expect(RideLinkTheme.successGreen, const Color(0xFF22C55E));
-    expect(RideLinkTheme.warningAmber, const Color(0xFFF59E0B));
-    expect(RideLinkTheme.emergencyRed, const Color(0xFFEF4444));
-    expect(RideLinkTheme.warmIvory, const Color(0xFFF7F7F8));
+  test('AlongsideTheme uses exact Stitch design system color tokens', () {
+    expect(AlongsideTheme.brandOrange, const Color(0xFFF95E13));
+    expect(AlongsideTheme.midnight, const Color(0xFF111214));
+    expect(AlongsideTheme.successGreen, const Color(0xFF22C55E));
+    expect(AlongsideTheme.warningAmber, const Color(0xFFF59E0B));
+    expect(AlongsideTheme.emergencyRed, const Color(0xFFEF4444));
+    expect(AlongsideTheme.warmIvory, const Color(0xFFF7F7F8));
   });
 
   testWidgets('WelcomeScreen triggers Get Started and Sign In', (tester) async {
@@ -30,7 +30,7 @@ void main() {
       ),
     );
 
-    expect(find.text('RideLink'), findsOneWidget);
+    expect(find.text('Alongside'), findsWidgets);
     expect(find.text('One ride. One voice. One connected crew.'), findsOneWidget);
     await tester.tap(find.text('Get Started'));
     expect(started, isTrue);
@@ -56,7 +56,7 @@ void main() {
     await tester.enterText(find.widgetWithText(TextField, 'Rider Name'), 'Anudeep');
     await tester.enterText(
       find.widgetWithText(TextField, 'Email Address'),
-      'anudeep@ridelink.app',
+      'anudeep@alongside.app',
     );
     await tester.enterText(
       find.widgetWithText(TextField, 'Password (6+ characters)'),

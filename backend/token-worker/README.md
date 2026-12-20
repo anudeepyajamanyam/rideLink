@@ -1,6 +1,6 @@
 # LiveKit Token Worker (Cloudflare Workers)
 
-Mints short-lived LiveKit JWT tokens so RideLink never embeds API secrets inside the APK.
+Mints short-lived LiveKit JWT tokens so Alongside never embeds API secrets inside the APK.
 
 ## Deploy
 1. Create a free LiveKit Cloud project (or self-host LiveKit).

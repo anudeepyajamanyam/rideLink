@@ -1,7 +1,7 @@
 import 'package:flutter_test/flutter_test.dart';
-import 'package:ridelink/data/services/location_transport.dart';
-import 'package:ridelink/data/services/voice_cue_service.dart';
-import 'package:ridelink/data/services/voice_transport.dart';
+import 'package:alongside/data/services/location_transport.dart';
+import 'package:alongside/data/services/voice_cue_service.dart';
+import 'package:alongside/data/services/voice_transport.dart';
 
 void main() {
   group('AdaptiveVoiceRouter', () {

@@ -12,22 +12,22 @@ class OemBatteryGuideSheet extends StatelessWidget {
     (
       brand: 'OnePlus (OxygenOS)',
       steps:
-          'Settings → Apps → RideLink → Battery Usage → Allow background activity & Allow auto-launch. Lock RideLink in Recents.',
+          'Settings → Apps → Alongside → Battery Usage → Allow background activity & Allow auto-launch. Lock Alongside in Recents.',
     ),
     (
       brand: 'Xiaomi / Redmi / POCO (MIUI / HyperOS)',
       steps:
-          'Settings → Apps → Manage Apps → RideLink → Enable Autostart, set Battery Saver to "No restrictions", and lock in Recents.',
+          'Settings → Apps → Manage Apps → Alongside → Enable Autostart, set Battery Saver to "No restrictions", and lock in Recents.',
     ),
     (
       brand: 'Samsung (One UI)',
       steps:
-          'Settings → Apps → RideLink → Battery → Select "Unrestricted". Remove from "Sleeping / Deep sleeping apps".',
+          'Settings → Apps → Alongside → Battery → Select "Unrestricted". Remove from "Sleeping / Deep sleeping apps".',
     ),
     (
       brand: 'Vivo / iQOO (FuntouchOS)',
       steps:
-          'Settings → Battery → Background power consumption management → RideLink → "High background power usage". Enable Autostart.',
+          'Settings → Battery → Background power consumption management → Alongside → "High background power usage". Enable Autostart.',
     ),
   ];
 
@@ -52,7 +52,7 @@ class OemBatteryGuideSheet extends StatelessWidget {
             ),
             const SizedBox(height: 16),
             Text(
-              'Keep RideLink Alive on Your Phone',
+              'Keep Alongside Alive on Your Phone',
               style: Theme.of(context).textTheme.titleLarge?.copyWith(
                     fontWeight: FontWeight.w800,
                   ),
@@ -92,7 +92,7 @@ class OemBatteryGuideSheet extends StatelessWidget {
               height: 48,
               child: ElevatedButton.icon(
                 style: ElevatedButton.styleFrom(
-                  backgroundColor: RideLinkTheme.brandOrange,
+                  backgroundColor: AlongsideTheme.brandOrange,
                   foregroundColor: Colors.white,
                   shape: RoundedRectangleBorder(
                     borderRadius: BorderRadius.circular(12),

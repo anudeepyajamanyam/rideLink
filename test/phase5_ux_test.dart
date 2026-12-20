@@ -1,8 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:ridelink/ui/features/intercom/views/ride_mode_overlay.dart';
-import 'package:ridelink/ui/features/onboarding/onboarding_view.dart';
-import 'package:ridelink/ui/features/tracking/views/ride_summary_sheet.dart';
+import 'package:alongside/ui/features/intercom/views/ride_mode_overlay.dart';
+import 'package:alongside/ui/features/onboarding/onboarding_view.dart';
+import 'package:alongside/ui/features/tracking/views/ride_summary_sheet.dart';
 
 void main() {
   testWidgets('OnboardingView walks through 3 screens and completes',

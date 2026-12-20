@@ -8,7 +8,7 @@ abstract class BackgroundRideService {
 }
 
 class AndroidBackgroundRideService implements BackgroundRideService {
-  static const _channel = MethodChannel('com.ridelink.ridelink/audio');
+  static const _channel = MethodChannel('app.alongside.mobile/audio');
 
   @override
   Future<bool> startRideForegroundService(String rideName) async {

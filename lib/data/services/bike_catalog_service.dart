@@ -143,7 +143,7 @@ class OpenSourceBikeCatalogService implements BikeCatalogService {
         );
         final resp = await _client.get(
           uri,
-          headers: const {'User-Agent': 'RideLink/1.0 (https://ridelink.app)'},
+          headers: const {'User-Agent': 'Alongside/1.0 (https://alongside.app)'},
         ).timeout(const Duration(seconds: 4));
 
         if (resp.statusCode == 200) {

@@ -1,8 +1,8 @@
 import 'package:flutter_test/flutter_test.dart';
-import 'package:ridelink/domain/models/ride_summary.dart';
-import 'package:ridelink/domain/models/rider.dart';
-import 'package:ridelink/domain/use_cases/ride_reminder_engine.dart';
-import 'package:ridelink/domain/use_cases/ride_role_policy.dart';
+import 'package:alongside/domain/models/ride_summary.dart';
+import 'package:alongside/domain/models/rider.dart';
+import 'package:alongside/domain/use_cases/ride_reminder_engine.dart';
+import 'package:alongside/domain/use_cases/ride_role_policy.dart';
 
 void main() {
   group('Phase 5 roles, reminders & ride summary', () {

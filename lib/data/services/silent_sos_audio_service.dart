@@ -17,10 +17,10 @@ abstract class SilentSosAudioService {
 
 class AndroidSilentSosAudioService implements SilentSosAudioService {
   AndroidSilentSosAudioService({MethodChannel? channel})
-      : _channel = channel ?? const MethodChannel('com.ridelink.ridelink/audio');
+      : _channel = channel ?? const MethodChannel('app.alongside.mobile/audio');
 
   static const String consentExplanation =
-      'When Silent SOS is triggered, RideLink can record up to 30 seconds of ambient audio stored only on your phone. Nothing is uploaded automatically.';
+      'When Silent SOS is triggered, Alongside can record up to 30 seconds of ambient audio stored only on your phone. Nothing is uploaded automatically.';
 
   final MethodChannel _channel;
   String? _activePath;

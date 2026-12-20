@@ -3,19 +3,19 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
-import 'package:ridelink/data/repositories/ride_repository.dart';
-import 'package:ridelink/data/services/emergency_card_repository.dart';
-import 'package:ridelink/data/services/location_service.dart';
-import 'package:ridelink/data/services/network_resilience_service.dart';
-import 'package:ridelink/data/services/webrtc_intercom_service.dart';
-import 'package:ridelink/domain/models/rider_profile.dart';
-import 'package:ridelink/services/audio_router_service.dart';
-import 'package:ridelink/services/auth_service.dart';
-import 'package:ridelink/services/overpass_pitstop_service.dart';
-import 'package:ridelink/services/room_sync_service.dart';
-import 'package:ridelink/services/voice_announcer_service.dart';
-import 'package:ridelink/ui/cockpit/rider_cockpit_screen.dart';
-import 'package:ridelink/ui/features/profile/profile_view.dart';
+import 'package:alongside/data/repositories/ride_repository.dart';
+import 'package:alongside/data/services/emergency_card_repository.dart';
+import 'package:alongside/data/services/location_service.dart';
+import 'package:alongside/data/services/network_resilience_service.dart';
+import 'package:alongside/data/services/webrtc_intercom_service.dart';
+import 'package:alongside/domain/models/rider_profile.dart';
+import 'package:alongside/services/audio_router_service.dart';
+import 'package:alongside/services/auth_service.dart';
+import 'package:alongside/services/overpass_pitstop_service.dart';
+import 'package:alongside/services/room_sync_service.dart';
+import 'package:alongside/services/voice_announcer_service.dart';
+import 'package:alongside/ui/cockpit/rider_cockpit_screen.dart';
+import 'package:alongside/ui/features/profile/profile_view.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 void main() {
@@ -159,7 +159,7 @@ void main() {
 
       await tester.enterText(
         find.widgetWithText(TextField, 'Email Address'),
-        'rider@ridelink.app',
+        'rider@alongside.app',
       );
       await tester.enterText(
         find.widgetWithText(TextField, 'Password (6+ chars)'),
@@ -168,7 +168,7 @@ void main() {
       await tester.tap(find.widgetWithText(FilledButton, 'Sign In'));
       await tester.pumpAndSettle();
 
-      expect(find.text('rider@ridelink.app'), findsOneWidget);
+      expect(find.text('rider@alongside.app'), findsOneWidget);
       expect(find.text('Sign Out'), findsOneWidget);
     });
   });

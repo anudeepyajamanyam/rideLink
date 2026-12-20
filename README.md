@@ -1,12 +1,12 @@
-# RideLink
+# Alongside
 
 All-in-one Flutter app for motorcycle rider groups that bridges **cross-brand helmet intercoms** (Cardo, Sena, FreedConn, BluArmor, generic Bluetooth headsets) into a single **Group Voice Room**, with **Live Group GPS Tracking** and a **Splitwise-style Expense Splitter**.
 
 ## How Cross-Brand Intercom Bridging Works
-Proprietary helmet intercoms cannot pair directly across brands. RideLink uses the **Phone-as-a-Bridge** pattern:
+Proprietary helmet intercoms cannot pair directly across brands. Alongside uses the **Phone-as-a-Bridge** pattern:
 1. Each rider pairs their own Bluetooth helmet intercom to their own phone.
-2. RideLink connects all phones in a ride group into a single WebRTC voice mesh (signaled via Cloud Firestore).
-3. On Android, `MainActivity.kt` exposes a `MethodChannel` (`com.ridelink.ridelink/audio`) to detect connected HFP/BLE/A2DP headsets and route voice communication audio (`MODE_IN_COMMUNICATION` / SCO / BLE headset) directly to the rider's helmet intercom.
+2. Alongside connects all phones in a ride group into a single WebRTC voice mesh (signaled via Cloud Firestore).
+3. On Android, `MainActivity.kt` exposes a `MethodChannel` (`app.alongside.mobile/audio`) to detect connected HFP/BLE/A2DP headsets and route voice communication audio (`MODE_IN_COMMUNICATION` / SCO / BLE headset) directly to the rider's helmet intercom.
 
 ## Features
 - **Group Intercom**: Create/join rides via 6-character code, scan & select paired Bluetooth headsets, Connect Group Voice, Open Mic toggle, and glove-friendly Hold-to-Talk (PTT).
@@ -49,7 +49,7 @@ lib/
 
 ## Running the App
 ```powershell
-cd ridelink
+cd alongside
 flutter pub get
 flutter test
 flutter run

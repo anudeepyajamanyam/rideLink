@@ -61,7 +61,7 @@ class IntercomRoomSlot {
   }
 }
 
-/// Manages the RideLink Intercom Prototype modules (Setup/Ride modes,
+/// Manages the Alongside Intercom Prototype modules (Setup/Ride modes,
 /// multi-room standby tabs up to 3 rooms, quick checks, role, safety,
 /// reminders, and voice/music preferences).
 class IntercomPrototypeController extends ChangeNotifier {

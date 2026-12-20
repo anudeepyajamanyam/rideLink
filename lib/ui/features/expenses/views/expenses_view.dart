@@ -40,7 +40,7 @@ class ExpensesView extends StatelessWidget {
                             fontSize: 22,
                             fontWeight: FontWeight.w800,
                             letterSpacing: -0.6,
-                            color: RideLinkTheme.textPrimary,
+                            color: AlongsideTheme.textPrimary,
                           ),
                         ),
                         TactileScale(
@@ -51,7 +51,7 @@ class ExpensesView extends StatelessWidget {
                               vertical: 10,
                             ),
                             decoration: BoxDecoration(
-                              color: RideLinkTheme.accentAmber,
+                              color: AlongsideTheme.accentAmber,
                               borderRadius: BorderRadius.circular(24),
                             ),
                             child: const Text(
@@ -77,9 +77,9 @@ class ExpensesView extends StatelessWidget {
                       child: Container(
                         padding: const EdgeInsets.all(20),
                         decoration: BoxDecoration(
-                          color: RideLinkTheme.cardDark,
+                          color: AlongsideTheme.cardDark,
                           borderRadius: BorderRadius.circular(24),
-                          boxShadow: RideLinkTheme.softShadow,
+                          boxShadow: AlongsideTheme.softShadow,
                         ),
                         child: Row(
                           children: [
@@ -93,7 +93,7 @@ class ExpensesView extends StatelessWidget {
                                       fontSize: 11,
                                       letterSpacing: 0.9,
                                       fontWeight: FontWeight.w700,
-                                      color: RideLinkTheme.textSecondary,
+                                      color: AlongsideTheme.textSecondary,
                                     ),
                                   ),
                                   const SizedBox(height: 6),
@@ -103,7 +103,7 @@ class ExpensesView extends StatelessWidget {
                                       fontSize: 28,
                                       fontWeight: FontWeight.w800,
                                       letterSpacing: -0.8,
-                                      color: RideLinkTheme.textPrimary,
+                                      color: AlongsideTheme.textPrimary,
                                       fontFeatures: [
                                         FontFeature.tabularFigures()
                                       ],
@@ -123,7 +123,7 @@ class ExpensesView extends StatelessWidget {
                                       fontSize: 11,
                                       letterSpacing: 0.9,
                                       fontWeight: FontWeight.w700,
-                                      color: RideLinkTheme.textSecondary,
+                                      color: AlongsideTheme.textSecondary,
                                     ),
                                   ),
                                   const SizedBox(height: 6),
@@ -136,8 +136,8 @@ class ExpensesView extends StatelessWidget {
                                       fontWeight: FontWeight.w800,
                                       letterSpacing: -0.8,
                                       color: myBalance >= 0
-                                          ? RideLinkTheme.accentGreen
-                                          : RideLinkTheme.accentAmber,
+                                          ? AlongsideTheme.accentGreen
+                                          : AlongsideTheme.accentAmber,
                                       fontFeatures: const [
                                         FontFeature.tabularFigures()
                                       ],
@@ -163,7 +163,7 @@ class ExpensesView extends StatelessWidget {
                         fontSize: 11.5,
                         letterSpacing: 1.0,
                         fontWeight: FontWeight.w700,
-                        color: RideLinkTheme.textSecondary,
+                        color: AlongsideTheme.textSecondary,
                       ),
                     ),
                   ),
@@ -175,14 +175,14 @@ class ExpensesView extends StatelessWidget {
                       child: Container(
                         padding: const EdgeInsets.all(16),
                         decoration: BoxDecoration(
-                          color: RideLinkTheme.cardDark,
+                          color: AlongsideTheme.cardDark,
                           borderRadius: BorderRadius.circular(20),
-                          boxShadow: RideLinkTheme.softShadow,
+                          boxShadow: AlongsideTheme.softShadow,
                         ),
                         child: const Row(
                           children: [
                             Icon(Icons.check_circle_rounded,
-                                color: RideLinkTheme.accentGreen, size: 20),
+                                color: AlongsideTheme.accentGreen, size: 20),
                             SizedBox(width: 10),
                             Text(
                               'Everyone is settled up',
@@ -209,7 +209,7 @@ class ExpensesView extends StatelessWidget {
                         final involvesYou = t.toUid == viewModel.currentUserId ||
                             t.fromUid == viewModel.currentUserId;
                         final avatarColor =
-                            RideLinkTheme.avatarColorFor(fromName);
+                            AlongsideTheme.avatarColorFor(fromName);
 
                         return SmoothReveal(
                           delay: Duration(milliseconds: idx * 45),
@@ -219,9 +219,9 @@ class ExpensesView extends StatelessWidget {
                               vertical: 14,
                             ),
                             decoration: BoxDecoration(
-                              color: RideLinkTheme.cardDark,
+                              color: AlongsideTheme.cardDark,
                               borderRadius: BorderRadius.circular(22),
-                              boxShadow: RideLinkTheme.softShadow,
+                              boxShadow: AlongsideTheme.softShadow,
                             ),
                             child: Row(
                               children: [
@@ -261,7 +261,7 @@ class ExpensesView extends StatelessWidget {
                                         style: const TextStyle(
                                           fontSize: 15,
                                           fontWeight: FontWeight.w800,
-                                          color: RideLinkTheme.accentAmber,
+                                          color: AlongsideTheme.accentAmber,
                                           fontFeatures: [
                                             FontFeature.tabularFigures()
                                           ],
@@ -279,8 +279,8 @@ class ExpensesView extends StatelessWidget {
                                     ),
                                     decoration: BoxDecoration(
                                       color: involvesYou
-                                          ? RideLinkTheme.accentAmber
-                                          : RideLinkTheme.cardDark,
+                                          ? AlongsideTheme.accentAmber
+                                          : AlongsideTheme.cardDark,
                                       borderRadius: BorderRadius.circular(22),
                                       border: involvesYou
                                           ? null
@@ -295,7 +295,7 @@ class ExpensesView extends StatelessWidget {
                                         fontWeight: FontWeight.w700,
                                         color: involvesYou
                                             ? Colors.white
-                                            : RideLinkTheme.textPrimary,
+                                            : AlongsideTheme.textPrimary,
                                       ),
                                     ),
                                   ),
@@ -318,7 +318,7 @@ class ExpensesView extends StatelessWidget {
                         fontSize: 11.5,
                         letterSpacing: 1.0,
                         fontWeight: FontWeight.w700,
-                        color: RideLinkTheme.textSecondary,
+                        color: AlongsideTheme.textSecondary,
                       ),
                     ),
                   ),
@@ -328,9 +328,9 @@ class ExpensesView extends StatelessWidget {
                     padding: const EdgeInsets.fromLTRB(20, 0, 20, 112),
                     child: Container(
                       decoration: BoxDecoration(
-                        color: RideLinkTheme.cardDark,
+                        color: AlongsideTheme.cardDark,
                         borderRadius: BorderRadius.circular(24),
-                        boxShadow: RideLinkTheme.softShadow,
+                        boxShadow: AlongsideTheme.softShadow,
                       ),
                       child: Column(
                         children: List.generate(
@@ -347,7 +347,7 @@ class ExpensesView extends StatelessWidget {
                                   const Divider(
                                     indent: 18,
                                     endIndent: 18,
-                                    color: RideLinkTheme.hairline,
+                                    color: AlongsideTheme.hairline,
                                   ),
                                 Padding(
                                   padding: const EdgeInsets.symmetric(
@@ -367,7 +367,7 @@ class ExpensesView extends StatelessWidget {
                                                 fontWeight: FontWeight.w700,
                                                 fontSize: 14.5,
                                                 color:
-                                                    RideLinkTheme.textPrimary,
+                                                    AlongsideTheme.textPrimary,
                                               ),
                                             ),
                                             const SizedBox(height: 2),
@@ -377,7 +377,7 @@ class ExpensesView extends StatelessWidget {
                                                   : 'Paid by $payer · split ${exp.splitAmong.length}',
                                               style: const TextStyle(
                                                 fontSize: 12.5,
-                                                color: RideLinkTheme
+                                                color: AlongsideTheme
                                                     .textSecondary,
                                               ),
                                             ),
@@ -389,7 +389,7 @@ class ExpensesView extends StatelessWidget {
                                         style: const TextStyle(
                                           fontWeight: FontWeight.w800,
                                           fontSize: 15.5,
-                                          color: RideLinkTheme.textPrimary,
+                                          color: AlongsideTheme.textPrimary,
                                           fontFeatures: [
                                             FontFeature.tabularFigures()
                                           ],
@@ -427,7 +427,7 @@ class ExpensesView extends StatelessWidget {
     await showModalBottomSheet<void>(
       context: context,
       isScrollControlled: true,
-      backgroundColor: RideLinkTheme.cardDark,
+      backgroundColor: AlongsideTheme.cardDark,
       shape: const RoundedRectangleBorder(
         borderRadius: BorderRadius.vertical(top: Radius.circular(26)),
       ),
@@ -511,7 +511,7 @@ class ExpensesView extends StatelessWidget {
                   style: TextStyle(
                     fontSize: 12.5,
                     fontWeight: FontWeight.w600,
-                    color: RideLinkTheme.textSecondary,
+                    color: AlongsideTheme.textSecondary,
                   ),
                 ),
                 const SizedBox(height: 8),
@@ -523,8 +523,8 @@ class ExpensesView extends StatelessWidget {
                     return FilterChip(
                       label: Text(m.displayName),
                       selected: selected,
-                      selectedColor: RideLinkTheme.accentSoft,
-                      checkmarkColor: RideLinkTheme.accentAmber,
+                      selectedColor: AlongsideTheme.accentSoft,
+                      checkmarkColor: AlongsideTheme.accentAmber,
                       onSelected: (checked) {
                         setModalState(() {
                           if (checked) {

@@ -116,7 +116,7 @@ class _RiderProfileSheetState extends State<RiderProfileSheet> {
                 'Auto-selects models via NHTSA vPIC & loads bike photos via Wikipedia.',
                 style: TextStyle(
                   fontSize: 12.5,
-                  color: RideLinkTheme.textSecondary,
+                  color: AlongsideTheme.textSecondary,
                 ),
               ),
               const SizedBox(height: 14),
@@ -126,7 +126,7 @@ class _RiderProfileSheetState extends State<RiderProfileSheet> {
                 height: 136,
                 width: double.infinity,
                 decoration: BoxDecoration(
-                  color: RideLinkTheme.bgDark,
+                  color: AlongsideTheme.bgDark,
                   borderRadius: BorderRadius.circular(20),
                 ),
                 clipBehavior: Clip.antiAlias,
@@ -154,7 +154,7 @@ class _RiderProfileSheetState extends State<RiderProfileSheet> {
                   fontSize: 11,
                   fontWeight: FontWeight.w700,
                   letterSpacing: 0.9,
-                  color: RideLinkTheme.textSecondary,
+                  color: AlongsideTheme.textSecondary,
                 ),
               ),
               const SizedBox(height: 8),
@@ -166,7 +166,7 @@ class _RiderProfileSheetState extends State<RiderProfileSheet> {
                   return ChoiceChip(
                     label: Text(t.label),
                     selected: selected,
-                    selectedColor: RideLinkTheme.accentSoft,
+                    selectedColor: AlongsideTheme.accentSoft,
                     onSelected: (_) => setState(() => _riderType = t),
                   );
                 }).toList(),
@@ -244,14 +244,14 @@ class _RiderProfileSheetState extends State<RiderProfileSheet> {
           const Icon(
             Icons.two_wheeler_rounded,
             size: 42,
-            color: RideLinkTheme.accentAmber,
+            color: AlongsideTheme.accentAmber,
           ),
           const SizedBox(height: 4),
           Text(
             '$_selectedMake $_selectedModel',
             style: const TextStyle(
               fontWeight: FontWeight.w700,
-              color: RideLinkTheme.textSecondary,
+              color: AlongsideTheme.textSecondary,
             ),
           ),
         ],

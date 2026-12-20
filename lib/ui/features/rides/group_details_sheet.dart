@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
 import '../../../domain/models/ride_group.dart';
 import '../../../domain/models/rider.dart';
-import '../../core/ridelink_widgets.dart';
+import '../../core/alongside_widgets.dart';
 import '../../core/theme.dart';
 
 class GroupDetailsSheet extends StatelessWidget {
@@ -45,7 +45,7 @@ class GroupDetailsSheet extends StatelessWidget {
                       'Room ${group.code} · ${members.length} rider${members.length == 1 ? '' : 's'}',
                       style: const TextStyle(
                         fontSize: 13,
-                        color: RideLinkTheme.slate,
+                        color: AlongsideTheme.slate,
                       ),
                     ),
                   ],
@@ -71,7 +71,7 @@ class GroupDetailsSheet extends StatelessWidget {
                   child: ListTile(
                     leading: CircleAvatar(
                       backgroundColor:
-                          RideLinkTheme.avatarColorFor(m.displayName),
+                          AlongsideTheme.avatarColorFor(m.displayName),
                       child: Text(
                         m.displayName.isNotEmpty
                             ? m.displayName[0].toUpperCase()
@@ -90,14 +90,14 @@ class GroupDetailsSheet extends StatelessWidget {
                       '${m.bikeName} · ${m.intercomBrand} · ${stale ? 'Stale signal' : 'Live'}',
                       style: const TextStyle(fontSize: 12),
                     ),
-                    trailing: RideLinkStatusPill(
+                    trailing: AlongsideStatusPill(
                       label: m.role.label,
                       icon: Icons.verified_user_outlined,
                       tone: m.role == RiderRole.lead
-                          ? RideLinkStatusTone.brand
+                          ? AlongsideStatusTone.brand
                           : m.role == RiderRole.sweep
-                              ? RideLinkStatusTone.success
-                              : RideLinkStatusTone.neutral,
+                              ? AlongsideStatusTone.success
+                              : AlongsideStatusTone.neutral,
                       onTap: m.isCurrentUser ? onCycleSelfRole : null,
                     ),
                   ),
@@ -114,8 +114,8 @@ class GroupDetailsSheet extends StatelessWidget {
                 onLeaveGroup();
               },
               style: OutlinedButton.styleFrom(
-                foregroundColor: RideLinkTheme.emergencyRed,
-                side: const BorderSide(color: RideLinkTheme.emergencyRed),
+                foregroundColor: AlongsideTheme.emergencyRed,
+                side: const BorderSide(color: AlongsideTheme.emergencyRed),
               ),
               icon: const Icon(Icons.exit_to_app_rounded),
               label: const Text('Leave Ride Group'),

@@ -1,6 +1,6 @@
-# RideLink External Services & Free-Tier Limits
+# Alongside External Services & Free-Tier Limits
 
-All external services are wrapped behind Dart interfaces (`lib/data/services/` and `lib/data/repositories/`) with local/demo fallbacks so RideLink runs with zero API keys or billing setup.
+All external services are wrapped behind Dart interfaces (`lib/data/services/` and `lib/data/repositories/`) with local/demo fallbacks so Alongside runs with zero API keys or billing setup.
 
 | Service | Purpose | Free-Tier Limit & Terms (Verified) | Fallback / Self-Host Plan |
 | :--- | :--- | :--- | :--- |

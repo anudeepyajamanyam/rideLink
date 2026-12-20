@@ -152,7 +152,7 @@ class DemoOfflineMapService implements OfflineMapService {
       name: 'Nandi Hills & Chikkaballapur',
       subtitle: 'Ghat hairpins + NH44 corridor',
       sizeMb: 18.4,
-      pmtilesUrl: 'https://maps.ridelink.app/nandi_hills.pmtiles',
+      pmtilesUrl: 'https://maps.alongside.app/nandi_hills.pmtiles',
       isDownloaded: true,
       downloadProgress: 1.0,
     ),
@@ -161,14 +161,14 @@ class DemoOfflineMapService implements OfflineMapService {
       name: 'Coorg (Kodagu)',
       subtitle: 'Madikeri, Kushalnagar & Virajpet',
       sizeMb: 34.2,
-      pmtilesUrl: 'https://maps.ridelink.app/coorg.pmtiles',
+      pmtilesUrl: 'https://maps.alongside.app/coorg.pmtiles',
     ),
     const OfflineMapRegion(
       id: 'western_ghats',
       name: 'Western Ghats (Chikmagalur – Agumbe)',
       subtitle: 'Zero-signal rainforest passes',
       sizeMb: 46.8,
-      pmtilesUrl: 'https://maps.ridelink.app/western_ghats.pmtiles',
+      pmtilesUrl: 'https://maps.alongside.app/western_ghats.pmtiles',
     ),
   ];
 

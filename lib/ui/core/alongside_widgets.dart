@@ -1,30 +1,30 @@
 import 'package:flutter/material.dart';
 import 'theme.dart';
 
-enum RideLinkStatusTone { neutral, success, warning, emergency, brand }
+enum AlongsideStatusTone { neutral, success, warning, emergency, brand }
 
-class RideLinkStatusPill extends StatelessWidget {
-  const RideLinkStatusPill({
+class AlongsideStatusPill extends StatelessWidget {
+  const AlongsideStatusPill({
     super.key,
     required this.label,
     required this.icon,
-    this.tone = RideLinkStatusTone.neutral,
+    this.tone = AlongsideStatusTone.neutral,
     this.onTap,
   });
 
   final String label;
   final IconData icon;
-  final RideLinkStatusTone tone;
+  final AlongsideStatusTone tone;
   final VoidCallback? onTap;
 
   @override
   Widget build(BuildContext context) {
     final color = switch (tone) {
-      RideLinkStatusTone.success => RideLinkTheme.successGreen,
-      RideLinkStatusTone.warning => RideLinkTheme.warningAmber,
-      RideLinkStatusTone.emergency => RideLinkTheme.emergencyRed,
-      RideLinkStatusTone.brand => RideLinkTheme.brandOrange,
-      RideLinkStatusTone.neutral => RideLinkTheme.slate,
+      AlongsideStatusTone.success => AlongsideTheme.successGreen,
+      AlongsideStatusTone.warning => AlongsideTheme.warningAmber,
+      AlongsideStatusTone.emergency => AlongsideTheme.emergencyRed,
+      AlongsideStatusTone.brand => AlongsideTheme.brandOrange,
+      AlongsideStatusTone.neutral => AlongsideTheme.slate,
     };
 
     return InkWell(
@@ -48,8 +48,8 @@ class RideLinkStatusPill extends StatelessWidget {
               style: TextStyle(
                 fontSize: 12,
                 fontWeight: FontWeight.w600,
-                color: tone == RideLinkStatusTone.warning
-                    ? RideLinkTheme.midnight
+                color: tone == AlongsideStatusTone.warning
+                    ? AlongsideTheme.midnight
                     : color,
               ),
             ),
@@ -60,8 +60,8 @@ class RideLinkStatusPill extends StatelessWidget {
   }
 }
 
-class RideLinkOfflineBanner extends StatelessWidget {
-  const RideLinkOfflineBanner({
+class AlongsideOfflineBanner extends StatelessWidget {
+  const AlongsideOfflineBanner({
     super.key,
     this.message = 'Offline mode: cached maps and local safety tools remain ready.',
     this.onRetry,
@@ -75,10 +75,10 @@ class RideLinkOfflineBanner extends StatelessWidget {
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
       decoration: BoxDecoration(
-        color: RideLinkTheme.warningAmber.withValues(alpha: 0.18),
+        color: AlongsideTheme.warningAmber.withValues(alpha: 0.18),
         borderRadius: BorderRadius.circular(16),
         border: Border.all(
-          color: RideLinkTheme.warningAmber.withValues(alpha: 0.5),
+          color: AlongsideTheme.warningAmber.withValues(alpha: 0.5),
         ),
       ),
       child: Row(
@@ -86,7 +86,7 @@ class RideLinkOfflineBanner extends StatelessWidget {
           const Icon(
             Icons.wifi_off_rounded,
             size: 18,
-            color: RideLinkTheme.midnight,
+            color: AlongsideTheme.midnight,
           ),
           const SizedBox(width: 10),
           Expanded(
@@ -95,7 +95,7 @@ class RideLinkOfflineBanner extends StatelessWidget {
               style: const TextStyle(
                 fontSize: 12.5,
                 fontWeight: FontWeight.w600,
-                color: RideLinkTheme.midnight,
+                color: AlongsideTheme.midnight,
               ),
             ),
           ),
@@ -110,15 +110,15 @@ class RideLinkOfflineBanner extends StatelessWidget {
   }
 }
 
-class RideLinkStateBox extends StatelessWidget {
-  const RideLinkStateBox({
+class AlongsideStateBox extends StatelessWidget {
+  const AlongsideStateBox({
     super.key,
     required this.icon,
     required this.title,
     required this.subtitle,
     this.actionLabel,
     this.onAction,
-    this.tone = RideLinkStatusTone.neutral,
+    this.tone = AlongsideStatusTone.neutral,
   });
 
   final IconData icon;
@@ -126,16 +126,16 @@ class RideLinkStateBox extends StatelessWidget {
   final String subtitle;
   final String? actionLabel;
   final VoidCallback? onAction;
-  final RideLinkStatusTone tone;
+  final AlongsideStatusTone tone;
 
   @override
   Widget build(BuildContext context) {
     final color = switch (tone) {
-      RideLinkStatusTone.success => RideLinkTheme.successGreen,
-      RideLinkStatusTone.warning => RideLinkTheme.warningAmber,
-      RideLinkStatusTone.emergency => RideLinkTheme.emergencyRed,
-      RideLinkStatusTone.brand => RideLinkTheme.brandOrange,
-      RideLinkStatusTone.neutral => RideLinkTheme.deepNavy,
+      AlongsideStatusTone.success => AlongsideTheme.successGreen,
+      AlongsideStatusTone.warning => AlongsideTheme.warningAmber,
+      AlongsideStatusTone.emergency => AlongsideTheme.emergencyRed,
+      AlongsideStatusTone.brand => AlongsideTheme.brandOrange,
+      AlongsideStatusTone.neutral => AlongsideTheme.deepNavy,
     };
 
     return Card(
@@ -164,7 +164,7 @@ class RideLinkStateBox extends StatelessWidget {
               textAlign: TextAlign.center,
               style: const TextStyle(
                 fontSize: 13,
-                color: RideLinkTheme.slate,
+                color: AlongsideTheme.slate,
               ),
             ),
             if (actionLabel != null && onAction != null) ...[

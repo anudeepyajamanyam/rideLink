@@ -40,7 +40,7 @@ abstract class OfflineQueueStore {
 }
 
 class LocalOfflineQueueStore implements OfflineQueueStore {
-  static const _key = 'ridelink_offline_queue_v1';
+  static const _key = 'alongside_offline_queue_v1';
 
   @override
   Future<List<QueuedOfflineAction>> listPending() async {

@@ -5,8 +5,8 @@ import '../../../data/services/network_resilience_service.dart';
 import '../../../domain/models/ride_group.dart';
 import '../../../domain/models/rider_profile.dart';
 import '../../../services/audio_router_service.dart';
-import '../../core/ridelink_logo.dart';
-import '../../core/ridelink_widgets.dart';
+import '../../core/alongside_logo.dart';
+import '../../core/alongside_widgets.dart';
 import '../../core/theme.dart';
 
 class HomeView extends StatefulWidget {
@@ -78,9 +78,9 @@ class _HomeViewState extends State<HomeView> {
         final surface = theme.colorScheme.surface;
         final onSurface = theme.colorScheme.onSurface;
         final borderColor =
-            isDark ? RideLinkTheme.hairlineDark : RideLinkTheme.hairlineLight;
+            isDark ? AlongsideTheme.hairlineDark : AlongsideTheme.hairlineLight;
         final iconTileBg =
-            isDark ? RideLinkTheme.midnightElevated : RideLinkTheme.warmIvory;
+            isDark ? AlongsideTheme.midnightElevated : AlongsideTheme.warmIvory;
 
         return Scaffold(
           body: SafeArea(
@@ -88,14 +88,14 @@ class _HomeViewState extends State<HomeView> {
             child: ListView(
               padding: const EdgeInsets.fromLTRB(18, 12, 18, 28),
               children: [
-                // Top Header: RideLink Logo + Theme Toggle + Bell + Top-Right Profile Avatar
+                // Top Header: Alongside Logo + Theme Toggle + Bell + Top-Right Profile Avatar
                 Row(
                   children: [
-                    const RideLinkLogo(size: 38),
+                    const AlongsideLogo(size: 38),
                     const SizedBox(width: 10),
                     Expanded(
                       child: Text(
-                        'RideLink',
+                        'Alongside',
                         style: TextStyle(
                           fontSize: 22,
                           fontWeight: FontWeight.w800,
@@ -132,7 +132,7 @@ class _HomeViewState extends State<HomeView> {
                         decoration: BoxDecoration(
                           shape: BoxShape.circle,
                           border: Border.all(
-                            color: RideLinkTheme.brandOrange,
+                            color: AlongsideTheme.brandOrange,
                             width: 1.6,
                           ),
                         ),
@@ -149,7 +149,7 @@ class _HomeViewState extends State<HomeView> {
                 const SizedBox(height: 16),
 
                 if (isOffline) ...[
-                  const RideLinkOfflineBanner(),
+                  const AlongsideOfflineBanner(),
                   const SizedBox(height: 12),
                 ],
 
@@ -176,7 +176,7 @@ class _HomeViewState extends State<HomeView> {
                             color: iconTileBg,
                             child: const Icon(
                               Icons.groups_rounded,
-                              color: RideLinkTheme.brandOrange,
+                              color: AlongsideTheme.brandOrange,
                             ),
                           ),
                         ),
@@ -205,7 +205,7 @@ class _HomeViewState extends State<HomeView> {
                                       ? 'Headset: ${headset.name}'
                                       : 'Tap + to create or join a ride crew',
                               style: const TextStyle(
-                                color: RideLinkTheme.slate,
+                                color: AlongsideTheme.slate,
                                 fontSize: 12,
                               ),
                             ),
@@ -215,8 +215,8 @@ class _HomeViewState extends State<HomeView> {
                       IconButton.filled(
                         onPressed: widget.onCreateRide ?? widget.onOpenIntercom,
                         style: IconButton.styleFrom(
-                          backgroundColor: RideLinkTheme.brandOrange,
-                          foregroundColor: RideLinkTheme.white,
+                          backgroundColor: AlongsideTheme.brandOrange,
+                          foregroundColor: AlongsideTheme.white,
                         ),
                         icon: Icon(
                           widget.activeGroup != null
@@ -237,7 +237,7 @@ class _HomeViewState extends State<HomeView> {
                   child: FilledButton(
                     onPressed: widget.onStartRide,
                     child: const Text(
-                      'Start Ride',
+                      'Start Trip',
                       style: TextStyle(
                         fontSize: 16,
                         fontWeight: FontWeight.w700,
@@ -271,25 +271,25 @@ class _HomeViewState extends State<HomeView> {
                     _DarkHomeTile(
                       icon: Icons.local_cafe_rounded,
                       label: 'Pit Stop',
-                      iconColor: RideLinkTheme.warningAmber,
+                      iconColor: AlongsideTheme.warningAmber,
                       onTap: widget.onPitStop ?? widget.onStartRide,
                     ),
                     _DarkHomeTile(
                       icon: Icons.local_gas_station_rounded,
                       label: 'Fuel Alert',
-                      iconColor: RideLinkTheme.brandOrange,
+                      iconColor: AlongsideTheme.brandOrange,
                       onTap: widget.onFuelAlert ?? widget.onStartRide,
                     ),
                     _DarkHomeTile(
                       icon: Icons.account_balance_wallet_rounded,
                       label: 'Split Expenses',
-                      iconColor: RideLinkTheme.successGreen,
+                      iconColor: AlongsideTheme.successGreen,
                       onTap: widget.onOpenExpenses,
                     ),
                     _DarkHomeTile(
                       icon: Icons.shield_rounded,
                       label: 'Safety',
-                      iconColor: RideLinkTheme.emergencyRed,
+                      iconColor: AlongsideTheme.emergencyRed,
                       onTap: widget.onOpenSafety,
                     ),
                   ],
@@ -329,7 +329,7 @@ class _HomeViewState extends State<HomeView> {
                               color: iconTileBg,
                               child: const Icon(
                                 Icons.landscape_rounded,
-                                color: RideLinkTheme.brandOrange,
+                                color: AlongsideTheme.brandOrange,
                               ),
                             ),
                           ),
@@ -351,7 +351,7 @@ class _HomeViewState extends State<HomeView> {
                               Text(
                                 '${upcoming.meetPoint} · ${upcoming.rsvpCount} going',
                                 style: const TextStyle(
-                                  color: RideLinkTheme.slate,
+                                  color: AlongsideTheme.slate,
                                   fontSize: 12,
                                 ),
                               ),
@@ -363,7 +363,7 @@ class _HomeViewState extends State<HomeView> {
                           child: Text(
                             upcoming.isGoing ? 'Joined' : 'View Details ›',
                             style: const TextStyle(
-                              color: RideLinkTheme.brandOrange,
+                              color: AlongsideTheme.brandOrange,
                               fontWeight: FontWeight.w700,
                               fontSize: 12.5,
                             ),
@@ -386,7 +386,7 @@ class _DarkHomeTile extends StatelessWidget {
     required this.icon,
     required this.label,
     required this.onTap,
-    this.iconColor = RideLinkTheme.white,
+    this.iconColor = AlongsideTheme.white,
   });
 
   final IconData icon;
@@ -401,9 +401,9 @@ class _DarkHomeTile extends StatelessWidget {
     final surface = theme.colorScheme.surface;
     final onSurface = theme.colorScheme.onSurface;
     final borderColor =
-        isDark ? RideLinkTheme.hairlineDark : RideLinkTheme.hairlineLight;
+        isDark ? AlongsideTheme.hairlineDark : AlongsideTheme.hairlineLight;
     final iconBg =
-        isDark ? RideLinkTheme.midnightElevated : RideLinkTheme.warmIvory;
+        isDark ? AlongsideTheme.midnightElevated : AlongsideTheme.warmIvory;
 
     return Material(
       color: surface,

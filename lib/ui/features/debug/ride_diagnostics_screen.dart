@@ -65,7 +65,7 @@ class RideDiagnosticsScreen extends StatelessWidget {
           const SizedBox(height: 20),
           ElevatedButton.icon(
             style: ElevatedButton.styleFrom(
-              backgroundColor: RideLinkTheme.emergencyRed,
+              backgroundColor: AlongsideTheme.emergencyRed,
               foregroundColor: Colors.white,
               minimumSize: const Size.fromHeight(50),
             ),

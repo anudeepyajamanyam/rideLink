@@ -1,10 +1,10 @@
 import 'package:flutter_test/flutter_test.dart';
-import 'package:ridelink/data/repositories/ride_repository.dart';
-import 'package:ridelink/data/services/network_resilience_service.dart';
-import 'package:ridelink/data/services/webrtc_intercom_service.dart';
-import 'package:ridelink/domain/models/expense.dart';
-import 'package:ridelink/domain/use_cases/debt_simplifier.dart';
-import 'package:ridelink/main.dart';
+import 'package:alongside/data/repositories/ride_repository.dart';
+import 'package:alongside/data/services/network_resilience_service.dart';
+import 'package:alongside/data/services/webrtc_intercom_service.dart';
+import 'package:alongside/domain/models/expense.dart';
+import 'package:alongside/domain/use_cases/debt_simplifier.dart';
+import 'package:alongside/main.dart';
 
 void main() {
   group('DebtSimplifier', () {
@@ -105,17 +105,17 @@ void main() {
     service.dispose();
   });
 
-  testWidgets('RideLinkApp renders Home, 5 tabs, and Intercom without Demo Mode', (tester) async {
+  testWidgets('AlongsideApp renders Home, 5 tabs, and Intercom without Demo Mode', (tester) async {
     final repo = LocalRideRepository();
     final webrtc = WebRtcIntercomService();
 
     await tester.pumpWidget(
-      RideLinkApp(rideRepository: repo, webrtcService: webrtc),
+      AlongsideApp(rideRepository: repo, webrtcService: webrtc),
     );
     await tester.pump(const Duration(milliseconds: 600));
 
     expect(find.text('Demo Mode'), findsNothing);
-    expect(find.text('Start Ride'), findsOneWidget);
+    expect(find.text('Start Trip'), findsOneWidget);
     expect(find.text('Live Map'), findsOneWidget);
     expect(find.text('Home'), findsOneWidget);
     expect(find.text('Intercom'), findsWidgets);

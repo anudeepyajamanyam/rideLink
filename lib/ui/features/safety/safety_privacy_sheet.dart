@@ -82,7 +82,7 @@ class _SafetyPrivacySheetState extends State<SafetyPrivacySheet> {
                     'Live trip-share, check-in timers, buddy alerts, and DPDP privacy controls.',
                     style: TextStyle(
                       fontSize: 12.5,
-                      color: RideLinkTheme.textSecondary,
+                      color: AlongsideTheme.textSecondary,
                     ),
                   ),
                   const SizedBox(height: 16),
@@ -91,7 +91,7 @@ class _SafetyPrivacySheetState extends State<SafetyPrivacySheet> {
                   Container(
                     padding: const EdgeInsets.all(14),
                     decoration: BoxDecoration(
-                      color: RideLinkTheme.bgDark,
+                      color: AlongsideTheme.bgDark,
                       borderRadius: BorderRadius.circular(18),
                     ),
                     child: Column(
@@ -108,7 +108,7 @@ class _SafetyPrivacySheetState extends State<SafetyPrivacySheet> {
                               : 'Auto-expires when your ride ends. No app needed to view.',
                           style: const TextStyle(
                             fontSize: 12,
-                            color: RideLinkTheme.textSecondary,
+                            color: AlongsideTheme.textSecondary,
                           ),
                         ),
                         const SizedBox(height: 10),
@@ -129,7 +129,7 @@ class _SafetyPrivacySheetState extends State<SafetyPrivacySheet> {
                                     );
                                     try {
                                       await Share.share(
-                                        'Track my RideLink trip live: ${created.shareUrl}',
+                                        'Track my Alongside trip live: ${created.shareUrl}',
                                       );
                                     } catch (_) {}
                                   }
@@ -153,7 +153,7 @@ class _SafetyPrivacySheetState extends State<SafetyPrivacySheet> {
                   Container(
                     padding: const EdgeInsets.all(14),
                     decoration: BoxDecoration(
-                      color: RideLinkTheme.bgDark,
+                      color: AlongsideTheme.bgDark,
                       borderRadius: BorderRadius.circular(18),
                     ),
                     child: Column(
@@ -235,7 +235,7 @@ class _SafetyPrivacySheetState extends State<SafetyPrivacySheet> {
                   SwitchListTile(
                     contentPadding: EdgeInsets.zero,
                     value: mod.isVerifiedWoman,
-                    activeThumbColor: RideLinkTheme.accentAmber,
+                    activeThumbColor: AlongsideTheme.accentAmber,
                     title: const Text(
                       'Women-only room verification',
                       style: TextStyle(fontSize: 13.5, fontWeight: FontWeight.w600),
@@ -253,7 +253,7 @@ class _SafetyPrivacySheetState extends State<SafetyPrivacySheet> {
                   SwitchListTile(
                     contentPadding: EdgeInsets.zero,
                     value: mod.hideFromRiderList,
-                    activeThumbColor: RideLinkTheme.accentAmber,
+                    activeThumbColor: AlongsideTheme.accentAmber,
                     title: const Text(
                       'Hide me from public rider lists',
                       style: TextStyle(fontSize: 13.5, fontWeight: FontWeight.w600),
@@ -277,9 +277,9 @@ class _SafetyPrivacySheetState extends State<SafetyPrivacySheet> {
                       Expanded(
                         child: OutlinedButton(
                           style: OutlinedButton.styleFrom(
-                            foregroundColor: RideLinkTheme.accentRed,
+                            foregroundColor: AlongsideTheme.accentRed,
                             side: const BorderSide(
-                              color: RideLinkTheme.accentRed,
+                              color: AlongsideTheme.accentRed,
                             ),
                           ),
                           onPressed: () async {

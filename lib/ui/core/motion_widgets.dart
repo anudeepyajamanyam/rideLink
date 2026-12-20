@@ -230,7 +230,7 @@ class SpeakingBars extends StatefulWidget {
   const SpeakingBars({
     super.key,
     required this.isActive,
-    this.color = RideLinkTheme.accentGreen,
+    this.color = AlongsideTheme.accentGreen,
   });
 
   final bool isActive;
@@ -317,23 +317,23 @@ class SignalPill extends StatelessWidget {
   Widget build(BuildContext context) {
     final (fg, bg, label) = switch (quality) {
       SignalQuality.strong => (
-          RideLinkTheme.accentGreen,
-          RideLinkTheme.accentGreenSoft,
+          AlongsideTheme.accentGreen,
+          AlongsideTheme.accentGreenSoft,
           'Strong',
         ),
       SignalQuality.moderate => (
-          RideLinkTheme.accentGreen,
-          RideLinkTheme.accentGreenSoft,
+          AlongsideTheme.accentGreen,
+          AlongsideTheme.accentGreenSoft,
           'Fair',
         ),
       SignalQuality.weak => (
-          RideLinkTheme.accentWarn,
+          AlongsideTheme.accentWarn,
           const Color(0xFFFEF3C7),
           'Low-BW',
         ),
       SignalQuality.offline => (
-          RideLinkTheme.accentAmber,
-          RideLinkTheme.accentSoft,
+          AlongsideTheme.accentAmber,
+          AlongsideTheme.accentSoft,
           'Mesh',
         ),
     };
@@ -423,7 +423,7 @@ class FloatingPillNav extends StatelessWidget {
                     width: itemWidth,
                     child: Container(
                       decoration: BoxDecoration(
-                        color: RideLinkTheme.accentAmber,
+                        color: AlongsideTheme.accentAmber,
                         borderRadius: BorderRadius.circular(30),
                       ),
                     ),

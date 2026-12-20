@@ -40,7 +40,7 @@ class OfflineMapsSheet extends StatelessWidget {
                   'Protomaps PMTiles hosted on Cloudflare R2. Download once per region for zero-signal ghats.',
                   style: TextStyle(
                     fontSize: 12.5,
-                    color: RideLinkTheme.textSecondary,
+                    color: AlongsideTheme.textSecondary,
                   ),
                 ),
                 const SizedBox(height: 14),
@@ -57,7 +57,7 @@ class OfflineMapsSheet extends StatelessWidget {
                       return Container(
                         padding: const EdgeInsets.all(14),
                         decoration: BoxDecoration(
-                          color: RideLinkTheme.bgDark,
+                          color: AlongsideTheme.bgDark,
                           borderRadius: BorderRadius.circular(18),
                         ),
                         child: Column(
@@ -82,7 +82,7 @@ class OfflineMapsSheet extends StatelessWidget {
                                         '${region.subtitle} · ${region.sizeMb.toStringAsFixed(1)} MB',
                                         style: const TextStyle(
                                           fontSize: 12,
-                                          color: RideLinkTheme.textSecondary,
+                                          color: AlongsideTheme.textSecondary,
                                         ),
                                       ),
                                     ],
@@ -94,7 +94,7 @@ class OfflineMapsSheet extends StatelessWidget {
                                     tooltip: 'Delete offline map',
                                     icon: const Icon(
                                       Icons.delete_outline_rounded,
-                                      color: RideLinkTheme.accentRed,
+                                      color: AlongsideTheme.accentRed,
                                     ),
                                     onPressed: () =>
                                         viewModel.deleteOfflineRegion(region.id),
@@ -117,8 +117,8 @@ class OfflineMapsSheet extends StatelessWidget {
                               const SizedBox(height: 8),
                               LinearProgressIndicator(
                                 value: region.downloadProgress,
-                                color: RideLinkTheme.accentAmber,
-                                backgroundColor: RideLinkTheme.surfaceElevated,
+                                color: AlongsideTheme.accentAmber,
+                                backgroundColor: AlongsideTheme.surfaceElevated,
                               ),
                             ],
                           ],

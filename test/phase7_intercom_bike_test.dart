@@ -1,15 +1,15 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:ridelink/data/repositories/ride_repository.dart';
-import 'package:ridelink/data/services/bike_catalog_service.dart';
-import 'package:ridelink/data/services/bluetooth_audio_service.dart';
-import 'package:ridelink/data/services/network_resilience_service.dart';
-import 'package:ridelink/data/services/webrtc_intercom_service.dart';
-import 'package:ridelink/domain/models/intercom_catalog.dart';
-import 'package:ridelink/domain/models/rider_profile.dart';
-import 'package:ridelink/ui/features/intercom/view_models/intercom_view_model.dart';
-import 'package:ridelink/ui/features/intercom/views/bluetooth_wizard_sheet.dart';
-import 'package:ridelink/ui/features/onboarding/rider_profile_sheet.dart';
+import 'package:alongside/data/repositories/ride_repository.dart';
+import 'package:alongside/data/services/bike_catalog_service.dart';
+import 'package:alongside/data/services/bluetooth_audio_service.dart';
+import 'package:alongside/data/services/network_resilience_service.dart';
+import 'package:alongside/data/services/webrtc_intercom_service.dart';
+import 'package:alongside/domain/models/intercom_catalog.dart';
+import 'package:alongside/domain/models/rider_profile.dart';
+import 'package:alongside/ui/features/intercom/view_models/intercom_view_model.dart';
+import 'package:alongside/ui/features/intercom/views/bluetooth_wizard_sheet.dart';
+import 'package:alongside/ui/features/onboarding/rider_profile_sheet.dart';
 
 void main() {
   group('IntercomCatalog & RiderProfile', () {

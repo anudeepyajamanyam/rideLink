@@ -1,8 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:ridelink/data/services/emergency_card_repository.dart';
-import 'package:ridelink/ui/features/rides/create_ride_sheet.dart';
-import 'package:ridelink/ui/features/safety/safety_centre_sheet.dart';
+import 'package:alongside/data/services/emergency_card_repository.dart';
+import 'package:alongside/ui/features/rides/create_ride_sheet.dart';
+import 'package:alongside/ui/features/safety/safety_centre_sheet.dart';
 
 void main() {
   testWidgets('CreateRideSheet validates empty name and submits valid ride', (
@@ -21,16 +21,19 @@ void main() {
       ),
     );
 
-    await tester.tap(find.text('Create Ride & Get Code'));
+    final submitBtn = find.text('Create Trip & Get Code');
+    await tester.ensureVisible(submitBtn);
+    await tester.tap(submitBtn);
     await tester.pump();
-    expect(find.text('Please enter a ride or crew name.'), findsOneWidget);
+    expect(find.text('Please enter a trip or group name.'), findsOneWidget);
     expect(createdName, isNull);
 
     await tester.enterText(
-      find.widgetWithText(TextField, 'Ride / Group Name *'),
+      find.widgetWithText(TextField, 'Trip / Group Name *'),
       'Coorg Coffee Run',
     );
-    await tester.tap(find.text('Create Ride & Get Code'));
+    await tester.ensureVisible(submitBtn);
+    await tester.tap(submitBtn);
     await tester.pumpAndSettle();
     expect(createdName, 'Coorg Coffee Run');
   });

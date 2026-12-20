@@ -19,7 +19,7 @@ async function main() {
   );
 
   const testEnv = await initializeTestEnvironment({
-    projectId: "ridelink-rules-test",
+    projectId: "alongside-rules-test",
     database: { rules: rtdbRules },
   });
 

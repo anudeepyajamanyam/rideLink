@@ -191,7 +191,7 @@ class _TrackingViewState extends State<TrackingView> {
     ];
     await showModalBottomSheet<void>(
       context: context,
-      backgroundColor: RideLinkTheme.cardDark,
+      backgroundColor: AlongsideTheme.cardDark,
       shape: const RoundedRectangleBorder(
         borderRadius: BorderRadius.vertical(top: Radius.circular(26)),
       ),
@@ -211,7 +211,7 @@ class _TrackingViewState extends State<TrackingView> {
                 'Powered by MapLibre GL + OpenFreeMap + OpenStreetMap (no API key).',
                 style: TextStyle(
                   fontSize: 12.5,
-                  color: RideLinkTheme.textSecondary,
+                  color: AlongsideTheme.textSecondary,
                 ),
               ),
               const SizedBox(height: 12),
@@ -221,7 +221,7 @@ class _TrackingViewState extends State<TrackingView> {
                       style: const TextStyle(fontWeight: FontWeight.w700)),
                   trailing: vm.mapStyleUrl == s.url
                       ? const Icon(Icons.check_circle_rounded,
-                          color: RideLinkTheme.accentAmber)
+                          color: AlongsideTheme.accentAmber)
                       : null,
                   onTap: () {
                     vm.setMapStyle(s.url);
@@ -240,7 +240,7 @@ class _TrackingViewState extends State<TrackingView> {
     await showModalBottomSheet<void>(
       context: context,
       isScrollControlled: true,
-      backgroundColor: RideLinkTheme.cardDark,
+      backgroundColor: AlongsideTheme.cardDark,
       shape: const RoundedRectangleBorder(
         borderRadius: BorderRadius.vertical(top: Radius.circular(26)),
       ),
@@ -275,7 +275,7 @@ class _TrackingViewState extends State<TrackingView> {
                   'GPS: ${vm.centerPoint.latitude.toStringAsFixed(4)}, ${vm.centerPoint.longitude.toStringAsFixed(4)}',
                   style: const TextStyle(
                     fontSize: 12.5,
-                    color: RideLinkTheme.textSecondary,
+                    color: AlongsideTheme.textSecondary,
                   ),
                 ),
                 if (vm.weather != null) ...[
@@ -284,7 +284,7 @@ class _TrackingViewState extends State<TrackingView> {
                     width: double.infinity,
                     padding: const EdgeInsets.all(12),
                     decoration: BoxDecoration(
-                      color: RideLinkTheme.accentSoft,
+                      color: AlongsideTheme.accentSoft,
                       borderRadius: BorderRadius.circular(14),
                     ),
                     child: Text(
@@ -305,7 +305,7 @@ class _TrackingViewState extends State<TrackingView> {
                     fontSize: 11,
                     fontWeight: FontWeight.w700,
                     letterSpacing: 1.0,
-                    color: RideLinkTheme.textSecondary,
+                    color: AlongsideTheme.textSecondary,
                   ),
                 ),
                 const SizedBox(height: 8),
@@ -316,8 +316,8 @@ class _TrackingViewState extends State<TrackingView> {
                     leading: Icon(
                       Icons.place_rounded,
                       color: p.isWellLitSafeStop
-                          ? RideLinkTheme.accentGreen
-                          : RideLinkTheme.accentAmber,
+                          ? AlongsideTheme.accentGreen
+                          : AlongsideTheme.accentAmber,
                     ),
                     title: Text(
                       p.name,
@@ -340,7 +340,7 @@ class _TrackingViewState extends State<TrackingView> {
     await showModalBottomSheet<void>(
       context: context,
       isScrollControlled: true,
-      backgroundColor: RideLinkTheme.cardDark,
+      backgroundColor: AlongsideTheme.cardDark,
       shape: const RoundedRectangleBorder(
         borderRadius: BorderRadius.vertical(top: Radius.circular(26)),
       ),
@@ -352,7 +352,7 @@ class _TrackingViewState extends State<TrackingView> {
     final gpx = widget.viewModel.exportActiveRouteGpx();
     if (gpx == null) return;
     try {
-      await Share.share(gpx, subject: 'RideLink Route GPX');
+      await Share.share(gpx, subject: 'Alongside Route GPX');
     } catch (_) {}
   }
 
@@ -410,9 +410,9 @@ class _TrackingViewState extends State<TrackingView> {
                           vertical: 14,
                         ),
                         decoration: BoxDecoration(
-                          color: RideLinkTheme.cardDark,
+                          color: AlongsideTheme.cardDark,
                           borderRadius: BorderRadius.circular(22),
-                          boxShadow: RideLinkTheme.softShadow,
+                          boxShadow: AlongsideTheme.softShadow,
                         ),
                         child: Row(
                           children: [
@@ -428,7 +428,7 @@ class _TrackingViewState extends State<TrackingView> {
                                     style: const TextStyle(
                                       fontWeight: FontWeight.w800,
                                       fontSize: 15.5,
-                                      color: RideLinkTheme.textPrimary,
+                                      color: AlongsideTheme.textPrimary,
                                     ),
                                   ),
                                   const SizedBox(height: 2),
@@ -437,7 +437,7 @@ class _TrackingViewState extends State<TrackingView> {
                                     '${route != null ? ' · ${route.totalDistanceKm.toStringAsFixed(0)} km' : ''}',
                                     style: const TextStyle(
                                       fontSize: 12.5,
-                                      color: RideLinkTheme.textSecondary,
+                                      color: AlongsideTheme.textSecondary,
                                       fontFeatures: [
                                         FontFeature.tabularFigures()
                                       ],
@@ -454,7 +454,7 @@ class _TrackingViewState extends State<TrackingView> {
                                   vertical: 7,
                                 ),
                                 decoration: BoxDecoration(
-                                  color: RideLinkTheme.accentGreenSoft,
+                                  color: AlongsideTheme.accentGreenSoft,
                                   borderRadius: BorderRadius.circular(20),
                                 ),
                                 child: Row(
@@ -465,8 +465,8 @@ class _TrackingViewState extends State<TrackingView> {
                                       height: 7,
                                       decoration: BoxDecoration(
                                         color: vm.isTrackingLive
-                                            ? RideLinkTheme.accentGreen
-                                            : RideLinkTheme.accentGreen
+                                            ? AlongsideTheme.accentGreen
+                                            : AlongsideTheme.accentGreen
                                                 .withValues(alpha: 0.45),
                                         shape: BoxShape.circle,
                                       ),
@@ -477,7 +477,7 @@ class _TrackingViewState extends State<TrackingView> {
                                       style: const TextStyle(
                                         fontSize: 11.5,
                                         fontWeight: FontWeight.w800,
-                                        color: RideLinkTheme.accentGreen,
+                                        color: AlongsideTheme.accentGreen,
                                       ),
                                     ),
                                   ],
@@ -496,16 +496,16 @@ class _TrackingViewState extends State<TrackingView> {
                             vertical: 8,
                           ),
                           decoration: BoxDecoration(
-                            color: RideLinkTheme.cardDark.withValues(alpha: 0.94),
+                            color: AlongsideTheme.cardDark.withValues(alpha: 0.94),
                             borderRadius: BorderRadius.circular(14),
-                            boxShadow: RideLinkTheme.softShadow,
+                            boxShadow: AlongsideTheme.softShadow,
                           ),
                           child: Row(
                             children: [
                               const Icon(
                                 Icons.wb_twilight_rounded,
                                 size: 16,
-                                color: RideLinkTheme.accentAmber,
+                                color: AlongsideTheme.accentAmber,
                               ),
                               const SizedBox(width: 8),
                               Expanded(
@@ -518,7 +518,7 @@ class _TrackingViewState extends State<TrackingView> {
                                   style: const TextStyle(
                                     fontSize: 12,
                                     fontWeight: FontWeight.w600,
-                                    color: RideLinkTheme.textPrimary,
+                                    color: AlongsideTheme.textPrimary,
                                   ),
                                 ),
                               ),
@@ -537,14 +537,14 @@ class _TrackingViewState extends State<TrackingView> {
                           decoration: BoxDecoration(
                             color: const Color(0xFFFEF3C7),
                             borderRadius: BorderRadius.circular(16),
-                            boxShadow: RideLinkTheme.softShadow,
+                            boxShadow: AlongsideTheme.softShadow,
                           ),
                           child: Row(
                             children: [
                               const Icon(
                                 Icons.warning_amber_rounded,
                                 size: 18,
-                                color: RideLinkTheme.accentWarn,
+                                color: AlongsideTheme.accentWarn,
                               ),
                               const SizedBox(width: 8),
                               Expanded(
@@ -553,7 +553,7 @@ class _TrackingViewState extends State<TrackingView> {
                                   style: const TextStyle(
                                     fontSize: 12.5,
                                     fontWeight: FontWeight.w700,
-                                    color: RideLinkTheme.textPrimary,
+                                    color: AlongsideTheme.textPrimary,
                                   ),
                                 ),
                               ),
@@ -570,7 +570,7 @@ class _TrackingViewState extends State<TrackingView> {
                             vertical: 10,
                           ),
                           decoration: BoxDecoration(
-                            color: RideLinkTheme.accentRed,
+                            color: AlongsideTheme.accentRed,
                             borderRadius: BorderRadius.circular(16),
                           ),
                           child: Text(
@@ -603,7 +603,7 @@ class _TrackingViewState extends State<TrackingView> {
                       '© OpenStreetMap contributors',
                       style: TextStyle(
                         fontSize: 10,
-                        color: RideLinkTheme.textSecondary,
+                        color: AlongsideTheme.textSecondary,
                       ),
                     ),
                   ),
@@ -622,9 +622,9 @@ class _TrackingViewState extends State<TrackingView> {
                         width: 48,
                         height: 48,
                         decoration: BoxDecoration(
-                          color: RideLinkTheme.cardDark,
+                          color: AlongsideTheme.cardDark,
                           shape: BoxShape.circle,
-                          boxShadow: RideLinkTheme.softShadow,
+                          boxShadow: AlongsideTheme.softShadow,
                         ),
                         child: const Center(
                           child: Text(
@@ -632,7 +632,7 @@ class _TrackingViewState extends State<TrackingView> {
                             style: TextStyle(
                               fontSize: 12.5,
                               fontWeight: FontWeight.w800,
-                              color: RideLinkTheme.accentRed,
+                              color: AlongsideTheme.accentRed,
                             ),
                           ),
                         ),
@@ -660,7 +660,7 @@ class _TrackingViewState extends State<TrackingView> {
                             width: 58,
                             height: 58,
                             decoration: const BoxDecoration(
-                              color: RideLinkTheme.accentRed,
+                              color: AlongsideTheme.accentRed,
                               shape: BoxShape.circle,
                               boxShadow: [
                                 BoxShadow(
@@ -800,10 +800,10 @@ class _VectorStyleFallbackMap extends StatelessWidget {
                       ),
                       decoration: BoxDecoration(
                         color: r.isCurrentUser
-                            ? RideLinkTheme.accentAmber
-                            : RideLinkTheme.cardDark,
+                            ? AlongsideTheme.accentAmber
+                            : AlongsideTheme.cardDark,
                         borderRadius: BorderRadius.circular(20),
-                        boxShadow: RideLinkTheme.softShadow,
+                        boxShadow: AlongsideTheme.softShadow,
                       ),
                       child: Text(
                         '${r.displayName.split(' ').first} · ${r.speedKmh.round()}',
@@ -812,7 +812,7 @@ class _VectorStyleFallbackMap extends StatelessWidget {
                           fontWeight: FontWeight.w700,
                           color: r.isCurrentUser
                               ? Colors.white
-                              : RideLinkTheme.textPrimary,
+                              : AlongsideTheme.textPrimary,
                         ),
                       ),
                     ),
@@ -832,7 +832,7 @@ class _VectorStyleFallbackMap extends StatelessWidget {
                               vertical: 5,
                             ),
                             decoration: BoxDecoration(
-                              color: RideLinkTheme.accentGreenSoft,
+                              color: AlongsideTheme.accentGreenSoft,
                               borderRadius: BorderRadius.circular(14),
                             ),
                             child: Text(
@@ -840,7 +840,7 @@ class _VectorStyleFallbackMap extends StatelessWidget {
                               style: const TextStyle(
                                 fontSize: 11,
                                 fontWeight: FontWeight.w700,
-                                color: RideLinkTheme.accentGreen,
+                                color: AlongsideTheme.accentGreen,
                               ),
                             ),
                           ),
@@ -867,7 +867,7 @@ class _VectorRoadPainter extends CustomPainter {
       ..strokeCap = StrokeCap.round;
 
     final routeLine = Paint()
-      ..color = RideLinkTheme.accentAmber
+      ..color = AlongsideTheme.accentAmber
       ..strokeWidth = 4
       ..style = PaintingStyle.stroke
       ..strokeCap = StrokeCap.round;
@@ -911,16 +911,16 @@ class _MapPinChip extends StatelessWidget {
       child: Container(
         padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 11),
         decoration: BoxDecoration(
-          color: RideLinkTheme.cardDark,
+          color: AlongsideTheme.cardDark,
           borderRadius: BorderRadius.circular(24),
-          boxShadow: RideLinkTheme.softShadow,
+          boxShadow: AlongsideTheme.softShadow,
         ),
         child: Text(
           label,
           style: const TextStyle(
             fontSize: 13,
             fontWeight: FontWeight.w700,
-            color: RideLinkTheme.textPrimary,
+            color: AlongsideTheme.textPrimary,
           ),
         ),
       ),

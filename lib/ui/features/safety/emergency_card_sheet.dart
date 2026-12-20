@@ -129,7 +129,7 @@ class _EmergencyCardSheetState extends State<EmergencyCardSheet> {
                     'Stored locally on your phone. Never shared unless SOS is triggered and consent is enabled.',
                     style: TextStyle(
                       fontSize: 12.5,
-                      color: RideLinkTheme.textSecondary,
+                      color: AlongsideTheme.textSecondary,
                     ),
                   ),
                   const SizedBox(height: 14),
@@ -172,7 +172,7 @@ class _EmergencyCardSheetState extends State<EmergencyCardSheet> {
                       fontSize: 11,
                       fontWeight: FontWeight.w700,
                       letterSpacing: 1.0,
-                      color: RideLinkTheme.textSecondary,
+                      color: AlongsideTheme.textSecondary,
                     ),
                   ),
                   const SizedBox(height: 8),
@@ -201,7 +201,7 @@ class _EmergencyCardSheetState extends State<EmergencyCardSheet> {
                   SwitchListTile(
                     contentPadding: EdgeInsets.zero,
                     value: _shareOnSos,
-                    activeThumbColor: RideLinkTheme.accentAmber,
+                    activeThumbColor: AlongsideTheme.accentAmber,
                     title: const Text(
                       'Include medical details in SOS',
                       style: TextStyle(fontSize: 13.5, fontWeight: FontWeight.w600),
@@ -211,7 +211,7 @@ class _EmergencyCardSheetState extends State<EmergencyCardSheet> {
                   SwitchListTile(
                     contentPadding: EdgeInsets.zero,
                     value: _showOnLockScreen,
-                    activeThumbColor: RideLinkTheme.accentAmber,
+                    activeThumbColor: AlongsideTheme.accentAmber,
                     title: const Text(
                       'Allow lock-screen quick view',
                       style: TextStyle(fontSize: 13.5, fontWeight: FontWeight.w600),

@@ -49,9 +49,9 @@ class CheckInService {
   })  : _sosService = sosService,
         _notifications = notifications,
         _store = store ?? AndroidSecureKvStore(),
-        _channel = channel ?? const MethodChannel('com.ridelink.ridelink/audio');
+        _channel = channel ?? const MethodChannel('app.alongside.mobile/audio');
 
-  static const _storageKey = 'ridelink_active_checkin_v1';
+  static const _storageKey = 'alongside_active_checkin_v1';
 
   final SosService _sosService;
   final FlutterLocalNotificationsPlugin? _notifications;
@@ -130,11 +130,11 @@ class CheckInService {
     try {
       await _notifications?.show(
         8001,
-        'RideLink Check-In Overdue',
+        'Alongside Check-In Overdue',
         'No check-in at ${_state?.destinationLabel ?? 'destination'}. Notifying emergency contact.',
         const NotificationDetails(
           android: AndroidNotificationDetails(
-            'ridelink_checkin',
+            'alongside_checkin',
             'Safety Check-In',
             importance: Importance.high,
             priority: Priority.high,

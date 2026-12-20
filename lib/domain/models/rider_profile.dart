@@ -81,7 +81,7 @@ class RiderProfile {
 }
 
 class RiderProfileRepository {
-  static const _key = 'ridelink_rider_profile_v1';
+  static const _key = 'alongside_rider_profile_v1';
 
   Future<RiderProfile> load() async {
     try {

@@ -1,7 +1,7 @@
 services:
   coturn:
     image: coturn/coturn:4.6.2
-    container_name: ridelink-coturn
+    container_name: alongside-coturn
     restart: unless-stopped
     network_mode: host
     volumes:

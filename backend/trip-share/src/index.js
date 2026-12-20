@@ -25,7 +25,7 @@ function htmlPage(data) {
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
-  <title>RideLink Live Location — ${safeName}</title>
+  <title>Alongside Live Location — ${safeName}</title>
   <style>
     body { font-family: system-ui, sans-serif; background:#111214; color:#f7f7f8; margin:0; padding:24px; }
     .card { max-width:460px; margin:0 auto; background:#1c1e22; border-radius:16px; padding:20px; border:1px solid #2e3238; }
@@ -64,7 +64,7 @@ export default {
       }
       const data = await env.TRIP_SHARES.get(token, "json");
       if (!data) {
-        return new Response("This RideLink trip-share link has expired.", {
+        return new Response("This Alongside trip-share link has expired.", {
           status: 404,
           headers: { "Content-Type": "text/plain; charset=utf-8" },
         });

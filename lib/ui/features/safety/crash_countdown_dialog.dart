@@ -54,11 +54,11 @@ class _CrashCountdownDialogState extends State<CrashCountdownDialog> {
     return PopScope(
       canPop: false,
       child: AlertDialog(
-        backgroundColor: RideLinkTheme.cardDark,
+        backgroundColor: AlongsideTheme.cardDark,
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(26)),
         title: const Row(
           children: [
-            Icon(Icons.warning_rounded, color: RideLinkTheme.accentRed, size: 28),
+            Icon(Icons.warning_rounded, color: AlongsideTheme.accentRed, size: 28),
             SizedBox(width: 10),
             Expanded(
               child: Text(
@@ -75,7 +75,7 @@ class _CrashCountdownDialogState extends State<CrashCountdownDialog> {
               'Sending SOS with your live location and Emergency Card to your group & contacts in:',
               style: TextStyle(
                 fontSize: 13,
-                color: RideLinkTheme.textSecondary,
+                color: AlongsideTheme.textSecondary,
               ),
             ),
             const SizedBox(height: 18),
@@ -88,8 +88,8 @@ class _CrashCountdownDialogState extends State<CrashCountdownDialog> {
                   child: CircularProgressIndicator(
                     value: progress,
                     strokeWidth: 7,
-                    backgroundColor: RideLinkTheme.surfaceElevated,
-                    color: RideLinkTheme.accentRed,
+                    backgroundColor: AlongsideTheme.surfaceElevated,
+                    color: AlongsideTheme.accentRed,
                   ),
                 ),
                 Text(
@@ -97,7 +97,7 @@ class _CrashCountdownDialogState extends State<CrashCountdownDialog> {
                   style: const TextStyle(
                     fontSize: 32,
                     fontWeight: FontWeight.w800,
-                    color: RideLinkTheme.accentRed,
+                    color: AlongsideTheme.accentRed,
                     fontFeatures: [FontFeature.tabularFigures()],
                   ),
                 ),
@@ -111,14 +111,14 @@ class _CrashCountdownDialogState extends State<CrashCountdownDialog> {
             child: const Text(
               'Send SOS Now',
               style: TextStyle(
-                color: RideLinkTheme.accentRed,
+                color: AlongsideTheme.accentRed,
                 fontWeight: FontWeight.w700,
               ),
             ),
           ),
           FilledButton(
             style: FilledButton.styleFrom(
-              backgroundColor: RideLinkTheme.accentGreen,
+              backgroundColor: AlongsideTheme.accentGreen,
               foregroundColor: Colors.white,
             ),
             onPressed: () => Navigator.of(context).pop(false),

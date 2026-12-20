@@ -1,7 +1,7 @@
 import 'package:flutter_test/flutter_test.dart';
-import 'package:ridelink/data/services/turn_credential_client.dart';
-import 'package:ridelink/data/services/voice_transport.dart';
-import 'package:ridelink/data/services/webrtc_intercom_service.dart';
+import 'package:alongside/data/services/turn_credential_client.dart';
+import 'package:alongside/data/services/voice_transport.dart';
+import 'package:alongside/data/services/webrtc_intercom_service.dart';
 
 void main() {
   group('Phase 2 voice resilience, ephemeral TURN & VAD', () {

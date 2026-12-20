@@ -195,7 +195,7 @@ class _CheckTile extends StatelessWidget {
       child: ListTile(
         leading: Icon(
           ok ? Icons.check_circle_rounded : Icons.error_outline_rounded,
-          color: ok ? RideLinkTheme.successGreen : RideLinkTheme.emergencyRed,
+          color: ok ? AlongsideTheme.successGreen : AlongsideTheme.emergencyRed,
         ),
         title: Text(label, style: const TextStyle(fontWeight: FontWeight.w600)),
         subtitle: Text(ok ? 'OK' : 'Action needed'),

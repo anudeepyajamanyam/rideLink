@@ -1,18 +1,18 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:latlong2/latlong.dart';
-import 'package:ridelink/data/repositories/ride_repository.dart';
-import 'package:ridelink/data/services/emergency_card_repository.dart';
-import 'package:ridelink/data/services/location_service.dart';
-import 'package:ridelink/data/services/offline_map_service.dart';
-import 'package:ridelink/data/services/poi_service.dart';
-import 'package:ridelink/data/services/quota_logger.dart';
-import 'package:ridelink/data/services/routing_service.dart';
-import 'package:ridelink/data/services/sos_service.dart';
-import 'package:ridelink/data/services/weather_service.dart';
-import 'package:ridelink/domain/models/ride_route.dart';
-import 'package:ridelink/ui/features/tracking/view_models/tracking_view_model.dart';
-import 'package:ridelink/ui/features/tracking/views/tracking_view.dart';
+import 'package:alongside/data/repositories/ride_repository.dart';
+import 'package:alongside/data/services/emergency_card_repository.dart';
+import 'package:alongside/data/services/location_service.dart';
+import 'package:alongside/data/services/offline_map_service.dart';
+import 'package:alongside/data/services/poi_service.dart';
+import 'package:alongside/data/services/quota_logger.dart';
+import 'package:alongside/data/services/routing_service.dart';
+import 'package:alongside/data/services/sos_service.dart';
+import 'package:alongside/data/services/weather_service.dart';
+import 'package:alongside/domain/models/ride_route.dart';
+import 'package:alongside/ui/features/tracking/view_models/tracking_view_model.dart';
+import 'package:alongside/ui/features/tracking/views/tracking_view.dart';
 
 void main() {
   group('RideRoute GPX & Regroup Detection', () {

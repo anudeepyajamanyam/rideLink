@@ -1,4 +1,4 @@
-# RideLink Verification & Release Status
+# Alongside Verification & Release Status
 
 Updated after the **verification and hardening pass**.
 Rule: An item is marked **DONE** only if proven by an automated unit/widget test in this repo. Anything requiring live servers, physical Bluetooth/cellular hardware, or real-device OEM testing is marked **PARTIAL**.

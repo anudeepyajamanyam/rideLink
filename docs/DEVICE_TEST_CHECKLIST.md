@@ -14,8 +14,8 @@ Run these 6 tests on physical Android phones before any public release. Record p
 
 ## 3. App swiped away with active check-in timer
 - **Setup:** Set a check-in timer for 2 minutes in the future.
-- **Steps:** Swipe-kill RideLink from Android Recents. Wait 2 minutes with screen locked.
-- **Expected:** `CheckInAlarmReceiver` fires a high-priority overdue notification even after process death. Reopening RideLink restores the persisted check-in state.
+- **Steps:** Swipe-kill Alongside from Android Recents. Wait 2 minutes with screen locked.
+- **Expected:** `CheckInAlarmReceiver` fires a high-priority overdue notification even after process death. Reopening Alongside restores the persisted check-in state.
 
 ## 4. Crash simulation (debug trigger)
 - **Setup:** Open `RideDiagnosticsScreen` (debug builds only).

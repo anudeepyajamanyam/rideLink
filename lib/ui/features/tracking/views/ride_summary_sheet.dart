@@ -36,7 +36,7 @@ class RideSummarySheet extends StatelessWidget {
               rideName,
               style: const TextStyle(
                 fontSize: 14,
-                color: RideLinkTheme.textSecondary,
+                color: AlongsideTheme.textSecondary,
               ),
             ),
             const SizedBox(height: 16),
@@ -65,10 +65,10 @@ class RideSummarySheet extends StatelessWidget {
               child: FilledButton.icon(
                 onPressed: () async {
                   final text =
-                      'Completed "$rideName" with $riderCount riders on RideLink!\n'
+                      'Completed "$rideName" with $riderCount riders on Alongside!\n'
                       'Distance: ${distanceKm.toStringAsFixed(1)} km · Time: ${durationMinutes}m · Top speed: ${topSpeedKmh.round()} km/h';
                   try {
-                    await Share.share(text, subject: 'RideLink Summary: $rideName');
+                    await Share.share(text, subject: 'Alongside Summary: $rideName');
                   } catch (_) {}
                 },
                 icon: const Icon(Icons.share_rounded),
@@ -94,7 +94,7 @@ class _StatTile extends StatelessWidget {
       child: Container(
         padding: const EdgeInsets.all(14),
         decoration: BoxDecoration(
-          color: RideLinkTheme.bgDark,
+          color: AlongsideTheme.bgDark,
           borderRadius: BorderRadius.circular(18),
         ),
         child: Column(
@@ -106,7 +106,7 @@ class _StatTile extends StatelessWidget {
                 fontSize: 10,
                 fontWeight: FontWeight.w700,
                 letterSpacing: 0.9,
-                color: RideLinkTheme.textSecondary,
+                color: AlongsideTheme.textSecondary,
               ),
             ),
             const SizedBox(height: 4),

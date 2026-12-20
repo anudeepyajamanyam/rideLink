@@ -34,7 +34,7 @@ class RoomsSwitcherSheet extends StatelessWidget {
                 padding: EdgeInsets.symmetric(vertical: 12),
                 child: Text(
                   'No active rooms yet. Add a room to get started.',
-                  style: TextStyle(color: RideLinkTheme.slate),
+                  style: TextStyle(color: AlongsideTheme.slate),
                 ),
               )
             else
@@ -53,10 +53,10 @@ class RoomsSwitcherSheet extends StatelessWidget {
                     style: FilledButton.styleFrom(
                       minimumSize: const Size(84, 42),
                       backgroundColor: r.isLive
-                          ? RideLinkTheme.successGreen.withValues(alpha: 0.16)
-                          : RideLinkTheme.brandOrange,
+                          ? AlongsideTheme.successGreen.withValues(alpha: 0.16)
+                          : AlongsideTheme.brandOrange,
                       foregroundColor:
-                          r.isLive ? RideLinkTheme.successGreen : Colors.white,
+                          r.isLive ? AlongsideTheme.successGreen : Colors.white,
                     ),
                     onPressed: () {
                       onSwitch(i);
@@ -69,7 +69,7 @@ class RoomsSwitcherSheet extends StatelessWidget {
             const SizedBox(height: 8),
             const Text(
               'Up to 3 rooms. One is live. Others stay on standby and only deliver alerts like SOS and Fuel stop.',
-              style: TextStyle(fontSize: 12.5, color: RideLinkTheme.slate),
+              style: TextStyle(fontSize: 12.5, color: AlongsideTheme.slate),
             ),
             const SizedBox(height: 14),
             SizedBox(
@@ -155,7 +155,7 @@ class _PrototypeCrashCountdownSheetState
               style: TextStyle(
                 fontSize: 22,
                 fontWeight: FontWeight.w800,
-                color: RideLinkTheme.emergencyRed,
+                color: AlongsideTheme.emergencyRed,
               ),
             ),
             const SizedBox(height: 6),
@@ -168,7 +168,7 @@ class _PrototypeCrashCountdownSheetState
             ),
             const Text(
               'Alerting the pack and your trusted contact with your location.',
-              style: TextStyle(fontSize: 13.5, color: RideLinkTheme.slate),
+              style: TextStyle(fontSize: 13.5, color: AlongsideTheme.slate),
             ),
             const SizedBox(height: 18),
             SizedBox(
@@ -258,7 +258,7 @@ class _SummaryRow extends StatelessWidget {
       child: Row(
         mainAxisAlignment: MainAxisAlignment.spaceBetween,
         children: [
-          Text(label, style: const TextStyle(color: RideLinkTheme.slate)),
+          Text(label, style: const TextStyle(color: AlongsideTheme.slate)),
           Text(value, style: const TextStyle(fontWeight: FontWeight.w700)),
         ],
       ),

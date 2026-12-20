@@ -31,7 +31,7 @@ class AppConfig {
     this.enableLiveKit = false,
     this.overpassEndpoint = 'https://overpass-api.de/api/interpreter',
     this.weatherEndpoint = 'https://api.open-meteo.com/v1/forecast',
-    this.appDomain = 'ridelink.app',
+    this.appDomain = 'alongside.app',
   });
 
   final AppFlavor flavor;
@@ -88,7 +88,7 @@ class AppConfig {
       ),
       appDomain: const String.fromEnvironment(
         'APP_DOMAIN',
-        defaultValue: 'ridelink.app',
+        defaultValue: 'alongside.app',
       ),
     );
   }

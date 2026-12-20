@@ -1,10 +1,10 @@
 import 'package:flutter_test/flutter_test.dart';
-import 'package:ridelink/data/services/check_in_service.dart';
-import 'package:ridelink/data/services/safety_moderation_service.dart';
-import 'package:ridelink/data/services/sos_service.dart';
-import 'package:ridelink/data/services/trip_share_service.dart';
-import 'package:ridelink/domain/models/emergency_card.dart';
-import 'package:ridelink/domain/use_cases/silent_sos_detector.dart';
+import 'package:alongside/data/services/check_in_service.dart';
+import 'package:alongside/data/services/safety_moderation_service.dart';
+import 'package:alongside/data/services/sos_service.dart';
+import 'package:alongside/data/services/trip_share_service.dart';
+import 'package:alongside/domain/models/emergency_card.dart';
+import 'package:alongside/domain/use_cases/silent_sos_detector.dart';
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();

@@ -203,14 +203,14 @@ class _AuthScreenState extends State<AuthScreen> {
                 Container(
                   padding: const EdgeInsets.all(12),
                   decoration: BoxDecoration(
-                    color: RideLinkTheme.emergencyRed.withValues(alpha: 0.12),
+                    color: AlongsideTheme.emergencyRed.withValues(alpha: 0.12),
                     borderRadius: BorderRadius.circular(14),
                   ),
                   child: Row(
                     children: [
                       const Icon(
                         Icons.error_outline_rounded,
-                        color: RideLinkTheme.emergencyRed,
+                        color: AlongsideTheme.emergencyRed,
                         size: 18,
                       ),
                       const SizedBox(width: 8),
@@ -218,7 +218,7 @@ class _AuthScreenState extends State<AuthScreen> {
                         child: Text(
                           _statusNotice!,
                           style: const TextStyle(
-                            color: RideLinkTheme.emergencyRed,
+                            color: AlongsideTheme.emergencyRed,
                             fontSize: 12.5,
                             fontWeight: FontWeight.w600,
                           ),
@@ -256,7 +256,7 @@ class _AuthScreenState extends State<AuthScreen> {
                   child: Text(
                     _isSignUp
                         ? 'Already have an account? Sign In'
-                        : 'New to RideLink? Sign Up',
+                        : 'New to Alongside? Sign Up',
                   ),
                 ),
               ),

@@ -1,8 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
 
-class RideLinkTheme {
-  // Exact Stitch Design System Tokens (ridelink_design_system.md)
+class AlongsideTheme {
+  // Exact Stitch Design System Tokens (alongside_design_system.md)
   static const Color brandOrange = Color(0xFFF95E13);
   static const Color brandOrangeAccessible = Color(0xFFE04E08);
   static const Color midnight = Color(0xFF111214);

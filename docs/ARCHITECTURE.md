@@ -1,13 +1,13 @@
-# RideLink Architecture
+# Alongside Architecture
 
-RideLink follows a layered MVVM + Repository/Service architecture so every external dependency can be swapped or run offline in Demo Mode.
+Alongside follows a layered MVVM + Repository/Service architecture so every external dependency can be swapped or run offline in Demo Mode.
 
 ## Layers
 - **`lib/domain/models/`**: Immutable domain entities (`Rider`, `RideGroup`, `RidePin`, `Expense`, `HeadsetDevice`, `EmergencyCard`).
 - **`lib/domain/use_cases/`**: Pure business logic (`DebtSimplifier`, `CrashDetector`, `PackMonitor`) with zero platform dependencies, fully covered by unit tests.
 - **`lib/data/repositories/`**: `RideRepository` (`FirebaseRideRepository` + `LocalDemoRideRepository`), `EmergencyCardRepository`.
 - **`lib/data/services/`**:
-  - `BluetoothAudioService`: Android `MethodChannel` (`com.ridelink.ridelink/audio`) for paired/connected HFP/BLE/A2DP intercoms and SCO routing.
+  - `BluetoothAudioService`: Android `MethodChannel` (`app.alongside.mobile/audio`) for paired/connected HFP/BLE/A2DP intercoms and SCO routing.
   - `SosService`: `AndroidSosService` (native `SmsManager` fallback + `112` dialer via `url_launcher`) + `DemoSosService`.
   - `BackgroundRideService`: Android Foreground Service (`RideForegroundService.kt`) + battery optimization exemption.
   - `DeepLinkService`: `app_links` + `share_plus` room invite links (no Firebase Dynamic Links).

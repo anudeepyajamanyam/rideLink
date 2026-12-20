@@ -46,7 +46,7 @@ async function run() {
 
   const nowSec = 1_750_000_000;
   const env = {
-    FIREBASE_PROJECT_ID: "ridelink-prod",
+    FIREBASE_PROJECT_ID: "alongside-prod",
     TURN_AUTH_SECRET: "super-secret-never-returned",
     TURN_SERVER_URL: "turn:turn.example.com:3478",
     TOKEN_TTL_SECONDS: "7200", // should be capped at 3600!
@@ -66,8 +66,8 @@ async function run() {
   // 2. Expired token -> 401
   const expiredJwt = await signTestJwt(
     {
-      aud: "ridelink-prod",
-      iss: "https://securetoken.google.com/ridelink-prod",
+      aud: "alongside-prod",
+      iss: "https://securetoken.google.com/alongside-prod",
       sub: "rider_1",
       exp: nowSec - 10,
     },
@@ -104,8 +104,8 @@ async function run() {
   // 4. Valid token -> 200, TTL capped at 3600, secret NOT leaked
   const validJwt = await signTestJwt(
     {
-      aud: "ridelink-prod",
-      iss: "https://securetoken.google.com/ridelink-prod",
+      aud: "alongside-prod",
+      iss: "https://securetoken.google.com/alongside-prod",
       sub: "rider_1",
       exp: nowSec + 600,
     },

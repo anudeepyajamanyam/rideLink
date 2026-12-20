@@ -1,12 +1,12 @@
 import 'package:flutter_test/flutter_test.dart';
-import 'package:ridelink/core/config/app_config.dart';
-import 'package:ridelink/data/services/emergency_card_repository.dart';
-import 'package:ridelink/data/services/garage_repository.dart';
-import 'package:ridelink/data/services/offline_map_service.dart';
-import 'package:ridelink/data/services/poi_service.dart';
-import 'package:ridelink/data/services/routing_service.dart';
-import 'package:ridelink/data/services/sos_service.dart';
-import 'package:ridelink/data/services/weather_service.dart';
+import 'package:alongside/core/config/app_config.dart';
+import 'package:alongside/data/services/emergency_card_repository.dart';
+import 'package:alongside/data/services/garage_repository.dart';
+import 'package:alongside/data/services/offline_map_service.dart';
+import 'package:alongside/data/services/poi_service.dart';
+import 'package:alongside/data/services/routing_service.dart';
+import 'package:alongside/data/services/sos_service.dart';
+import 'package:alongside/data/services/weather_service.dart';
 
 void main() {
   test('prod and sideload flavors NEVER resolve Demo* service implementations',

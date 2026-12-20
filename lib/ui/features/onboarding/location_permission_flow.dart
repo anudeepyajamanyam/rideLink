@@ -76,7 +76,7 @@ class _BackgroundLocationRationaleSheet extends StatelessWidget {
             const SizedBox(height: 18),
             const Icon(
               Icons.location_on_rounded,
-              color: RideLinkTheme.brandOrange,
+              color: AlongsideTheme.brandOrange,
               size: 36,
             ),
             const SizedBox(height: 12),
@@ -88,7 +88,7 @@ class _BackgroundLocationRationaleSheet extends StatelessWidget {
             ),
             const SizedBox(height: 8),
             Text(
-              'When your phone is locked in your jacket or tank bag, Android pauses GPS unless you select "Allow all the time". RideLink uses background location only during an active ride so your pack sees your position and crash alerts include your exact coordinates.',
+              'When your phone is locked in your jacket or tank bag, Android pauses GPS unless you select "Allow all the time". Alongside uses background location only during an active ride so your pack sees your position and crash alerts include your exact coordinates.',
               style: Theme.of(context).textTheme.bodyMedium?.copyWith(
                     height: 1.45,
                   ),
@@ -103,7 +103,7 @@ class _BackgroundLocationRationaleSheet extends StatelessWidget {
               height: 52,
               child: ElevatedButton(
                 style: ElevatedButton.styleFrom(
-                  backgroundColor: RideLinkTheme.brandOrange,
+                  backgroundColor: AlongsideTheme.brandOrange,
                   foregroundColor: Colors.white,
                   shape: RoundedRectangleBorder(
                     borderRadius: BorderRadius.circular(14),
@@ -145,7 +145,7 @@ class _Bullet extends StatelessWidget {
           const Icon(
             Icons.check_circle_outline_rounded,
             size: 18,
-            color: RideLinkTheme.successGreen,
+            color: AlongsideTheme.successGreen,
           ),
           const SizedBox(width: 8),
           Expanded(

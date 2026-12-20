@@ -1,7 +1,7 @@
 import 'dart:typed_data';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:ridelink/core/security/secure_kv_store.dart';
-import 'package:ridelink/data/services/garage_document_picker.dart';
+import 'package:alongside/core/security/secure_kv_store.dart';
+import 'package:alongside/data/services/garage_document_picker.dart';
 
 void main() {
   test('GarageDocumentPickerService encrypt/decrypt round-trip and secure delete',

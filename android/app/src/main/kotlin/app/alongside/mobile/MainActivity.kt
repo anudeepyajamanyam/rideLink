@@ -1,4 +1,4 @@
-package com.ridelink.ridelink
+package app.alongside.mobile
 
 import android.app.AlarmManager
 import android.app.PendingIntent
@@ -36,7 +36,7 @@ import io.flutter.embedding.engine.FlutterEngine
 import io.flutter.plugin.common.MethodChannel
 
 class MainActivity : FlutterActivity() {
-    private val channelName = "com.ridelink.ridelink/audio"
+    private val channelName = "app.alongside.mobile/audio"
     private val cockpitAudioChannel = "com.ridercomms/audio_router"
     private var savedMusicVolume: Int? = null
     private var isMusicDucked = false
@@ -451,7 +451,7 @@ class MainActivity : FlutterActivity() {
     }
 
     private fun getOrCreateAesKey(): SecretKey {
-        val alias = "ridelink_secure_kv_key_v1"
+        val alias = "alongside_secure_kv_key_v1"
         val ks = KeyStore.getInstance("AndroidKeyStore").apply { load(null) }
         val existing = ks.getKey(alias, null) as? SecretKey
         if (existing != null) return existing
@@ -477,7 +477,7 @@ class MainActivity : FlutterActivity() {
             val encrypted = cipher.doFinal(value.toByteArray(Charsets.UTF_8))
             val payload = Base64.encodeToString(iv, Base64.NO_WRAP) + ":" +
                 Base64.encodeToString(encrypted, Base64.NO_WRAP)
-            getSharedPreferences("ridelink_secure_store", Context.MODE_PRIVATE)
+            getSharedPreferences("alongside_secure_store", Context.MODE_PRIVATE)
                 .edit()
                 .putString(key, payload)
                 .apply()
@@ -490,7 +490,7 @@ class MainActivity : FlutterActivity() {
     private fun secureRead(key: String): String? {
         if (key.isBlank()) return null
         return try {
-            val raw = getSharedPreferences("ridelink_secure_store", Context.MODE_PRIVATE)
+            val raw = getSharedPreferences("alongside_secure_store", Context.MODE_PRIVATE)
                 .getString(key, null) ?: return null
             val parts = raw.split(":")
             if (parts.size != 2) return null
@@ -506,7 +506,7 @@ class MainActivity : FlutterActivity() {
 
     private fun secureDelete(key: String): Boolean {
         if (key.isBlank()) return false
-        getSharedPreferences("ridelink_secure_store", Context.MODE_PRIVATE)
+        getSharedPreferences("alongside_secure_store", Context.MODE_PRIVATE)
             .edit()
             .remove(key)
             .apply()

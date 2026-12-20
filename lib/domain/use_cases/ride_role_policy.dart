@@ -10,7 +10,7 @@ enum RideAction {
   sendQuickPing,
 }
 
-/// Central role-based authorization policy for RideLink rooms.
+/// Central role-based authorization policy for Alongside rooms.
 ///
 /// Server-side Firestore/RTDB security rules mirror these exact checks so
 /// privileged actions cannot be spoofed from a modified client.

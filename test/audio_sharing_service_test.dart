@@ -1,5 +1,5 @@
 import 'package:flutter_test/flutter_test.dart';
-import 'package:ridelink/data/services/audio_sharing_service.dart';
+import 'package:alongside/data/services/audio_sharing_service.dart';
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();

@@ -46,7 +46,7 @@ class QuickPingMessage {
 /// UDP multicast/broadcast LAN messaging for hotspot/Wi-Fi Direct local mesh
 /// when cellular signal drops in hills, ghats, or rural highways.
 class NetworkResilienceService extends ChangeNotifier {
-  static const _channel = MethodChannel('com.ridelink.ridelink/audio');
+  static const _channel = MethodChannel('app.alongside.mobile/audio');
   static const int _meshPort = 45455;
 
   NetworkMode _selectedMode = NetworkMode.auto;

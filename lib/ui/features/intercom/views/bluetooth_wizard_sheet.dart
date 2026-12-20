@@ -59,7 +59,7 @@ class _BluetoothWizardSheetState extends State<BluetoothWizardSheet> {
                     height: 44,
                     padding: const EdgeInsets.all(4),
                     decoration: BoxDecoration(
-                      color: RideLinkTheme.surfaceElevated,
+                      color: AlongsideTheme.surfaceElevated,
                       borderRadius: BorderRadius.circular(24),
                     ),
                     child: Row(
@@ -145,7 +145,7 @@ class _BluetoothWizardSheetState extends State<BluetoothWizardSheet> {
                         fontSize: 11,
                         fontWeight: FontWeight.w700,
                         letterSpacing: 1.0,
-                        color: RideLinkTheme.textSecondary,
+                        color: AlongsideTheme.textSecondary,
                       ),
                     ),
                     const SizedBox(height: 8),
@@ -154,14 +154,14 @@ class _BluetoothWizardSheetState extends State<BluetoothWizardSheet> {
                         width: double.infinity,
                         padding: const EdgeInsets.all(14),
                         decoration: BoxDecoration(
-                          color: RideLinkTheme.cardDark,
+                          color: AlongsideTheme.cardDark,
                           borderRadius: BorderRadius.circular(18),
                         ),
                         child: const Text(
                           'No Bluetooth headset detected yet. Pair your intercom in Step 1, then tap Scan Bluetooth.',
                           style: TextStyle(
                             fontSize: 12.5,
-                            color: RideLinkTheme.textSecondary,
+                            color: AlongsideTheme.textSecondary,
                           ),
                         ),
                       )
@@ -170,7 +170,7 @@ class _BluetoothWizardSheetState extends State<BluetoothWizardSheet> {
                         final isActive =
                             selected?.id == device.id && device.isConnected;
                         final avatarColor =
-                            RideLinkTheme.avatarColorFor(device.brandHint);
+                            AlongsideTheme.avatarColorFor(device.brandHint);
                         return Padding(
                           padding: const EdgeInsets.only(bottom: 8),
                           child: Container(
@@ -179,9 +179,9 @@ class _BluetoothWizardSheetState extends State<BluetoothWizardSheet> {
                               vertical: 12,
                             ),
                             decoration: BoxDecoration(
-                              color: RideLinkTheme.cardDark,
+                              color: AlongsideTheme.cardDark,
                               borderRadius: BorderRadius.circular(18),
-                              boxShadow: RideLinkTheme.softShadow,
+                              boxShadow: AlongsideTheme.softShadow,
                             ),
                             child: Row(
                               children: [
@@ -219,7 +219,7 @@ class _BluetoothWizardSheetState extends State<BluetoothWizardSheet> {
                                         '${device.brandHint} · ${device.type}',
                                         style: const TextStyle(
                                           fontSize: 11.5,
-                                          color: RideLinkTheme.textSecondary,
+                                          color: AlongsideTheme.textSecondary,
                                         ),
                                       ),
                                     ],
@@ -237,8 +237,8 @@ class _BluetoothWizardSheetState extends State<BluetoothWizardSheet> {
                                     ),
                                     decoration: BoxDecoration(
                                       color: isActive
-                                          ? RideLinkTheme.accentGreenSoft
-                                          : RideLinkTheme.accentAmber,
+                                          ? AlongsideTheme.accentGreenSoft
+                                          : AlongsideTheme.accentAmber,
                                       borderRadius: BorderRadius.circular(18),
                                     ),
                                     child: Text(
@@ -247,7 +247,7 @@ class _BluetoothWizardSheetState extends State<BluetoothWizardSheet> {
                                         fontSize: 12,
                                         fontWeight: FontWeight.w700,
                                         color: isActive
-                                            ? RideLinkTheme.accentGreen
+                                            ? AlongsideTheme.accentGreen
                                             : Colors.white,
                                       ),
                                     ),
@@ -260,10 +260,10 @@ class _BluetoothWizardSheetState extends State<BluetoothWizardSheet> {
                       }),
                   ] else ...[
                     const Text(
-                      'All brands below connect via RideLink Phone Bridge (HFP/SCO). Cardo, Midland & Uclear also support OBI.',
+                      'All brands below connect via Alongside Phone Bridge (HFP/SCO). Cardo, Midland & Uclear also support OBI.',
                       style: TextStyle(
                         fontSize: 12.5,
-                        color: RideLinkTheme.textSecondary,
+                        color: AlongsideTheme.textSecondary,
                       ),
                     ),
                     const SizedBox(height: 10),
@@ -273,9 +273,9 @@ class _BluetoothWizardSheetState extends State<BluetoothWizardSheet> {
                         child: Container(
                           padding: const EdgeInsets.all(14),
                           decoration: BoxDecoration(
-                            color: RideLinkTheme.cardDark,
+                            color: AlongsideTheme.cardDark,
                             borderRadius: BorderRadius.circular(18),
-                            boxShadow: RideLinkTheme.softShadow,
+                            boxShadow: AlongsideTheme.softShadow,
                           ),
                           child: Column(
                             crossAxisAlignment: CrossAxisAlignment.start,
@@ -297,7 +297,7 @@ class _BluetoothWizardSheetState extends State<BluetoothWizardSheet> {
                                       vertical: 3,
                                     ),
                                     decoration: BoxDecoration(
-                                      color: RideLinkTheme.accentGreenSoft,
+                                      color: AlongsideTheme.accentGreenSoft,
                                       borderRadius: BorderRadius.circular(10),
                                     ),
                                     child: Text(
@@ -305,7 +305,7 @@ class _BluetoothWizardSheetState extends State<BluetoothWizardSheet> {
                                       style: const TextStyle(
                                         fontSize: 10,
                                         fontWeight: FontWeight.w700,
-                                        color: RideLinkTheme.accentGreen,
+                                        color: AlongsideTheme.accentGreen,
                                       ),
                                     ),
                                   ),
@@ -317,7 +317,7 @@ class _BluetoothWizardSheetState extends State<BluetoothWizardSheet> {
                                 style: const TextStyle(
                                   fontSize: 12,
                                   fontWeight: FontWeight.w600,
-                                  color: RideLinkTheme.textPrimary,
+                                  color: AlongsideTheme.textPrimary,
                                 ),
                               ),
                               const SizedBox(height: 6),
@@ -325,7 +325,7 @@ class _BluetoothWizardSheetState extends State<BluetoothWizardSheet> {
                                 'How to pair: ${spec.pairingSteps}',
                                 style: const TextStyle(
                                   fontSize: 12,
-                                  color: RideLinkTheme.textSecondary,
+                                  color: AlongsideTheme.textSecondary,
                                 ),
                               ),
                             ],
@@ -363,9 +363,9 @@ class _WizTab extends StatelessWidget {
         child: Container(
           alignment: Alignment.center,
           decoration: BoxDecoration(
-            color: selected ? RideLinkTheme.cardDark : Colors.transparent,
+            color: selected ? AlongsideTheme.cardDark : Colors.transparent,
             borderRadius: BorderRadius.circular(20),
-            boxShadow: selected ? RideLinkTheme.softShadow : null,
+            boxShadow: selected ? AlongsideTheme.softShadow : null,
           ),
           child: Text(
             label,
@@ -373,8 +373,8 @@ class _WizTab extends StatelessWidget {
               fontSize: 12.5,
               fontWeight: selected ? FontWeight.w700 : FontWeight.w600,
               color: selected
-                  ? RideLinkTheme.textPrimary
-                  : RideLinkTheme.textSecondary,
+                  ? AlongsideTheme.textPrimary
+                  : AlongsideTheme.textSecondary,
             ),
           ),
         ),
@@ -401,9 +401,9 @@ class _StepCard extends StatelessWidget {
     return Container(
       padding: const EdgeInsets.all(14),
       decoration: BoxDecoration(
-        color: RideLinkTheme.cardDark,
+        color: AlongsideTheme.cardDark,
         borderRadius: BorderRadius.circular(18),
-        boxShadow: RideLinkTheme.softShadow,
+        boxShadow: AlongsideTheme.softShadow,
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -412,13 +412,13 @@ class _StepCard extends StatelessWidget {
             children: [
               CircleAvatar(
                 radius: 12,
-                backgroundColor: RideLinkTheme.accentSoft,
+                backgroundColor: AlongsideTheme.accentSoft,
                 child: Text(
                   step,
                   style: const TextStyle(
                     fontSize: 12,
                     fontWeight: FontWeight.w800,
-                    color: RideLinkTheme.accentAmber,
+                    color: AlongsideTheme.accentAmber,
                   ),
                 ),
               ),
@@ -437,7 +437,7 @@ class _StepCard extends StatelessWidget {
             subtitle,
             style: const TextStyle(
               fontSize: 12,
-              color: RideLinkTheme.textSecondary,
+              color: AlongsideTheme.textSecondary,
             ),
           ),
           const SizedBox(height: 10),

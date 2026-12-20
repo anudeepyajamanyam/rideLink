@@ -14,8 +14,8 @@ class EncryptedEmergencyCardRepository implements EmergencyCardRepository {
   EncryptedEmergencyCardRepository({SecureKvStore? store})
       : _store = store ?? AndroidSecureKvStore();
 
-  static const _storageKey = 'ridelink_emergency_card_enc_v2';
-  static const _legacyPrefsKey = 'ridelink_emergency_card_v1';
+  static const _storageKey = 'alongside_emergency_card_enc_v2';
+  static const _legacyPrefsKey = 'alongside_emergency_card_v1';
   final SecureKvStore _store;
 
   @override

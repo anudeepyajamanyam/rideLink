@@ -1,4 +1,4 @@
-// Cloudflare Worker for RideLink auto-expiring Trip-Share links (Free tier: 100k req/day).
+// Cloudflare Worker for Alongside auto-expiring Trip-Share links (Free tier: 100k req/day).
 // Bind a KV namespace named `TRIP_SHARES` with automatic TTL expiration.
 export default {
   async fetch(request, env) {
@@ -33,7 +33,7 @@ export default {
       if (!data) {
         return new Response('Trip share link expired or ended.', { status: 404 });
       }
-      const html = `<!doctype html><html><head><meta name="viewport" content="width=device-width,initial-scale=1"><title>RideLink Live Trip</title></head>
+      const html = `<!doctype html><html><head><meta name="viewport" content="width=device-width,initial-scale=1"><title>Alongside Live Trip</title></head>
       <body style="font-family:system-ui;background:#F4F1EA;color:#17181C;padding:24px;">
         <h2>${data.riderName} · Live Trip</h2>
         <p>Location: ${data.lat}, ${data.lng}</p>

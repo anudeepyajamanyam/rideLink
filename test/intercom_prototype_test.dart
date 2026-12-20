@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:ridelink/ui/features/intercom/models/intercom_prototype_state.dart';
-import 'package:ridelink/ui/features/intercom/views/intercom_sheets.dart';
+import 'package:alongside/ui/features/intercom/models/intercom_prototype_state.dart';
+import 'package:alongside/ui/features/intercom/views/intercom_sheets.dart';
 
 void main() {
   group('IntercomPrototypeController', () {

@@ -81,7 +81,7 @@ class EncryptedGarageRepository extends GarageRepository {
   EncryptedGarageRepository({SecureKvStore? store})
       : _store = store ?? AndroidSecureKvStore();
 
-  static const _storageKey = 'ridelink_garage_vault_enc_v1';
+  static const _storageKey = 'alongside_garage_vault_enc_v1';
   final SecureKvStore _store;
 
   final List<BikeDocument> _documents = [];

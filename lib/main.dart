@@ -75,11 +75,11 @@ Future<void> main() async {
   bool showOnboarding = true;
   try {
     final prefs = await SharedPreferences.getInstance();
-    showOnboarding = !(prefs.getBool('ridelink_onboarded_v1') ?? false);
+    showOnboarding = !(prefs.getBool('alongside_onboarded_v1') ?? false);
   } catch (_) {}
 
   runApp(
-    RideLinkApp(
+    AlongsideApp(
       config: config,
       firebaseReady: firebaseReady,
       rideRepository: rideRepository,
@@ -90,8 +90,8 @@ Future<void> main() async {
   );
 }
 
-class RideLinkApp extends StatefulWidget {
-  const RideLinkApp({
+class AlongsideApp extends StatefulWidget {
+  const AlongsideApp({
     super.key,
     required this.rideRepository,
     required this.webrtcService,
@@ -109,12 +109,12 @@ class RideLinkApp extends StatefulWidget {
   final bool showSplash;
 
   @override
-  State<RideLinkApp> createState() => _RideLinkAppState();
+  State<AlongsideApp> createState() => _AlongsideAppState();
 }
 
 enum _AppEntryStage { splash, welcome, onboarding, auth, riderSetup, shell }
 
-class _RideLinkAppState extends State<RideLinkApp> {
+class _AlongsideAppState extends State<AlongsideApp> {
   ThemeMode _themeMode = ThemeMode.light;
   late _AppEntryStage _stage = widget.showSplash
       ? _AppEntryStage.splash
@@ -132,7 +132,7 @@ class _RideLinkAppState extends State<RideLinkApp> {
     setState(() => _stage = _AppEntryStage.auth);
     try {
       final prefs = await SharedPreferences.getInstance();
-      await prefs.setBool('ridelink_onboarded_v1', true);
+      await prefs.setBool('alongside_onboarded_v1', true);
     } catch (_) {}
   }
 
@@ -148,7 +148,7 @@ class _RideLinkAppState extends State<RideLinkApp> {
     setState(() => _stage = _AppEntryStage.shell);
     try {
       final prefs = await SharedPreferences.getInstance();
-      await prefs.setBool('ridelink_onboarded_v1', true);
+      await prefs.setBool('alongside_onboarded_v1', true);
     } catch (_) {}
   }
 
@@ -204,7 +204,7 @@ class _RideLinkAppState extends State<RideLinkApp> {
           emergencyCardRepository: LocalEmergencyCardRepository(),
           onComplete: _enterShell,
         ),
-      _AppEntryStage.shell => RideLinkShell(
+      _AppEntryStage.shell => AlongsideShell(
           config: widget.config ?? AppConfig.fromEnvironment(),
           firebaseReady: widget.firebaseReady,
           rideRepository: widget.rideRepository,
@@ -215,18 +215,18 @@ class _RideLinkAppState extends State<RideLinkApp> {
     };
 
     return MaterialApp(
-      title: 'RideLink',
+      title: 'Alongside',
       debugShowCheckedModeBanner: false,
-      theme: RideLinkTheme.lightTheme,
-      darkTheme: RideLinkTheme.darkTheme,
+      theme: AlongsideTheme.lightTheme,
+      darkTheme: AlongsideTheme.darkTheme,
       themeMode: _themeMode,
       home: homeWidget,
     );
   }
 }
 
-class RideLinkShell extends StatefulWidget {
-  const RideLinkShell({
+class AlongsideShell extends StatefulWidget {
+  const AlongsideShell({
     super.key,
     required this.rideRepository,
     required this.webrtcService,
@@ -244,10 +244,10 @@ class RideLinkShell extends StatefulWidget {
   final VoidCallback? onToggleTheme;
 
   @override
-  State<RideLinkShell> createState() => _RideLinkShellState();
+  State<AlongsideShell> createState() => _AlongsideShellState();
 }
 
-class _RideLinkShellState extends State<RideLinkShell> {
+class _AlongsideShellState extends State<AlongsideShell> {
   int _selectedIndex = 0;
   bool _isRideMode = false;
   bool _isCockpitOpen = false;
@@ -417,7 +417,7 @@ class _RideLinkShellState extends State<RideLinkShell> {
         onOpenSafety: () => showModalBottomSheet<void>(
           context: context,
           isScrollControlled: true,
-          backgroundColor: RideLinkTheme.white,
+          backgroundColor: AlongsideTheme.white,
           shape: const RoundedRectangleBorder(
             borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
           ),
@@ -434,7 +434,7 @@ class _RideLinkShellState extends State<RideLinkShell> {
         onCreateRide: () => showModalBottomSheet<void>(
           context: context,
           isScrollControlled: true,
-          backgroundColor: RideLinkTheme.white,
+          backgroundColor: AlongsideTheme.white,
           shape: const RoundedRectangleBorder(
             borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
           ),

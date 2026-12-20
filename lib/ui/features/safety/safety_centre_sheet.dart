@@ -83,7 +83,7 @@ class _SafetyCentreSheetState extends State<SafetyCentreSheet> {
           children: [
             const Row(
               children: [
-                Icon(Icons.shield_rounded, color: RideLinkTheme.emergencyRed),
+                Icon(Icons.shield_rounded, color: AlongsideTheme.emergencyRed),
                 SizedBox(width: 8),
                 Text(
                   'Safety Centre',
@@ -94,7 +94,7 @@ class _SafetyCentreSheetState extends State<SafetyCentreSheet> {
             const SizedBox(height: 4),
             const Text(
               'Hold SOS for 2 seconds to alert your pack and contacts. No accidental taps.',
-              style: TextStyle(fontSize: 12.5, color: RideLinkTheme.slate),
+              style: TextStyle(fontSize: 12.5, color: AlongsideTheme.slate),
             ),
             const SizedBox(height: 16),
 
@@ -109,7 +109,7 @@ class _SafetyCentreSheetState extends State<SafetyCentreSheet> {
                 width: double.infinity,
                 height: 64,
                 decoration: BoxDecoration(
-                  color: RideLinkTheme.emergencyRed,
+                  color: AlongsideTheme.emergencyRed,
                   borderRadius: BorderRadius.circular(18),
                 ),
                 clipBehavior: Clip.antiAlias,
@@ -148,8 +148,8 @@ class _SafetyCentreSheetState extends State<SafetyCentreSheet> {
               child: OutlinedButton.icon(
                 onPressed: _call112,
                 style: OutlinedButton.styleFrom(
-                  foregroundColor: RideLinkTheme.emergencyRed,
-                  side: const BorderSide(color: RideLinkTheme.emergencyRed),
+                  foregroundColor: AlongsideTheme.emergencyRed,
+                  side: const BorderSide(color: AlongsideTheme.emergencyRed),
                 ),
                 icon: const Icon(Icons.call_rounded),
                 label: const Text('Call 112 Emergency'),
@@ -163,7 +163,7 @@ class _SafetyCentreSheetState extends State<SafetyCentreSheet> {
                   ListTile(
                     leading: const Icon(
                       Icons.medical_services_rounded,
-                      color: RideLinkTheme.emergencyRed,
+                      color: AlongsideTheme.emergencyRed,
                     ),
                     title: const Text(
                       'Emergency & Medical Card',
@@ -185,7 +185,7 @@ class _SafetyCentreSheetState extends State<SafetyCentreSheet> {
                   ListTile(
                     leading: const Icon(
                       Icons.share_location_rounded,
-                      color: RideLinkTheme.successGreen,
+                      color: AlongsideTheme.successGreen,
                     ),
                     title: const Text(
                       'Live Trip-Share, Check-in & Privacy',

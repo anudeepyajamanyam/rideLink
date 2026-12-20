@@ -7,7 +7,7 @@ import '../../core/theme.dart';
 import '../safety/emergency_card_sheet.dart';
 import 'rider_profile_sheet.dart';
 
-/// Screen 4 in the RideLink Handoff: Rider Type, Motorcycle, and Emergency Card setup.
+/// Screen 4 in the Alongside Handoff: Rider Type, Motorcycle, and Emergency Card setup.
 class RiderSetupScreen extends StatefulWidget {
   const RiderSetupScreen({
     super.key,
@@ -97,7 +97,7 @@ class _RiderSetupScreenState extends State<RiderSetupScreen> {
                         children: [
                           CircleAvatar(
                             radius: 38,
-                            backgroundColor: RideLinkTheme.midnightElevated,
+                            backgroundColor: AlongsideTheme.midnightElevated,
                             backgroundImage: const AssetImage(
                               'assets/images/rider_avatar.png',
                             ),
@@ -107,11 +107,11 @@ class _RiderSetupScreenState extends State<RiderSetupScreen> {
                             bottom: 0,
                             child: CircleAvatar(
                               radius: 13,
-                              backgroundColor: RideLinkTheme.brandOrange,
+                              backgroundColor: AlongsideTheme.brandOrange,
                               child: const Icon(
                                 Icons.check_rounded,
                                 size: 15,
-                                color: RideLinkTheme.white,
+                                color: AlongsideTheme.white,
                               ),
                             ),
                           ),
@@ -130,7 +130,7 @@ class _RiderSetupScreenState extends State<RiderSetupScreen> {
                       style: TextStyle(
                         fontSize: 13,
                         fontWeight: FontWeight.w600,
-                        color: RideLinkTheme.slate,
+                        color: AlongsideTheme.slate,
                       ),
                     ),
                     const SizedBox(height: 8),
@@ -143,10 +143,10 @@ class _RiderSetupScreenState extends State<RiderSetupScreen> {
                             child: ChoiceChip(
                               label: Center(child: Text(labels[t] ?? t.label)),
                               selected: selected,
-                              selectedColor: RideLinkTheme.brandOrange,
+                              selectedColor: AlongsideTheme.brandOrange,
                               labelStyle: TextStyle(
                                 color: selected
-                                    ? RideLinkTheme.white
+                                    ? AlongsideTheme.white
                                     : Theme.of(context).colorScheme.onSurface,
                                 fontWeight: FontWeight.w600,
                               ),
@@ -164,7 +164,7 @@ class _RiderSetupScreenState extends State<RiderSetupScreen> {
                       style: TextStyle(
                         fontSize: 13,
                         fontWeight: FontWeight.w600,
-                        color: RideLinkTheme.slate,
+                        color: AlongsideTheme.slate,
                       ),
                     ),
                     const SizedBox(height: 8),
@@ -175,7 +175,7 @@ class _RiderSetupScreenState extends State<RiderSetupScreen> {
                           width: 56,
                           height: 44,
                           decoration: BoxDecoration(
-                            color: RideLinkTheme.accentSoft,
+                            color: AlongsideTheme.accentSoft,
                             borderRadius: BorderRadius.circular(12),
                           ),
                           child: (_profile.bikeImageUrl ?? '').isNotEmpty
@@ -186,13 +186,13 @@ class _RiderSetupScreenState extends State<RiderSetupScreen> {
                                     fit: BoxFit.cover,
                                     errorBuilder: (_, _, _) => const Icon(
                                       Icons.two_wheeler_rounded,
-                                      color: RideLinkTheme.brandOrange,
+                                      color: AlongsideTheme.brandOrange,
                                     ),
                                   ),
                                 )
                               : const Icon(
                                   Icons.two_wheeler_rounded,
-                                  color: RideLinkTheme.brandOrange,
+                                  color: AlongsideTheme.brandOrange,
                                 ),
                         ),
                         title: Text(
@@ -214,7 +214,7 @@ class _RiderSetupScreenState extends State<RiderSetupScreen> {
                           backgroundColor: Color(0x1FE53945),
                           child: Icon(
                             Icons.medical_services_rounded,
-                            color: RideLinkTheme.emergencyRed,
+                            color: AlongsideTheme.emergencyRed,
                           ),
                         ),
                         title: const Text(

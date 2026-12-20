@@ -83,10 +83,10 @@ class _IntercomViewState extends State<IntercomView> {
             isRide ? const Color(0xFFF3F1EA) : theme.colorScheme.onSurface;
         final borderColor = isRide
             ? const Color(0xFF33312C)
-            : (isDark ? RideLinkTheme.hairlineDark : RideLinkTheme.hairlineLight);
+            : (isDark ? AlongsideTheme.hairlineDark : AlongsideTheme.hairlineLight);
 
         return Theme(
-          data: isRide ? RideLinkTheme.darkTheme : theme,
+          data: isRide ? AlongsideTheme.darkTheme : theme,
           child: Scaffold(
             backgroundColor: bg,
             body: SafeArea(
@@ -163,7 +163,7 @@ class _IntercomViewState extends State<IntercomView> {
                                     borderRadius: BorderRadius.circular(999),
                                     border: Border.all(
                                       color: r.isLive
-                                          ? RideLinkTheme.successGreen
+                                          ? AlongsideTheme.successGreen
                                           : borderColor,
                                       width: 2,
                                     ),
@@ -177,8 +177,8 @@ class _IntercomViewState extends State<IntercomView> {
                                         decoration: BoxDecoration(
                                           shape: BoxShape.circle,
                                           color: r.isLive
-                                              ? RideLinkTheme.successGreen
-                                              : RideLinkTheme.slate,
+                                              ? AlongsideTheme.successGreen
+                                              : AlongsideTheme.slate,
                                         ),
                                       ),
                                       const SizedBox(width: 6),
@@ -198,7 +198,7 @@ class _IntercomViewState extends State<IntercomView> {
                                             vertical: 1,
                                           ),
                                           decoration: BoxDecoration(
-                                            color: RideLinkTheme.emergencyRed,
+                                            color: AlongsideTheme.emergencyRed,
                                             borderRadius:
                                                 BorderRadius.circular(999),
                                           ),
@@ -275,8 +275,8 @@ class _IntercomViewState extends State<IntercomView> {
                       label: 'AUDIO ROUTE',
                       value: audioLabel,
                       accent: headsetOk
-                          ? RideLinkTheme.successGreen
-                          : RideLinkTheme.brandOrange,
+                          ? AlongsideTheme.successGreen
+                          : AlongsideTheme.brandOrange,
                       onTap: () => _openBluetoothWizard(context),
                     ),
                   ),
@@ -293,8 +293,8 @@ class _IntercomViewState extends State<IntercomView> {
                       value:
                           '${viewModel.signalQuality.label} · ${viewModel.bitrateKbps}k',
                       accent: viewModel.signalQuality == SignalQuality.strong
-                          ? RideLinkTheme.successGreen
-                          : RideLinkTheme.warningAmber,
+                          ? AlongsideTheme.successGreen
+                          : AlongsideTheme.warningAmber,
                       onTap: () => _showNetworkModeSheet(context),
                     ),
                   ),
@@ -363,7 +363,7 @@ class _IntercomViewState extends State<IntercomView> {
                       'Code ${_proto.liveRoom?.code ?? group?.code ?? ''} · ${members.length} rider${members.length == 1 ? '' : 's'}',
                       style: const TextStyle(
                         fontSize: 13,
-                        color: RideLinkTheme.slate,
+                        color: AlongsideTheme.slate,
                       ),
                     ),
                     const SizedBox(height: 12),
@@ -418,8 +418,8 @@ class _IntercomViewState extends State<IntercomView> {
                   isActive: viewModel.isVoiceRoomActive,
                   isSpeaking: activeSpeaking,
                   color: activeSpeaking
-                      ? RideLinkTheme.brandOrange
-                      : RideLinkTheme.successGreen,
+                      ? AlongsideTheme.brandOrange
+                      : AlongsideTheme.successGreen,
                   child: TactileScale(
                     pressedScale: 0.94,
                     onTapDown: () {
@@ -448,8 +448,8 @@ class _IntercomViewState extends State<IntercomView> {
                       decoration: BoxDecoration(
                         shape: BoxShape.circle,
                         color: activeSpeaking
-                            ? RideLinkTheme.brandOrange
-                            : RideLinkTheme.successGreen,
+                            ? AlongsideTheme.brandOrange
+                            : AlongsideTheme.successGreen,
                       ),
                       child: Column(
                         mainAxisAlignment: MainAxisAlignment.center,
@@ -505,7 +505,7 @@ class _IntercomViewState extends State<IntercomView> {
               const SizedBox(height: 8),
               const Text(
                 'Leader can talk over everyone. Sweep rides last and gets straggler alerts.',
-                style: TextStyle(fontSize: 12.5, color: RideLinkTheme.slate),
+                style: TextStyle(fontSize: 12.5, color: AlongsideTheme.slate),
               ),
             ],
           ),
@@ -586,7 +586,7 @@ class _IntercomViewState extends State<IntercomView> {
               ),
               const Text(
                 'Straggler alert (warn when a rider falls behind by)',
-                style: TextStyle(fontSize: 12.5, color: RideLinkTheme.slate),
+                style: TextStyle(fontSize: 12.5, color: AlongsideTheme.slate),
               ),
               const SizedBox(height: 8),
               _PillSelector<String>(
@@ -648,7 +648,7 @@ class _IntercomViewState extends State<IntercomView> {
               const SizedBox(height: 4),
               const Text(
                 'Rest and fuel nudge every',
-                style: TextStyle(fontSize: 12.5, color: RideLinkTheme.slate),
+                style: TextStyle(fontSize: 12.5, color: AlongsideTheme.slate),
               ),
               const SizedBox(height: 8),
               _PillSelector<String>(
@@ -704,7 +704,7 @@ class _IntercomViewState extends State<IntercomView> {
               ),
               const Text(
                 'Music while talking',
-                style: TextStyle(fontSize: 12.5, color: RideLinkTheme.slate),
+                style: TextStyle(fontSize: 12.5, color: AlongsideTheme.slate),
               ),
               const SizedBox(height: 8),
               _PillSelector<MusicDuckLevel>(
@@ -782,7 +782,7 @@ class _IntercomViewState extends State<IntercomView> {
           padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
           margin: const EdgeInsets.only(bottom: 10),
           decoration: BoxDecoration(
-            color: RideLinkTheme.brandOrange.withValues(alpha: 0.16),
+            color: AlongsideTheme.brandOrange.withValues(alpha: 0.16),
             borderRadius: BorderRadius.circular(14),
           ),
           child: Text(
@@ -830,7 +830,7 @@ class _IntercomViewState extends State<IntercomView> {
                           shape: BoxShape.circle,
                           border: Border.all(
                             color: r.isSpeaking
-                                ? RideLinkTheme.successGreen
+                                ? AlongsideTheme.successGreen
                                 : Colors.transparent,
                             width: 3,
                           ),
@@ -903,12 +903,12 @@ class _IntercomViewState extends State<IntercomView> {
                 shape: BoxShape.circle,
                 color: muted
                     ? const Color(0xFF55524A)
-                    : RideLinkTheme.successGreen,
+                    : AlongsideTheme.successGreen,
                 boxShadow: [
                   BoxShadow(
                     color: (muted
                             ? const Color(0xFF55524A)
-                            : RideLinkTheme.successGreen)
+                            : AlongsideTheme.successGreen)
                         .withValues(alpha: 0.28),
                     blurRadius: 24,
                     spreadRadius: 8,
@@ -960,7 +960,7 @@ class _IntercomViewState extends State<IntercomView> {
             children: [
               IconButton.filled(
                 style: IconButton.styleFrom(
-                  backgroundColor: RideLinkTheme.brandOrange,
+                  backgroundColor: AlongsideTheme.brandOrange,
                 ),
                 onPressed: () => viewModel.sendMusicMediaAction('previous'),
                 icon: const Icon(Icons.skip_previous_rounded, color: Colors.white),
@@ -968,7 +968,7 @@ class _IntercomViewState extends State<IntercomView> {
               const SizedBox(width: 6),
               IconButton.filled(
                 style: IconButton.styleFrom(
-                  backgroundColor: RideLinkTheme.brandOrange,
+                  backgroundColor: AlongsideTheme.brandOrange,
                 ),
                 onPressed: () => viewModel.sendMusicMediaAction('play_pause'),
                 icon: Icon(
@@ -981,7 +981,7 @@ class _IntercomViewState extends State<IntercomView> {
               const SizedBox(width: 6),
               IconButton.filled(
                 style: IconButton.styleFrom(
-                  backgroundColor: RideLinkTheme.brandOrange,
+                  backgroundColor: AlongsideTheme.brandOrange,
                 ),
                 onPressed: () => viewModel.sendMusicMediaAction('next'),
                 icon: const Icon(Icons.skip_next_rounded, color: Colors.white),
@@ -1101,7 +1101,7 @@ class _IntercomViewState extends State<IntercomView> {
                 height: 60,
                 child: FilledButton(
                   style: FilledButton.styleFrom(
-                    backgroundColor: RideLinkTheme.emergencyRed,
+                    backgroundColor: AlongsideTheme.emergencyRed,
                   ),
                   onPressed: () {
                     viewModel.sendQuickPing('SOS');
@@ -1270,7 +1270,7 @@ class _IntercomViewState extends State<IntercomView> {
                   trailing: selected
                       ? const Icon(
                           Icons.check_circle_rounded,
-                          color: RideLinkTheme.brandOrange,
+                          color: AlongsideTheme.brandOrange,
                         )
                       : null,
                   onTap: () {
@@ -1399,7 +1399,7 @@ class _ModeTabButton extends StatelessWidget {
       child: Container(
         padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
         decoration: BoxDecoration(
-          color: selected ? RideLinkTheme.brandOrange : Colors.transparent,
+          color: selected ? AlongsideTheme.brandOrange : Colors.transparent,
           borderRadius: BorderRadius.circular(999),
         ),
         child: Text(
@@ -1407,7 +1407,7 @@ class _ModeTabButton extends StatelessWidget {
           style: TextStyle(
             fontSize: 13.5,
             fontWeight: FontWeight.w700,
-            color: selected ? Colors.white : RideLinkTheme.slate,
+            color: selected ? Colors.white : AlongsideTheme.slate,
           ),
         ),
       ),
@@ -1470,12 +1470,12 @@ class _PillSelector<T> extends StatelessWidget {
                 alignment: Alignment.center,
                 decoration: BoxDecoration(
                   color: isOn
-                      ? RideLinkTheme.brandOrange.withValues(alpha: 0.12)
+                      ? AlongsideTheme.brandOrange.withValues(alpha: 0.12)
                       : Colors.transparent,
                   borderRadius: BorderRadius.circular(12),
                   border: Border.all(
                     color: isOn
-                        ? RideLinkTheme.brandOrange
+                        ? AlongsideTheme.brandOrange
                         : Theme.of(context).dividerColor,
                     width: 2,
                   ),
@@ -1486,7 +1486,7 @@ class _PillSelector<T> extends StatelessWidget {
                     fontWeight: FontWeight.w700,
                     fontSize: 13.5,
                     color: isOn
-                        ? RideLinkTheme.brandOrange
+                        ? AlongsideTheme.brandOrange
                         : Theme.of(context).colorScheme.onSurface,
                   ),
                 ),
@@ -1524,10 +1524,10 @@ class _CheckStepRow extends StatelessWidget {
             alignment: Alignment.center,
             decoration: BoxDecoration(
               shape: BoxShape.circle,
-              color: done ? RideLinkTheme.successGreen : Colors.transparent,
+              color: done ? AlongsideTheme.successGreen : Colors.transparent,
               border: Border.all(
                 color: done
-                    ? RideLinkTheme.successGreen
+                    ? AlongsideTheme.successGreen
                     : Theme.of(context).dividerColor,
                 width: 2,
               ),
@@ -1546,7 +1546,7 @@ class _CheckStepRow extends StatelessWidget {
                   subtitle,
                   style: const TextStyle(
                     fontSize: 12,
-                    color: RideLinkTheme.slate,
+                    color: AlongsideTheme.slate,
                   ),
                 ),
               ],
@@ -1583,9 +1583,9 @@ class _RideGridButton extends StatelessWidget {
       onPressed: onTap,
       style: OutlinedButton.styleFrom(
         backgroundColor: const Color(0xFF1B1A17),
-        foregroundColor: active ? RideLinkTheme.brandOrange : const Color(0xFFF3F1EA),
+        foregroundColor: active ? AlongsideTheme.brandOrange : const Color(0xFFF3F1EA),
         side: BorderSide(
-          color: active ? RideLinkTheme.brandOrange : const Color(0xFF33312C),
+          color: active ? AlongsideTheme.brandOrange : const Color(0xFF33312C),
           width: 2,
         ),
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
@@ -1634,7 +1634,7 @@ class _ConnectivityTile extends StatelessWidget {
                     fontSize: 10,
                     fontWeight: FontWeight.w700,
                     letterSpacing: 0.8,
-                    color: RideLinkTheme.slate,
+                    color: AlongsideTheme.slate,
                   ),
                 ),
                 const SizedBox(height: 2),
@@ -1654,7 +1654,7 @@ class _ConnectivityTile extends StatelessWidget {
           const Icon(
             Icons.chevron_right_rounded,
             size: 16,
-            color: RideLinkTheme.slate,
+            color: AlongsideTheme.slate,
           ),
         ],
       ),
