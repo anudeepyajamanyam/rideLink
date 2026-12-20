@@ -51,7 +51,7 @@ abstract class OfflineMapService {
 /// (zero egress fees) and caches them locally.
 class R2OfflineMapService implements OfflineMapService {
   R2OfflineMapService({
-    this.baseR2Url = 'https://maps.ridelink.app',
+    required this.baseR2Url,
     http.Client? client,
   }) : _client = client ?? http.Client();
 

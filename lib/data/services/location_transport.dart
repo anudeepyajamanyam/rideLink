@@ -51,7 +51,7 @@ abstract class LocationTransport {
 }
 
 class WebSocketLocationTransport implements LocationTransport {
-  WebSocketLocationTransport({this.wsBaseUrl = 'wss://loc.ridelink.app'});
+  WebSocketLocationTransport({required this.wsBaseUrl});
 
   final String wsBaseUrl;
   WebSocketChannel? _channel;

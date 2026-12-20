@@ -4,6 +4,7 @@ import 'package:firebase_auth/firebase_auth.dart';
 import 'package:firebase_core/firebase_core.dart';
 import 'package:flutter/material.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import 'core/config/app_config.dart';
 import 'data/repositories/ride_repository.dart';
 import 'data/services/background_ride_service.dart';
 import 'data/services/bluetooth_audio_service.dart';
@@ -42,12 +43,16 @@ import 'ui/features/tracking/views/tracking_view.dart';
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
 
+  final config = AppConfig.fromEnvironment();
+
   var firebaseReady = false;
-  try {
-    await Firebase.initializeApp();
-    firebaseReady = Firebase.apps.isNotEmpty;
-  } catch (_) {
-    firebaseReady = false;
+  if (!config.useDemo) {
+    try {
+      await Firebase.initializeApp();
+      firebaseReady = Firebase.apps.isNotEmpty;
+    } catch (_) {
+      firebaseReady = false;
+    }
   }
 
   final RideRepository rideRepository = firebaseReady
@@ -69,6 +74,8 @@ Future<void> main() async {
 
   runApp(
     RideLinkApp(
+      config: config,
+      firebaseReady: firebaseReady,
       rideRepository: rideRepository,
       webrtcService: webrtcService,
       showOnboarding: showOnboarding,
@@ -82,10 +89,14 @@ class RideLinkApp extends StatefulWidget {
     super.key,
     required this.rideRepository,
     required this.webrtcService,
+    this.config,
+    this.firebaseReady = false,
     this.showOnboarding = false,
     this.showSplash = false,
   });
 
+  final AppConfig? config;
+  final bool firebaseReady;
   final RideRepository rideRepository;
   final WebRtcIntercomService webrtcService;
   final bool showOnboarding;
@@ -188,6 +199,8 @@ class _RideLinkAppState extends State<RideLinkApp> {
           onComplete: _enterShell,
         ),
       _AppEntryStage.shell => RideLinkShell(
+          config: widget.config ?? AppConfig.fromEnvironment(),
+          firebaseReady: widget.firebaseReady,
           rideRepository: widget.rideRepository,
           webrtcService: widget.webrtcService,
           authService: _authService,
@@ -211,10 +224,14 @@ class RideLinkShell extends StatefulWidget {
     super.key,
     required this.rideRepository,
     required this.webrtcService,
+    this.config,
+    this.firebaseReady = false,
     this.authService,
     this.onToggleTheme,
   });
 
+  final AppConfig? config;
+  final bool firebaseReady;
   final RideRepository rideRepository;
   final WebRtcIntercomService webrtcService;
   final RiderAuthService? authService;
@@ -431,17 +448,45 @@ class _RideLinkShellState extends State<RideLinkShell> {
 
     return Scaffold(
       extendBody: false,
-      body: AnimatedSwitcher(
-        duration: const Duration(milliseconds: 240),
-        switchInCurve: Curves.easeOutCubic,
-        switchOutCurve: Curves.easeInCubic,
-        transitionBuilder: (child, animation) {
-          return FadeTransition(
-            opacity: animation,
-            child: child,
-          );
-        },
-        child: pages[_selectedIndex],
+      body: Column(
+        children: [
+          if (!(widget.config?.useDemo ?? false) && !widget.firebaseReady)
+            Material(
+              color: Colors.amber.shade800,
+              child: const SafeArea(
+                bottom: false,
+                child: Padding(
+                  padding: EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+                  child: Row(
+                    children: [
+                      Icon(Icons.cloud_off_rounded, color: Colors.white, size: 16),
+                      SizedBox(width: 8),
+                      Expanded(
+                        child: Text(
+                          'Offline mode: Firebase config (google-services.json) not found. See docs/MANUAL_SETUP.md.',
+                          style: TextStyle(color: Colors.white, fontSize: 12),
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+            ),
+          Expanded(
+            child: AnimatedSwitcher(
+              duration: const Duration(milliseconds: 240),
+              switchInCurve: Curves.easeOutCubic,
+              switchOutCurve: Curves.easeInCubic,
+              transitionBuilder: (child, animation) {
+                return FadeTransition(
+                  opacity: animation,
+                  child: child,
+                );
+              },
+              child: pages[_selectedIndex],
+            ),
+          ),
+        ],
       ),
       bottomNavigationBar: FloatingPillNav(
         selectedIndex: _selectedIndex,

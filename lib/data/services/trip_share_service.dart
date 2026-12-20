@@ -37,7 +37,7 @@ abstract class TripShareService {
 /// Cloudflare Pages + Workers backed auto-expiring live trip-share link.
 class CloudflareTripShareService implements TripShareService {
   CloudflareTripShareService({
-    this.workerBaseUrl = 'https://share.ridelink.app',
+    required this.workerBaseUrl,
     http.Client? client,
   }) : _client = client ?? http.Client();
 
