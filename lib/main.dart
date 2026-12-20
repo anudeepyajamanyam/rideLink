@@ -264,10 +264,11 @@ class _RideLinkShellState extends State<RideLinkShell> {
   @override
   void initState() {
     super.initState();
+    final cfg = widget.config ?? AppConfig.fromEnvironment();
     _networkService = NetworkResilienceService();
-    _emergencyCardRepo = widget.rideRepository.isFirebaseBacked
-        ? LocalEmergencyCardRepository()
-        : InMemoryEmergencyCardRepository();
+    _emergencyCardRepo = cfg.useDemo
+        ? InMemoryEmergencyCardRepository()
+        : EncryptedEmergencyCardRepository();
     _deepLinkService = AppLinksDeepLinkService();
 
     _intercomVm = IntercomViewModel(
@@ -280,11 +281,13 @@ class _RideLinkShellState extends State<RideLinkShell> {
     _trackingVm = TrackingViewModel(
       rideRepository: widget.rideRepository,
       locationService: LocationService(),
-      sosService: widget.rideRepository.isFirebaseBacked
-          ? AndroidSosService()
-          : DemoSosService(),
+      sosService: cfg.useDemo
+          ? DemoSosService()
+          : AndroidSosService(allowNativeSms: cfg.allowNativeSms),
       emergencyCardRepository: _emergencyCardRepo,
       backgroundRideService: AndroidBackgroundRideService(),
+      openRouteServiceApiKey: cfg.openRouteServiceApiKey,
+      allowNativeSms: cfg.allowNativeSms,
     );
     _expensesVm = ExpensesViewModel(
       rideRepository: widget.rideRepository,

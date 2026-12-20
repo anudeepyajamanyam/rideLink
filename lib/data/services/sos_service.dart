@@ -28,7 +28,18 @@ abstract class SosService {
 }
 
 class AndroidSosService implements SosService {
-  static const _channel = MethodChannel('com.ridelink.ridelink/audio');
+  AndroidSosService({
+    this.allowNativeSms = false,
+    MethodChannel? channel,
+    Future<bool> Function(Uri uri)? uriLauncher,
+  })  : _channel = channel ?? const MethodChannel('com.ridelink.ridelink/audio'),
+        _uriLauncher = uriLauncher ?? launchUrl;
+
+  /// Only true for sideload APK builds; Play Store (`prod`) builds MUST use
+  /// the `sms:` composer fallback to comply with SMS permission policies.
+  final bool allowNativeSms;
+  final MethodChannel _channel;
+  final Future<bool> Function(Uri uri) _uriLauncher;
 
   String buildSosMessage({
     required String riderName,
@@ -37,7 +48,8 @@ class AndroidSosService implements SosService {
     required EmergencyCard card,
     bool silent = false,
   }) {
-    final mapsUrl = 'https://maps.google.com/?q=${lat.toStringAsFixed(5)},${lng.toStringAsFixed(5)}';
+    final mapsUrl =
+        'https://maps.google.com/?q=${lat.toStringAsFixed(5)},${lng.toStringAsFixed(5)}';
     final prefix = silent ? 'SILENT SOS' : 'SOS ALERT';
     final medical = card.toSosSummary();
     return '$prefix from $riderName via RideLink. Last location: $mapsUrl'
@@ -73,19 +85,21 @@ class AndroidSosService implements SosService {
     }
 
     var nativeSent = false;
-    try {
-      final smsStatus = await Permission.sms.request();
-      if (smsStatus.isGranted) {
-        nativeSent = await _channel.invokeMethod<bool>('sendEmergencySms', {
-              'recipients': phones,
-              'message': message,
-            }) ??
-            false;
+    if (allowNativeSms) {
+      try {
+        final smsStatus = await Permission.sms.request();
+        if (smsStatus.isGranted) {
+          nativeSent = await _channel.invokeMethod<bool>('sendEmergencySms', {
+                'recipients': phones,
+                'message': message,
+              }) ??
+              false;
+        }
+      } on PlatformException {
+        nativeSent = false;
+      } on MissingPluginException {
+        nativeSent = false;
       }
-    } on PlatformException {
-      nativeSent = false;
-    } on MissingPluginException {
-      nativeSent = false;
     }
 
     if (nativeSent) {
@@ -96,7 +110,7 @@ class AndroidSosService implements SosService {
       );
     }
 
-    // Play-Store-safe fallback: open pre-filled SMS composer if silent is false
+    // Play-Store-safe fallback: open pre-filled SMS composer when not silent.
     var fallbackOpened = false;
     if (!silent) {
       final uri = Uri(
@@ -105,7 +119,7 @@ class AndroidSosService implements SosService {
         queryParameters: {'body': message},
       );
       try {
-        fallbackOpened = await launchUrl(uri);
+        fallbackOpened = await _uriLauncher(uri);
       } catch (_) {
         fallbackOpened = false;
       }
@@ -115,8 +129,10 @@ class AndroidSosService implements SosService {
       smsSentNatively: false,
       smsFallbackOpened: fallbackOpened,
       summary: fallbackOpened
-          ? 'Opened SMS fallback to ${phones.first}.'
-          : 'SOS broadcast to group (grant SMS permission for auto-SMS).',
+          ? 'Opened SMS composer for ${phones.first}.'
+          : allowNativeSms
+              ? 'SOS broadcast to group (grant SMS permission for auto-SMS).'
+              : 'SOS broadcast to group (Play Store build uses SMS composer).',
     );
   }
 
@@ -124,7 +140,7 @@ class AndroidSosService implements SosService {
   Future<bool> callEmergency112() async {
     final uri = Uri(scheme: 'tel', path: '112');
     try {
-      return await launchUrl(uri);
+      return await _uriLauncher(uri);
     } catch (_) {
       return false;
     }

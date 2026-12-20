@@ -10,7 +10,17 @@ import android.media.AudioAttributes
 import android.media.AudioDeviceInfo
 import android.media.AudioFocusRequest
 import android.media.AudioManager
+import android.media.MediaRecorder
+import android.security.keystore.KeyGenParameterSpec
+import android.security.keystore.KeyProperties
+import android.util.Base64
 import android.view.KeyEvent
+import java.io.File
+import java.security.KeyStore
+import javax.crypto.Cipher
+import javax.crypto.KeyGenerator
+import javax.crypto.SecretKey
+import javax.crypto.spec.GCMParameterSpec
 import android.net.ConnectivityManager
 import android.net.NetworkCapabilities
 import android.net.Uri
@@ -28,6 +38,8 @@ class MainActivity : FlutterActivity() {
     private var savedMusicVolume: Int? = null
     private var isMusicDucked = false
     private var mixFocusRequest: AudioFocusRequest? = null
+    private var silentRecorder: MediaRecorder? = null
+    private var silentAudioPath: String? = null
 
     override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
         super.configureFlutterEngine(flutterEngine)
@@ -79,6 +91,26 @@ class MainActivity : FlutterActivity() {
                 "sendMediaKey" -> {
                     val action = call.argument<String>("action") ?: "play_pause"
                     result.success(sendMediaKey(action))
+                }
+                "secureWrite" -> {
+                    val key = call.argument<String>("key") ?: ""
+                    val value = call.argument<String>("value") ?: ""
+                    result.success(secureWrite(key, value))
+                }
+                "secureRead" -> {
+                    val key = call.argument<String>("key") ?: ""
+                    result.success(secureRead(key))
+                }
+                "secureDelete" -> {
+                    val key = call.argument<String>("key") ?: ""
+                    result.success(secureDelete(key))
+                }
+                "startSilentAudioRecording" -> {
+                    val maxSeconds = call.argument<Int>("maxSeconds") ?: 30
+                    result.success(startSilentAudioRecording(maxSeconds))
+                }
+                "stopSilentAudioRecording" -> {
+                    result.success(stopSilentAudioRecording())
                 }
                 else -> result.notImplemented()
             }
@@ -399,5 +431,113 @@ class MainActivity : FlutterActivity() {
         } catch (_: Exception) {
             false
         }
+    }
+
+    private fun getOrCreateAesKey(): SecretKey {
+        val alias = "ridelink_secure_kv_key_v1"
+        val ks = KeyStore.getInstance("AndroidKeyStore").apply { load(null) }
+        val existing = ks.getKey(alias, null) as? SecretKey
+        if (existing != null) return existing
+        val keyGen = KeyGenerator.getInstance(KeyProperties.KEY_ALGORITHM_AES, "AndroidKeyStore")
+        val spec = KeyGenParameterSpec.Builder(
+            alias,
+            KeyProperties.PURPOSE_ENCRYPT or KeyProperties.PURPOSE_DECRYPT
+        )
+            .setBlockModes(KeyProperties.BLOCK_MODE_GCM)
+            .setEncryptionPaddings(KeyProperties.ENCRYPTION_PADDING_NONE)
+            .setKeySize(256)
+            .build()
+        keyGen.init(spec)
+        return keyGen.generateKey()
+    }
+
+    private fun secureWrite(key: String, value: String): Boolean {
+        if (key.isBlank()) return false
+        return try {
+            val cipher = Cipher.getInstance("AES/GCM/NoPadding")
+            cipher.init(Cipher.ENCRYPT_MODE, getOrCreateAesKey())
+            val iv = cipher.iv
+            val encrypted = cipher.doFinal(value.toByteArray(Charsets.UTF_8))
+            val payload = Base64.encodeToString(iv, Base64.NO_WRAP) + ":" +
+                Base64.encodeToString(encrypted, Base64.NO_WRAP)
+            getSharedPreferences("ridelink_secure_store", Context.MODE_PRIVATE)
+                .edit()
+                .putString(key, payload)
+                .apply()
+            true
+        } catch (_: Exception) {
+            false
+        }
+    }
+
+    private fun secureRead(key: String): String? {
+        if (key.isBlank()) return null
+        return try {
+            val raw = getSharedPreferences("ridelink_secure_store", Context.MODE_PRIVATE)
+                .getString(key, null) ?: return null
+            val parts = raw.split(":")
+            if (parts.size != 2) return null
+            val iv = Base64.decode(parts[0], Base64.NO_WRAP)
+            val data = Base64.decode(parts[1], Base64.NO_WRAP)
+            val cipher = Cipher.getInstance("AES/GCM/NoPadding")
+            cipher.init(Cipher.DECRYPT_MODE, getOrCreateAesKey(), GCMParameterSpec(128, iv))
+            String(cipher.doFinal(data), Charsets.UTF_8)
+        } catch (_: Exception) {
+            null
+        }
+    }
+
+    private fun secureDelete(key: String): Boolean {
+        if (key.isBlank()) return false
+        getSharedPreferences("ridelink_secure_store", Context.MODE_PRIVATE)
+            .edit()
+            .remove(key)
+            .apply()
+        return true
+    }
+
+    @Suppress("DEPRECATION")
+    private fun startSilentAudioRecording(maxSeconds: Int): String? {
+        return try {
+            stopSilentAudioRecording()
+            val dir = File(filesDir, "silent_sos").apply { mkdirs() }
+            val outFile = File(dir, "sos_${System.currentTimeMillis()}.m4a")
+            val recorder = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+                MediaRecorder(this)
+            } else {
+                MediaRecorder()
+            }
+            recorder.setAudioSource(MediaRecorder.AudioSource.MIC)
+            recorder.setOutputFormat(MediaRecorder.OutputFormat.MPEG_4)
+            recorder.setAudioEncoder(MediaRecorder.AudioEncoder.AAC)
+            recorder.setMaxDuration(maxSeconds.coerceIn(5, 60) * 1000)
+            recorder.setOutputFile(outFile.absolutePath)
+            recorder.prepare()
+            recorder.start()
+            silentRecorder = recorder
+            silentAudioPath = outFile.absolutePath
+            silentAudioPath
+        } catch (_: Exception) {
+            silentRecorder = null
+            silentAudioPath = null
+            null
+        }
+    }
+
+    private fun stopSilentAudioRecording(): String? {
+        val path = silentAudioPath
+        try {
+            silentRecorder?.apply {
+                stop()
+                release()
+            }
+        } catch (_: Exception) {
+            try {
+                silentRecorder?.release()
+            } catch (_: Exception) {}
+        }
+        silentRecorder = null
+        silentAudioPath = null
+        return path
     }
 }

@@ -11,6 +11,7 @@ import '../../../../data/services/location_service.dart';
 import '../../../../data/services/offline_map_service.dart';
 import '../../../../data/services/poi_service.dart';
 import '../../../../data/services/routing_service.dart';
+import '../../../../data/services/silent_sos_audio_service.dart';
 import '../../../../data/services/sos_service.dart';
 import '../../../../data/services/weather_service.dart';
 import '../../../../domain/models/ride_group.dart';
@@ -33,19 +34,25 @@ class TrackingViewModel extends ChangeNotifier {
     OfflineMapService? offlineMapService,
     PoiService? poiService,
     WeatherService? weatherService,
+    SilentSosAudioService? silentSosAudioService,
+    String openRouteServiceApiKey = '',
+    bool allowNativeSms = false,
   })  : _rideRepository = rideRepository,
         _locationService = locationService,
-        _sosService = sosService ?? DemoSosService(),
+        _sosService = sosService ?? AndroidSosService(allowNativeSms: allowNativeSms),
         _emergencyCardRepository =
-            emergencyCardRepository ?? InMemoryEmergencyCardRepository(),
+            emergencyCardRepository ?? EncryptedEmergencyCardRepository(),
         _backgroundRideService =
             backgroundRideService ?? AndroidBackgroundRideService(),
         _crashDetector = crashDetector ?? CrashDetector(),
         _packMonitor = packMonitor ?? PackMonitor(),
-        _routingService = routingService ?? DemoRoutingService(),
-        _offlineMapService = offlineMapService ?? DemoOfflineMapService(),
-        _poiService = poiService ?? DemoPoiService(),
-        _weatherService = weatherService ?? DemoWeatherService() {
+        _routingService = routingService ??
+            OpenRouteServiceRouting(apiKey: openRouteServiceApiKey),
+        _offlineMapService = offlineMapService ?? R2OfflineMapService(baseR2Url: ''),
+        _poiService = poiService ?? CachedOverpassPoiService(cacheBaseUrl: ''),
+        _weatherService = weatherService ?? OpenMeteoWeatherService(),
+        _silentSosAudioService =
+            silentSosAudioService ?? AndroidSilentSosAudioService() {
     _init();
   }
 
@@ -60,6 +67,7 @@ class TrackingViewModel extends ChangeNotifier {
   final OfflineMapService _offlineMapService;
   final PoiService _poiService;
   final WeatherService _weatherService;
+  final SilentSosAudioService _silentSosAudioService;
 
   final _uuid = const Uuid();
   final Distance _distance = const Distance();
@@ -382,6 +390,13 @@ class TrackingViewModel extends ChangeNotifier {
     final pos = centerPoint;
     final self = _members.where((m) => m.isCurrentUser).firstOrNull;
     final card = await _emergencyCardRepository.loadCard();
+
+    if (silent && card.shareOnSos) {
+      await _silentSosAudioService.startRecording(
+        consentGranted: card.shareOnSos,
+        maxSeconds: 30,
+      );
+    }
 
     await dropPin(
       RidePinType.sos,
