@@ -1,33 +1,25 @@
-# RideLink Release Status & Device Test Checklist
+# RideLink Verification & Release Status
 
-Updated after completing **Phases 0–8**.
-
-## Feature Status Table
+Updated after the **verification and hardening pass**.
+Rule: An item is marked **DONE** only if proven by an automated unit/widget test in this repo. Anything requiring live servers, physical Bluetooth/cellular hardware, or real-device OEM testing is marked **PARTIAL**.
 
 | Feature | Status | Evidence | Notes |
 |---|---|---|---|
-| AppConfig flavors (`demo` / `prod` / `sideload`) & zero hardcoded URLs | **DONE** | `lib/core/config/app_config.dart`, `.env.example`, `test/app_config_test.dart` | Real services default in `prod`/`sideload`; demo only when `APP_FLAVOR=demo`. |
-| Missing `google-services.json` graceful banner | **DONE** | `lib/main.dart`, `docs/MANUAL_SETUP.md` | Shows clear offline banner in non-demo builds when Firebase is unconfigured. |
-| Two-step background location & Android 14+ FGS type guard | **DONE** | `lib/ui/features/onboarding/location_permission_flow.dart`, `RideForegroundService.kt` | Guards `location`/`microphone` FGS types dynamically against granted permissions. |
-| Encrypted Emergency Card & trusted contacts | **DONE** | `lib/core/security/secure_kv_store.dart`, `lib/data/services/emergency_card_repository.dart` | AES-256-GCM via Android Keystore with one-time migration from legacy prefs. |
-| Flavor-gated SOS SMS (`sideload` native vs `prod` composer) | **DONE** | `lib/data/services/sos_service.dart`, `test/phase1_real_defaults_test.dart` | Play Store `prod` flavor never calls `SmsManager` or requests SMS permission. |
-| Silent SOS local audio recording (consent-gated) | **DONE** | `lib/data/services/silent_sos_audio_service.dart`, `MainActivity.kt` | Saved locally in `filesDir/silent_sos/`; never auto-uploaded. |
-| Real defaults in `TrackingViewModel` | **DONE** | `lib/ui/features/tracking/view_models/tracking_view_model.dart` | Uses `AndroidSosService`, `EncryptedEmergencyCardRepository`, `OpenRouteServiceRouting`, `OpenMeteoWeatherService`. |
-| WebRTC TURN support + coturn Docker Compose | **DONE** | `lib/data/services/webrtc_intercom_service.dart`, `backend/coturn/` | Requires user VPS deployment + `.env` credentials. |
-| Real VAD (threshold + hangover), bitrate caps & auto-rejoin | **DONE** | `lib/data/services/webrtc_intercom_service.dart`, `test/phase2_voice_test.dart` | Uses `getStats()` for audio levels & byte counters; exponential backoff rejoin. |
-| LiveKit SFU token worker | **PARTIAL** | `backend/token-worker/`, `lib/data/services/voice_transport.dart` | Worker & token client ready; add `livekit_client` package once LiveKit server is provisioned. |
-| Live GPS off Firestore (`LocationTransport`: RTDB & WebSocket) | **DONE** | `lib/data/services/location_transport.dart`, `backend/rules/database.rules.json` | Adaptive throttling preserved; retry/backoff + surfaced errors added. |
-| Multi-room coordinator (3-room cap, mute-on-switch, standby badges) | **DONE** | `lib/data/services/multi_room_coordinator.dart`, `test/phase3_location_multiroom_test.dart` | Real byte tracking and leader-only priority talk enforced; UI integration with live rooms still needs backend testing. |
-| Check-in persistence & Android AlarmManager exact alarm | **DONE** | `lib/data/services/check_in_service.dart`, `CheckInAlarmReceiver.kt`, `test/phase4_safety_reliability_test.dart` | Survives process death on Android. |
-| Crash detection sample IMU tests & OEM battery guide | **DONE** | `lib/domain/use_cases/crash_detector.dart`, `lib/ui/features/safety/oem_battery_guide_sheet.dart` | Verified on impact, pothole, drop, and still-phone traces; needs real-world tuning. |
-| Roles policy, admin handover, fuel/rest reminders, ride summary | **DONE** | `lib/domain/use_cases/ride_role_policy.dart`, `ride_reminder_engine.dart`, `ride_summary.dart` | Covered by `test/phase5_roles_management_test.dart`. |
-| Encrypted Garage vault, fuel/mileage log & expiry checker | **DONE** | `lib/data/services/garage_repository.dart`, `test/phase6_garage_test.dart` | AES-256-GCM storage; starts empty in prod. File/photo picker UI not yet wired. |
-| Offline PMTiles scripts & Cloudflare trip-share Worker | **DONE** | `backend/maps/`, `backend/trip-share/` | Ready to build & deploy with your Cloudflare account. |
-| Scheduled rides backend sync & photo picker for garage docs | **PARTIAL** | `lib/data/services/garage_repository.dart` | Ready for Firestore collection hookup & `image_picker` / SAF document picker. |
-
-## Manual Real-Device Test Checklist
-1. **2-phone voice test (cellular, Wi-Fi OFF):** Pair Bluetooth intercoms on both phones, join the same room with Firebase + coturn configured, verify two-way audio, Low-BW mode bitrate cap, and auto-rejoin after toggling airplane mode.
-2. **Background GPS test:** Start a ride, lock screen inside pocket for 15+ minutes, verify ongoing notification, no OEM kill, and continuous position updates.
-3. **Crash simulation test:** Trigger simulated high-G impact + 3s stillness, confirm 20s countdown, test `"I'm OK"` cancel path, and verify SMS composer / SOS alert.
-4. **Check-in after app kill:** Start a 2-minute check-in, swipe-kill RideLink from Recents, wait for alarm, verify `CheckInAlarmReceiver` notification fires.
-5. **Offline map download test:** Deploy Karnataka PMTiles to Cloudflare R2, set `OFFLINE_MAPS_URL`, download region, turn on airplane mode, and verify map tiles load.
+| AppConfig flavors (`demo` / `prod` / `sideload`), no `Demo*` in prod | **DONE** | `test/app_config_test.dart`, `test/prod_no_demo_test.dart` | Proven by automated tests; zero static TURN creds in client config. |
+| Ephemeral ~1h TURN credentials (HMAC-SHA1 `use-auth-secret`) | **PARTIAL** | `backend/token-worker/src/index.js`, `lib/data/services/turn_credential_client.dart`, `test/phase2_voice_test.dart` | Client & Worker logic tested; requires VPS coturn + Cloudflare Worker deploy + 2-phone cellular test. |
+| `.env` security review (no true secrets in APK) | **DONE** | `docs/ENV_SECURITY.md`, `.env.example` | Static TURN creds removed from APK; only public endpoints remain. |
+| Trip-share Worker (random 128-bit token, minimal HTML) | **PARTIAL** | `backend/trip-share/src/index.js` | Shows only name, location, and last-updated time; needs Cloudflare KV deploy. |
+| RTDB & Firestore security rules + emulator test script | **PARTIAL** | `backend/rules/database.rules.json`, `backend/rules/rules.test.js` | Strict membership & self-write rules written; run against Firebase Emulator before launch. |
+| Encrypted Emergency Card & contacts (AES-256-GCM) | **DONE** | `test/phase1_real_defaults_test.dart`, `lib/data/services/emergency_card_repository.dart` | Logic & migration verified; real Keystore encryption needs device smoke test. |
+| Flavor-gated SOS SMS (`sideload` native vs `prod` composer) | **DONE** | `test/phase1_real_defaults_test.dart`, `lib/data/services/sos_service.dart` | Play Store `prod` flavor never calls `SmsManager`. |
+| Silent SOS local audio recording (consent-gated) | **PARTIAL** | `test/phase1_real_defaults_test.dart`, `MainActivity.kt` | Consent gate tested; `MediaRecorder` needs physical Android test. |
+| Real VAD (threshold + hangover), backoff, large-group cap | **DONE** | `test/phase2_voice_test.dart`, `lib/data/services/voice_transport.dart` | P2P default up to 4 riders; >4 shows `"Large groups need LiveKit, coming soon"` when flag is off. |
+| LocationTransport (RTDB/WS) & MultiRoomCoordinator | **DONE** | `test/phase3_location_multiroom_test.dart`, `test/phase4_realtime_test.dart` | 3-room cap, mute-on-switch, standby badges, leader-only priority talk, real byte counters. |
+| Check-in persistence & AlarmManager exact alarm | **PARTIAL** | `test/phase4_safety_reliability_test.dart`, `CheckInAlarmReceiver.kt` | Persistence tested; swipe-kill alarm firing requires Test #3 in `docs/DEVICE_TEST_CHECKLIST.md`. |
+| Crash detection IMU trace tests | **DONE** | `test/phase4_safety_reliability_test.dart` | Verified on impact+stillness, pothole, drop, and still-phone traces. Needs field calibration. |
+| Roles, admin handover, reminders, ride summary | **DONE** | `test/phase5_roles_management_test.dart` | Pure domain logic fully tested. |
+| Scheduled rides Firestore repository | **PARTIAL** | `lib/data/services/scheduled_rides_repository.dart` | Hardcoded Coorg ride removed from prod; requires Firebase `google-services.json` to run live. |
+| Encrypted Garage vault, fuel/mileage log & expiry checker | **DONE** | `test/phase6_garage_test.dart` | Persistence, expiry filtering, and km/L calculation tested; file/photo picker UI still needs device wiring. |
+| Offline PMTiles scripts & R2 docs | **PARTIAL** | `backend/maps/build_pmtiles.sh`, `backend/maps/README.md` | Needs R2 bucket upload and airplane-mode device verification. |
+| Debug diagnostics screen & device test checklist | **DONE** | `lib/ui/features/debug/ride_diagnostics_screen.dart`, `docs/DEVICE_TEST_CHECKLIST.md` | Gated behind `kDebugMode`. |
+| Android APK release builds (3 flavors) | **PARTIAL** | See final report | Local Gradle wrapper network timeout in offline shell; build via GitHub Actions or online workstation. |

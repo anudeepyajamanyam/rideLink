@@ -14,6 +14,7 @@ import 'data/services/location_service.dart';
 import 'data/services/location_transport.dart';
 import 'data/services/network_resilience_service.dart';
 import 'data/services/sos_service.dart';
+import 'data/services/turn_credential_client.dart';
 import 'data/services/webrtc_intercom_service.dart';
 import 'domain/models/rider_profile.dart';
 import 'services/audio_router_service.dart';
@@ -66,8 +67,9 @@ Future<void> main() async {
   final webrtcService = WebRtcIntercomService(
     firestore: firebaseReady ? FirebaseFirestore.instance : null,
     turnServerUrl: config.turnServerUrl,
-    turnUsername: config.turnUsername,
-    turnCredential: config.turnCredential,
+    turnCredentialClient: config.hasTokenWorker
+        ? TurnCredentialClient(tokenWorkerBaseUrl: config.tokenWorkerBaseUrl)
+        : null,
   );
 
   bool showOnboarding = true;

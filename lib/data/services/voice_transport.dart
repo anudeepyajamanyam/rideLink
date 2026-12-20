@@ -93,9 +93,13 @@ class LiveKitTokenClient {
   }
 }
 
+const String kLargeGroupLiveKitMessage =
+    'Large groups need LiveKit, coming soon';
+
 /// Selects the optimal voice transport for the current pack size.
-/// LiveKit SFU is used when configured and pack exceeds 4 riders; otherwise
-/// RideLink uses the real P2P WebRTC transport with TURN relay.
+/// Peer-to-peer WebRTC is the default for up to 4 riders. For groups > 4 when
+/// LiveKit is disabled (feature flag off by default), callers should surface
+/// [kLargeGroupLiveKitMessage] cleanly instead of failing.
 VoiceTransportKind chooseVoiceTransportKind({
   required int riderCount,
   required bool liveKitConfigured,
@@ -104,6 +108,16 @@ VoiceTransportKind chooseVoiceTransportKind({
     return VoiceTransportKind.liveKitSfu;
   }
   return VoiceTransportKind.p2pMesh;
+}
+
+String? largeGroupWarning({
+  required int riderCount,
+  required bool enableLiveKit,
+}) {
+  if (riderCount > 4 && !enableLiveKit) {
+    return kLargeGroupLiveKitMessage;
+  }
+  return null;
 }
 
 enum VoiceTransportMode { p2pWebRtc, liveKitSfu }

@@ -14,9 +14,9 @@ enum AppFlavor {
 
 /// Centralized runtime configuration populated via `--dart-define`.
 ///
-/// Never commit real keys or secrets. Copy `.env.example` to `.env` (gitignored)
-/// and pass values via `--dart-define-from-file=.env` or individual
-/// `--dart-define=KEY=VALUE` flags.
+/// Security: NO static TURN credentials or API secrets exist here.
+/// Ephemeral (~1h) TURN & LiveKit tokens are fetched from [tokenWorkerBaseUrl].
+/// See `docs/ENV_SECURITY.md` for every value that ships inside the APK.
 class AppConfig {
   const AppConfig({
     required this.flavor,
@@ -24,12 +24,11 @@ class AppConfig {
     required this.tripShareBaseUrl,
     required this.offlineMapsBaseUrl,
     required this.turnServerUrl,
-    required this.turnUsername,
-    required this.turnCredential,
     required this.liveKitUrl,
     required this.tokenWorkerBaseUrl,
     required this.openRouteServiceApiKey,
     required this.rtdbDatabaseUrl,
+    this.enableLiveKit = false,
     this.overpassEndpoint = 'https://overpass-api.de/api/interpreter',
     this.weatherEndpoint = 'https://api.open-meteo.com/v1/forecast',
     this.appDomain = 'ridelink.app',
@@ -40,12 +39,11 @@ class AppConfig {
   final String tripShareBaseUrl;
   final String offlineMapsBaseUrl;
   final String turnServerUrl;
-  final String turnUsername;
-  final String turnCredential;
   final String liveKitUrl;
   final String tokenWorkerBaseUrl;
   final String openRouteServiceApiKey;
   final String rtdbDatabaseUrl;
+  final bool enableLiveKit;
   final String overpassEndpoint;
   final String weatherEndpoint;
   final String appDomain;
@@ -57,7 +55,7 @@ class AppConfig {
   bool get allowNativeSms => flavor == AppFlavor.sideload;
 
   bool get hasTurnServer => turnServerUrl.trim().isNotEmpty;
-  bool get hasLiveKit => liveKitUrl.trim().isNotEmpty;
+  bool get hasLiveKit => enableLiveKit && liveKitUrl.trim().isNotEmpty;
   bool get hasTokenWorker => tokenWorkerBaseUrl.trim().isNotEmpty;
   bool get hasLocationWs => locationWsUrl.trim().isNotEmpty;
   bool get hasTripShare => tripShareBaseUrl.trim().isNotEmpty;
@@ -65,7 +63,6 @@ class AppConfig {
   bool get hasOrsApiKey => openRouteServiceApiKey.trim().isNotEmpty;
   bool get hasRtdbUrl => rtdbDatabaseUrl.trim().isNotEmpty;
 
-  /// Reads configuration from compile-time `--dart-define` environment values.
   factory AppConfig.fromEnvironment() {
     const rawFlavor = String.fromEnvironment('APP_FLAVOR', defaultValue: 'prod');
     final flavor = parseFlavor(rawFlavor);
@@ -76,12 +73,11 @@ class AppConfig {
       tripShareBaseUrl: const String.fromEnvironment('TRIP_SHARE_URL'),
       offlineMapsBaseUrl: const String.fromEnvironment('OFFLINE_MAPS_URL'),
       turnServerUrl: const String.fromEnvironment('TURN_SERVER_URL'),
-      turnUsername: const String.fromEnvironment('TURN_USERNAME'),
-      turnCredential: const String.fromEnvironment('TURN_CREDENTIAL'),
       liveKitUrl: const String.fromEnvironment('LIVEKIT_URL'),
       tokenWorkerBaseUrl: const String.fromEnvironment('TOKEN_WORKER_URL'),
       openRouteServiceApiKey: const String.fromEnvironment('ORS_API_KEY'),
       rtdbDatabaseUrl: const String.fromEnvironment('FIREBASE_RTDB_URL'),
+      enableLiveKit: const bool.fromEnvironment('ENABLE_LIVEKIT', defaultValue: false),
       overpassEndpoint: const String.fromEnvironment(
         'OVERPASS_ENDPOINT',
         defaultValue: 'https://overpass-api.de/api/interpreter',
@@ -97,15 +93,12 @@ class AppConfig {
     );
   }
 
-  /// Convenience demo config for tests and zero-setup previews.
   factory AppConfig.demo() => const AppConfig(
         flavor: AppFlavor.demo,
         locationWsUrl: '',
         tripShareBaseUrl: '',
         offlineMapsBaseUrl: '',
         turnServerUrl: '',
-        turnUsername: '',
-        turnCredential: '',
         liveKitUrl: '',
         tokenWorkerBaseUrl: '',
         openRouteServiceApiKey: '',

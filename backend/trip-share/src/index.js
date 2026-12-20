@@ -1,12 +1,20 @@
-// Cloudflare Worker providing auto-expiring live trip-share links
-// with a tiny zero-install HTML page.
+// Cloudflare Worker providing auto-expiring live trip-share links.
+// Security & privacy guarantees:
+// - Server generates a cryptographically random 128-bit hex token (unguessable).
+// - Strict TTL expiry (default 6h, max 24h).
+// - Public web page displays ONLY rider name, coordinates, and last-updated time.
 
-function htmlPage(token, data) {
+function generateToken() {
+  const bytes = new Uint8Array(16);
+  crypto.getRandomValues(bytes);
+  return Array.from(bytes, (b) => b.toString(16).padStart(2, "0")).join("");
+}
+
+function htmlPage(data) {
   const safeName = String(data.riderName || "Rider").replace(/[<>&"]/g, "");
   const lat = Number(data.lat || 0).toFixed(5);
   const lng = Number(data.lng || 0).toFixed(5);
-  const battery = Number(data.battery ?? 0);
-  const eta = data.etaMinutes != null ? `${Number(data.etaMinutes)} min` : "Updating…";
+  const updatedAt = String(data.updatedAt || "Just now").replace(/[<>&"]/g, "");
   const mapsUrl = `https://www.openstreetmap.org/?mlat=${lat}&mlon=${lng}#map=14/${lat}/${lng}`;
 
   return `<!doctype html>
@@ -14,7 +22,7 @@ function htmlPage(token, data) {
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
-  <title>RideLink Live Share — ${safeName}</title>
+  <title>RideLink Live Location — ${safeName}</title>
   <style>
     body { font-family: system-ui, sans-serif; background:#111214; color:#f7f7f8; margin:0; padding:24px; }
     .card { max-width:460px; margin:0 auto; background:#1c1e22; border-radius:16px; padding:20px; border:1px solid #2e3238; }
@@ -26,12 +34,11 @@ function htmlPage(token, data) {
 </head>
 <body>
   <div class="card">
-    <h1>${safeName} is riding live</h1>
-    <div class="row"><span>Coordinates</span><span>${lat}, ${lng}</span></div>
-    <div class="row"><span>Battery</span><span>${battery}%</span></div>
-    <div class="row"><span>ETA</span><span>${eta}</span></div>
+    <h1>${safeName}</h1>
+    <div class="row"><span>Location</span><span>${lat}, ${lng}</span></div>
+    <div class="row"><span>Last updated</span><span>${updatedAt}</span></div>
     <a class="btn" href="${mapsUrl}" target="_blank" rel="noopener">Open on OpenStreetMap</a>
-    <small>Link token: ${token} · Expires automatically when the ride ends. © OpenStreetMap contributors</small>
+    <small>This link expires automatically when the ride ends. © OpenStreetMap contributors</small>
   </div>
 </body>
 </html>`;
@@ -51,30 +58,54 @@ export default {
 
     if (request.method === "POST" && url.pathname === "/api/share") {
       const body = await request.json().catch(() => null);
-      if (!body || !body.token) return json({ error: "token required" }, 400);
+      if (!body || typeof body.lat !== "number" || typeof body.lng !== "number") {
+        return json({ error: "valid lat/lng required" }, 400);
+      }
+      const token = generateToken();
       const ttl = Math.min(Math.max(Number(body.ttlSeconds || 21600), 300), 86400);
-      await env.TRIP_SHARES.put(body.token, JSON.stringify(body), { expirationTtl: ttl });
-      return json({ ok: true, token: body.token });
+      const record = {
+        riderName: String(body.riderName || "Rider").slice(0, 48),
+        lat: body.lat,
+        lng: body.lng,
+        updatedAt: new Date().toISOString(),
+      };
+      await env.TRIP_SHARES.put(token, JSON.stringify(record), { expirationTtl: ttl });
+      return json({
+        ok: true,
+        token,
+        shareUrl: `${url.origin}/t/${token}`,
+        expiresInSeconds: ttl,
+      });
     }
 
     if (request.method === "PUT" && url.pathname.startsWith("/api/share/")) {
       const token = url.pathname.replace("/api/share/", "");
+      if (!/^[a-f0-9]{32}$/.test(token)) return json({ error: "Invalid token" }, 400);
       const existing = await env.TRIP_SHARES.get(token, "json");
       if (!existing) return json({ error: "Expired or not found" }, 404);
       const update = await request.json().catch(() => ({}));
-      const merged = { ...existing, ...update, updatedAt: new Date().toISOString() };
+      const merged = {
+        riderName: existing.riderName,
+        lat: typeof update.lat === "number" ? update.lat : existing.lat,
+        lng: typeof update.lng === "number" ? update.lng : existing.lng,
+        updatedAt: new Date().toISOString(),
+      };
       await env.TRIP_SHARES.put(token, JSON.stringify(merged), { expirationTtl: 21600 });
       return json({ ok: true });
     }
 
     if (request.method === "DELETE" && url.pathname.startsWith("/api/share/")) {
       const token = url.pathname.replace("/api/share/", "");
+      if (!/^[a-f0-9]{32}$/.test(token)) return json({ error: "Invalid token" }, 400);
       await env.TRIP_SHARES.delete(token);
       return json({ ok: true });
     }
 
     if (request.method === "GET" && url.pathname.startsWith("/t/")) {
       const token = url.pathname.replace("/t/", "");
+      if (!/^[a-f0-9]{32}$/.test(token)) {
+        return new Response("Invalid trip-share link.", { status: 400 });
+      }
       const data = await env.TRIP_SHARES.get(token, "json");
       if (!data) {
         return new Response("This RideLink trip-share link has expired.", {
@@ -82,7 +113,7 @@ export default {
           headers: { "Content-Type": "text/plain; charset=utf-8" },
         });
       }
-      return new Response(htmlPage(token, data), {
+      return new Response(htmlPage(data), {
         headers: { "Content-Type": "text/html; charset=utf-8" },
       });
     }

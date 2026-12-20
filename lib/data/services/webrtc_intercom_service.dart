@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:flutter_webrtc/flutter_webrtc.dart';
+import 'turn_credential_client.dart';
 
 /// Real Voice Activity Detector (energy threshold + hangover timer) driven by
 /// WebRTC `getStats` `audioLevel` samples (range `0.0` .. `1.0`).
@@ -77,8 +78,7 @@ class WebRtcIntercomService {
   WebRtcIntercomService({
     FirebaseFirestore? firestore,
     this.turnServerUrl = '',
-    this.turnUsername = '',
-    this.turnCredential = '',
+    this.turnCredentialClient,
     VadDetector? vadDetector,
     ReconnectBackoff? backoff,
   })  : _firestore = firestore,
@@ -87,10 +87,10 @@ class WebRtcIntercomService {
 
   final FirebaseFirestore? _firestore;
   final String turnServerUrl;
-  final String turnUsername;
-  final String turnCredential;
+  final TurnCredentialClient? turnCredentialClient;
   final VadDetector _vad;
   final ReconnectBackoff _backoff;
+  EphemeralTurnCredentials? _ephemeralTurn;
 
   MediaStream? _localStream;
   final Map<String, RTCPeerConnection> _peers = {};
@@ -128,34 +128,35 @@ class WebRtcIntercomService {
 
   void Function()? onReconnected;
 
-  /// Builds WebRTC ICE configuration, including coturn TURN credentials when set.
+  /// Builds WebRTC ICE configuration using time-limited TURN credentials fetched
+  /// from the Cloudflare Token Worker (never static credentials in the APK).
   static Map<String, dynamic> buildIceConfig({
     String turnServerUrl = '',
-    String turnUsername = '',
-    String turnCredential = '',
+    EphemeralTurnCredentials? ephemeralTurn,
   }) {
     final servers = <Map<String, dynamic>>[
       {'urls': 'stun:stun.l.google.com:19302'},
       {'urls': 'stun:stun1.l.google.com:19302'},
     ];
-    if (turnServerUrl.trim().isNotEmpty) {
-      final entry = <String, dynamic>{'urls': turnServerUrl.trim()};
-      if (turnUsername.trim().isNotEmpty) {
-        entry['username'] = turnUsername.trim();
-      }
-      if (turnCredential.trim().isNotEmpty) {
-        entry['credential'] = turnCredential.trim();
-      }
-      servers.add(entry);
+    if (ephemeralTurn != null && !ephemeralTurn.isExpired && ephemeralTurn.urls.isNotEmpty) {
+      servers.add(ephemeralTurn.toIceServerMap());
+    } else if (turnServerUrl.trim().isNotEmpty) {
+      servers.add({'urls': turnServerUrl.trim()});
     }
     return {'iceServers': servers};
   }
 
   Map<String, dynamic> get _iceConfig => buildIceConfig(
         turnServerUrl: turnServerUrl,
-        turnUsername: turnUsername,
-        turnCredential: turnCredential,
+        ephemeralTurn: _ephemeralTurn,
       );
+
+  Future<void> _refreshTurnCredentialsIfNeeded(String selfUid) async {
+    final client = turnCredentialClient;
+    if (client == null) return;
+    if (_ephemeralTurn != null && !_ephemeralTurn!.isExpired) return;
+    _ephemeralTurn = await client.fetchCredentials(identity: selfUid);
+  }
 
   Future<void> joinVoiceRoom({
     required String rideId,
@@ -168,6 +169,8 @@ class WebRtcIntercomService {
     _activeSelfUid = selfUid;
     _activePeerUids = List<String>.from(peerUids);
     _rejoinAttempt = 0;
+
+    await _refreshTurnCredentialsIfNeeded(selfUid);
 
     try {
       _localStream = await navigator.mediaDevices.getUserMedia({
@@ -296,6 +299,8 @@ class WebRtcIntercomService {
       final rideId = _activeRideId;
       final selfUid = _activeSelfUid;
       if (!_isInRoom || rideId == null || selfUid == null) return;
+      _ephemeralTurn = null;
+      await _refreshTurnCredentialsIfNeeded(selfUid);
       for (final pc in _peers.values) {
         await pc.close();
       }

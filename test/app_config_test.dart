@@ -15,6 +15,7 @@ void main() {
       final cfg = AppConfig.demo();
       expect(cfg.useDemo, isTrue);
       expect(cfg.allowNativeSms, isFalse);
+      expect(cfg.enableLiveKit, isFalse);
       expect(cfg.hasTurnServer, isFalse);
       expect(cfg.hasLocationWs, isFalse);
       expect(cfg.hasTripShare, isFalse);
@@ -28,8 +29,6 @@ void main() {
         tripShareBaseUrl: '',
         offlineMapsBaseUrl: '',
         turnServerUrl: '',
-        turnUsername: '',
-        turnCredential: '',
         liveKitUrl: '',
         tokenWorkerBaseUrl: '',
         openRouteServiceApiKey: '',
@@ -41,15 +40,15 @@ void main() {
         tripShareBaseUrl: 'https://share.example.com',
         offlineMapsBaseUrl: 'https://maps.example.com',
         turnServerUrl: 'turn:turn.example.com:3478',
-        turnUsername: 'u',
-        turnCredential: 'p',
         liveKitUrl: 'wss://lk.example.com',
         tokenWorkerBaseUrl: 'https://tok.example.com',
         openRouteServiceApiKey: 'key',
         rtdbDatabaseUrl: 'https://db.example.com',
+        enableLiveKit: true,
       );
       expect(prod.useDemo, isFalse);
       expect(prod.allowNativeSms, isFalse);
+      expect(prod.hasLiveKit, isFalse);
       expect(sideload.useDemo, isFalse);
       expect(sideload.allowNativeSms, isTrue);
       expect(sideload.hasTurnServer, isTrue);

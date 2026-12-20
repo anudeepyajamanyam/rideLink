@@ -1,9 +1,10 @@
 import 'package:flutter_test/flutter_test.dart';
+import 'package:ridelink/data/services/turn_credential_client.dart';
 import 'package:ridelink/data/services/voice_transport.dart';
 import 'package:ridelink/data/services/webrtc_intercom_service.dart';
 
 void main() {
-  group('Phase 2 voice resilience & VAD', () {
+  group('Phase 2 voice resilience, ephemeral TURN & VAD', () {
     test('VadDetector applies threshold and hangover before clearing speaking',
         () {
       final vad = VadDetector(
@@ -15,19 +16,22 @@ void main() {
       expect(vad.processLevel(0.01, t0), isFalse);
       expect(vad.isSpeaking, isFalse);
 
-      // Voice crosses threshold
-      expect(vad.processLevel(0.12, t0.add(const Duration(milliseconds: 100))),
-          isTrue);
+      expect(
+        vad.processLevel(0.12, t0.add(const Duration(milliseconds: 100))),
+        isTrue,
+      );
       expect(vad.isSpeaking, isTrue);
 
-      // Brief silence within hangover keeps speaking true
-      expect(vad.processLevel(0.01, t0.add(const Duration(milliseconds: 350))),
-          isFalse);
+      expect(
+        vad.processLevel(0.01, t0.add(const Duration(milliseconds: 350))),
+        isFalse,
+      );
       expect(vad.isSpeaking, isTrue);
 
-      // Past hangover clears speaking
-      expect(vad.processLevel(0.01, t0.add(const Duration(milliseconds: 650))),
-          isTrue);
+      expect(
+        vad.processLevel(0.01, t0.add(const Duration(milliseconds: 650))),
+        isTrue,
+      );
       expect(vad.isSpeaking, isFalse);
     });
 
@@ -41,35 +45,37 @@ void main() {
       expect(backoff.delayForAttempt(10).inSeconds, 30);
     });
 
-    test('buildIceConfig includes TURN entry only when configured', () {
-      final stunOnly = WebRtcIntercomService.buildIceConfig();
-      expect((stunOnly['iceServers'] as List).length, 2);
-
-      final withTurn = WebRtcIntercomService.buildIceConfig(
-        turnServerUrl: 'turn:1.2.3.4:3478',
-        turnUsername: 'ridelink',
-        turnCredential: 'secret',
+    test('buildIceConfig accepts valid ephemeral TURN creds and rejects expired ones',
+        () {
+      final valid = EphemeralTurnCredentials(
+        urls: const ['turn:1.2.3.4:3478'],
+        username: '1893456000:u1',
+        credential: 'hmac_sig',
+        expiresAt: DateTime.now().add(const Duration(hours: 1)),
       );
-      final servers = withTurn['iceServers'] as List;
+      final cfg = WebRtcIntercomService.buildIceConfig(ephemeralTurn: valid);
+      final servers = cfg['iceServers'] as List;
       expect(servers.length, 3);
-      expect(servers.last['urls'], 'turn:1.2.3.4:3478');
-      expect(servers.last['username'], 'ridelink');
+      expect(servers.last['username'], '1893456000:u1');
+
+      final expired = EphemeralTurnCredentials(
+        urls: const ['turn:1.2.3.4:3478'],
+        username: 'old:u1',
+        credential: 'old_sig',
+        expiresAt: DateTime.now().subtract(const Duration(minutes: 5)),
+      );
+      final cfgExpired = WebRtcIntercomService.buildIceConfig(ephemeralTurn: expired);
+      expect((cfgExpired['iceServers'] as List).length, 2);
     });
 
-    test('chooseVoiceTransportKind selects LiveKit SFU only for 5+ configured',
+    test('large groups show clear LiveKit coming soon message when flag is off',
         () {
+      expect(largeGroupWarning(riderCount: 4, enableLiveKit: false), isNull);
       expect(
-        chooseVoiceTransportKind(riderCount: 4, liveKitConfigured: true),
-        VoiceTransportKind.p2pMesh,
+        largeGroupWarning(riderCount: 5, enableLiveKit: false),
+        'Large groups need LiveKit, coming soon',
       );
-      expect(
-        chooseVoiceTransportKind(riderCount: 6, liveKitConfigured: false),
-        VoiceTransportKind.p2pMesh,
-      );
-      expect(
-        chooseVoiceTransportKind(riderCount: 6, liveKitConfigured: true),
-        VoiceTransportKind.liveKitSfu,
-      );
+      expect(largeGroupWarning(riderCount: 8, enableLiveKit: true), isNull);
     });
   });
 }
