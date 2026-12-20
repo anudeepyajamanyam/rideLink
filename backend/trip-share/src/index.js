@@ -1,8 +1,11 @@
 // Cloudflare Worker providing auto-expiring live trip-share links.
 // Security & privacy guarantees:
+// - Creating/updating/deleting a share token REQUIRES a valid Firebase ID token.
+// - Public GET /t/<token> remains unauthenticated and read-only.
 // - Server generates a cryptographically random 128-bit hex token (unguessable).
-// - Strict TTL expiry (default 6h, max 24h).
 // - Public web page displays ONLY rider name, coordinates, and last-updated time.
+
+import { verifyFirebaseIdToken } from "../../token-worker/src/index.js";
 
 function generateToken() {
   const bytes = new Uint8Array(16);
@@ -50,11 +53,30 @@ export default {
     const json = (obj, status = 200) =>
       new Response(JSON.stringify(obj), {
         status,
-        headers: {
-          "Content-Type": "application/json",
-          "Access-Control-Allow-Origin": "*",
-        },
+        headers: { "Content-Type": "application/json" },
       });
+
+    // Public read-only live view (unauthenticated)
+    if (request.method === "GET" && url.pathname.startsWith("/t/")) {
+      const token = url.pathname.replace("/t/", "");
+      if (!/^[a-f0-9]{32}$/.test(token)) {
+        return new Response("Invalid trip-share link.", { status: 400 });
+      }
+      const data = await env.TRIP_SHARES.get(token, "json");
+      if (!data) {
+        return new Response("This RideLink trip-share link has expired.", {
+          status: 404,
+          headers: { "Content-Type": "text/plain; charset=utf-8" },
+        });
+      }
+      return new Response(htmlPage(data), {
+        headers: { "Content-Type": "text/html; charset=utf-8" },
+      });
+    }
+
+    // All mutating endpoints require a valid Firebase ID token
+    const auth = await verifyFirebaseIdToken(request.headers.get("Authorization"), env);
+    if (!auth.ok) return json({ error: auth.error }, auth.status);
 
     if (request.method === "POST" && url.pathname === "/api/share") {
       const body = await request.json().catch(() => null);
@@ -64,6 +86,7 @@ export default {
       const token = generateToken();
       const ttl = Math.min(Math.max(Number(body.ttlSeconds || 21600), 300), 86400);
       const record = {
+        ownerUid: auth.uid,
         riderName: String(body.riderName || "Rider").slice(0, 48),
         lat: body.lat,
         lng: body.lng,
@@ -83,8 +106,10 @@ export default {
       if (!/^[a-f0-9]{32}$/.test(token)) return json({ error: "Invalid token" }, 400);
       const existing = await env.TRIP_SHARES.get(token, "json");
       if (!existing) return json({ error: "Expired or not found" }, 404);
+      if (existing.ownerUid !== auth.uid) return json({ error: "Forbidden" }, 403);
       const update = await request.json().catch(() => ({}));
       const merged = {
+        ownerUid: existing.ownerUid,
         riderName: existing.riderName,
         lat: typeof update.lat === "number" ? update.lat : existing.lat,
         lng: typeof update.lng === "number" ? update.lng : existing.lng,
@@ -97,25 +122,12 @@ export default {
     if (request.method === "DELETE" && url.pathname.startsWith("/api/share/")) {
       const token = url.pathname.replace("/api/share/", "");
       if (!/^[a-f0-9]{32}$/.test(token)) return json({ error: "Invalid token" }, 400);
+      const existing = await env.TRIP_SHARES.get(token, "json");
+      if (existing && existing.ownerUid !== auth.uid) {
+        return json({ error: "Forbidden" }, 403);
+      }
       await env.TRIP_SHARES.delete(token);
       return json({ ok: true });
-    }
-
-    if (request.method === "GET" && url.pathname.startsWith("/t/")) {
-      const token = url.pathname.replace("/t/", "");
-      if (!/^[a-f0-9]{32}$/.test(token)) {
-        return new Response("Invalid trip-share link.", { status: 400 });
-      }
-      const data = await env.TRIP_SHARES.get(token, "json");
-      if (!data) {
-        return new Response("This RideLink trip-share link has expired.", {
-          status: 404,
-          headers: { "Content-Type": "text/plain; charset=utf-8" },
-        });
-      }
-      return new Response(htmlPage(data), {
-        headers: { "Content-Type": "text/html; charset=utf-8" },
-      });
     }
 
     return json({ error: "Not found" }, 404);

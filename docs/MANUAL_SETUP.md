@@ -48,3 +48,31 @@ See `/backend/token-worker/README.md`. Create a free LiveKit Cloud project (or s
 
 - Trip share live web page: see `/backend/trip-share/README.md`. Set `TRIP_SHARE_URL` in `.env`.
 - Offline PMTiles regions: see `/backend/maps/README.md`. Set `OFFLINE_MAPS_URL` in `.env`.
+
+## 7. Release Signing Keystore (Required for Play Store)
+
+Never commit your keystore or passwords.
+
+1. Generate a keystore locally:
+   ```bash
+   keytool -genkey -v -keystore ridelink-upload.jks -keyalg RSA -keysize 2048 -validity 10000 -alias ridelink
+   ```
+2. Set these environment variables locally or in **GitHub Repository → Settings → Secrets and variables → Actions**:
+   - `RIDELINK_KEYSTORE_PATH` (absolute path to `ridelink-upload.jks`)
+   - `RIDELINK_KEYSTORE_PASSWORD`
+   - `RIDELINK_KEY_ALIAS` (`ridelink`)
+   - `RIDELINK_KEY_PASSWORD`
+3. `android/app/build.gradle.kts` automatically picks up these env vars for signed release builds.
+
+## 8. Worker Secrets (Never Put in `.env` or APK)
+
+In `backend/token-worker/`:
+```bash
+npx wrangler kv:namespace create RATE_LIMITS
+npx wrangler secret put TURN_AUTH_SECRET
+npx wrangler secret put TURN_SERVER_URL
+npx wrangler secret put LIVEKIT_API_KEY
+npx wrangler secret put LIVEKIT_API_SECRET
+npx wrangler deploy
+```
+Set `FIREBASE_PROJECT_ID` (and optional `ALLOWED_ORIGIN`) in `backend/token-worker/wrangler.toml`.

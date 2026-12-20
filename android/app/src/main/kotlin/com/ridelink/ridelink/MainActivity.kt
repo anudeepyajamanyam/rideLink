@@ -28,6 +28,7 @@ import android.net.NetworkCapabilities
 import android.net.Uri
 import android.os.Build
 import android.os.PowerManager
+import android.provider.OpenableColumns
 import android.provider.Settings
 import android.telephony.SmsManager
 import io.flutter.embedding.android.FlutterActivity
@@ -42,6 +43,8 @@ class MainActivity : FlutterActivity() {
     private var mixFocusRequest: AudioFocusRequest? = null
     private var silentRecorder: MediaRecorder? = null
     private var silentAudioPath: String? = null
+    private var pendingDocResult: MethodChannel.Result? = null
+    private val pickDocRequestCode = 9001
 
     override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
         super.configureFlutterEngine(flutterEngine)
@@ -121,6 +124,10 @@ class MainActivity : FlutterActivity() {
                 }
                 "cancelCheckInAlarm" -> {
                     result.success(cancelCheckInAlarm())
+                }
+                "pickDocumentBytes" -> {
+                    pendingDocResult = result
+                    openSystemDocumentPicker()
                 }
                 else -> result.notImplemented()
             }
@@ -589,6 +596,51 @@ class MainActivity : FlutterActivity() {
             true
         } catch (_: Exception) {
             false
+        }
+    }
+
+    @Suppress("DEPRECATION")
+    private fun openSystemDocumentPicker() {
+        val intent = Intent(Intent.ACTION_OPEN_DOCUMENT).apply {
+            addCategory(Intent.CATEGORY_OPENABLE)
+            type = "*/*"
+            putExtra(Intent.EXTRA_MIME_TYPES, arrayOf("application/pdf", "image/*"))
+        }
+        startActivityForResult(intent, pickDocRequestCode)
+    }
+
+    @Suppress("DEPRECATION")
+    override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
+        super.onActivityResult(requestCode, resultCode, data)
+        if (requestCode != pickDocRequestCode) return
+        val callback = pendingDocResult ?: return
+        pendingDocResult = null
+        val uri = data?.data
+        if (resultCode != RESULT_OK || uri == null) {
+            callback.success(null)
+            return
+        }
+        try {
+            var displayName = "document"
+            contentResolver.query(uri, null, null, null, null)?.use { cursor ->
+                val idx = cursor.getColumnIndex(OpenableColumns.DISPLAY_NAME)
+                if (idx >= 0 && cursor.moveToFirst()) {
+                    displayName = cursor.getString(idx) ?: displayName
+                }
+            }
+            val bytes = contentResolver.openInputStream(uri)?.use { it.readBytes() }
+            if (bytes == null || bytes.size > 5 * 1024 * 1024) {
+                callback.error("DOC_SIZE", "Unable to read file or file exceeds 5 MB limit.", null)
+                return
+            }
+            callback.success(
+                mapOf(
+                    "fileName" to displayName,
+                    "bytesBase64" to Base64.encodeToString(bytes, Base64.NO_WRAP)
+                )
+            )
+        } catch (e: Exception) {
+            callback.error("DOC_ERR", e.message, null)
         }
     }
 }

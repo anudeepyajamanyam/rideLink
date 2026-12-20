@@ -1,9 +1,28 @@
+import java.io.FileInputStream
+import java.util.Properties
+
 plugins {
     id("com.android.application")
     id("kotlin-android")
     // The Flutter Gradle Plugin must be applied after the Android and Kotlin Gradle plugins.
     id("dev.flutter.flutter-gradle-plugin")
 }
+
+val keystoreProperties = Properties()
+val keystorePropertiesFile = rootProject.file("key.properties")
+if (keystorePropertiesFile.exists()) {
+    keystoreProperties.load(FileInputStream(keystorePropertiesFile))
+}
+
+val envStoreFile: String? = System.getenv("RIDELINK_KEYSTORE_PATH")
+val envStorePassword: String? = System.getenv("RIDELINK_KEYSTORE_PASSWORD")
+val envKeyAlias: String? = System.getenv("RIDELINK_KEY_ALIAS")
+val envKeyPassword: String? = System.getenv("RIDELINK_KEY_PASSWORD")
+
+val hasReleaseSigning = (!envStoreFile.isNullOrBlank() &&
+    !envStorePassword.isNullOrBlank() &&
+    !envKeyAlias.isNullOrBlank() &&
+    !envKeyPassword.isNullOrBlank()) || keystorePropertiesFile.exists()
 
 android {
     namespace = "com.ridelink.ridelink"
@@ -21,21 +40,43 @@ android {
     }
 
     defaultConfig {
-        // TODO: Specify your own unique Application ID (https://developer.android.com/studio/build/application-id.html).
         applicationId = "com.ridelink.ridelink"
-        // You can update the following values to match your application needs.
-        // For more information, see: https://flutter.dev/to/review-gradle-config.
         minSdk = 24
         targetSdk = flutter.targetSdkVersion
         versionCode = flutter.versionCode
         versionName = flutter.versionName
     }
 
+    signingConfigs {
+        if (hasReleaseSigning) {
+            create("release") {
+                storeFile = file(
+                    envStoreFile ?: keystoreProperties.getProperty("storeFile")
+                )
+                storePassword =
+                    envStorePassword ?: keystoreProperties.getProperty("storePassword")
+                keyAlias = envKeyAlias ?: keystoreProperties.getProperty("keyAlias")
+                keyPassword =
+                    envKeyPassword ?: keystoreProperties.getProperty("keyPassword")
+            }
+        }
+    }
+
     buildTypes {
         release {
-            // TODO: Add your own signing config for the release build.
-            // Signing with the debug keys for now, so `flutter run --release` works.
-            signingConfig = signingConfigs.getByName("debug")
+            // Uses env/GitHub Secrets release signing when configured; falls back to
+            // debug signing only for local/CI verification without secrets.
+            signingConfig = if (hasReleaseSigning) {
+                signingConfigs.getByName("release")
+            } else {
+                signingConfigs.getByName("debug")
+            }
+            isMinifyEnabled = true
+            isShrinkResources = true
+            proguardFiles(
+                getDefaultProguardFile("proguard-android-optimize.txt"),
+                "proguard-rules.pro"
+            )
         }
     }
 }

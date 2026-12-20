@@ -4,7 +4,20 @@ compatibility_date = "2026-01-01"
 
 [vars]
 TOKEN_TTL_SECONDS = "3600"
+RATE_LIMIT_PER_MINUTE = "20"
+# Set ALLOWED_ORIGIN to your web origin if browser clients call this worker.
+ALLOWED_ORIGIN = ""
+# Set FIREBASE_PROJECT_ID to your Firebase project ID (matches JWT `aud` & `iss`).
+FIREBASE_PROJECT_ID = "REPLACE_WITH_FIREBASE_PROJECT_ID"
+
+# Create KV namespace for per-user rate limiting:
+# npx wrangler kv:namespace create RATE_LIMITS
+[[kv_namespaces]]
+binding = "RATE_LIMITS"
+id = "REPLACE_WITH_RATE_LIMITS_KV_ID"
 
 # Set secrets with wrangler (never commit):
+# wrangler secret put TURN_AUTH_SECRET
+# wrangler secret put TURN_SERVER_URL
 # wrangler secret put LIVEKIT_API_KEY
 # wrangler secret put LIVEKIT_API_SECRET
