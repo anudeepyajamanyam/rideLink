@@ -1,5 +1,7 @@
 package com.ridelink.ridelink
 
+import android.app.AlarmManager
+import android.app.PendingIntent
 import android.bluetooth.BluetoothAdapter
 import android.bluetooth.BluetoothClass
 import android.bluetooth.BluetoothManager
@@ -111,6 +113,14 @@ class MainActivity : FlutterActivity() {
                 }
                 "stopSilentAudioRecording" -> {
                     result.success(stopSilentAudioRecording())
+                }
+                "scheduleCheckInAlarm" -> {
+                    val triggerAt = call.argument<Long>("triggerAtMillis") ?: 0L
+                    val dest = call.argument<String>("destination") ?: "destination"
+                    result.success(scheduleCheckInAlarm(triggerAt, dest))
+                }
+                "cancelCheckInAlarm" -> {
+                    result.success(cancelCheckInAlarm())
                 }
                 else -> result.notImplemented()
             }
@@ -539,5 +549,46 @@ class MainActivity : FlutterActivity() {
         silentRecorder = null
         silentAudioPath = null
         return path
+    }
+
+    private fun scheduleCheckInAlarm(triggerAtMillis: Long, destination: String): Boolean {
+        if (triggerAtMillis <= System.currentTimeMillis()) return false
+        return try {
+            val am = getSystemService(Context.ALARM_SERVICE) as AlarmManager
+            val intent = Intent(this, CheckInAlarmReceiver::class.java).apply {
+                putExtra(CheckInAlarmReceiver.EXTRA_DESTINATION, destination)
+            }
+            val pi = PendingIntent.getBroadcast(
+                this,
+                8002,
+                intent,
+                PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+            )
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S && !am.canScheduleExactAlarms()) {
+                am.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, triggerAtMillis, pi)
+            } else {
+                am.setExactAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, triggerAtMillis, pi)
+            }
+            true
+        } catch (_: Exception) {
+            false
+        }
+    }
+
+    private fun cancelCheckInAlarm(): Boolean {
+        return try {
+            val am = getSystemService(Context.ALARM_SERVICE) as AlarmManager
+            val intent = Intent(this, CheckInAlarmReceiver::class.java)
+            val pi = PendingIntent.getBroadcast(
+                this,
+                8002,
+                intent,
+                PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+            )
+            am.cancel(pi)
+            true
+        } catch (_: Exception) {
+            false
+        }
     }
 }
