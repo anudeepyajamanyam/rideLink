@@ -64,6 +64,9 @@ Future<void> main() async {
 
   final webrtcService = WebRtcIntercomService(
     firestore: firebaseReady ? FirebaseFirestore.instance : null,
+    turnServerUrl: config.turnServerUrl,
+    turnUsername: config.turnUsername,
+    turnCredential: config.turnCredential,
   );
 
   bool showOnboarding = true;

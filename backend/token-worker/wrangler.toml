@@ -1,0 +1,10 @@
+name = "ridelink-token-worker"
+main = "src/index.js"
+compatibility_date = "2026-01-01"
+
+[vars]
+TOKEN_TTL_SECONDS = "3600"
+
+# Set secrets with wrangler (never commit):
+# wrangler secret put LIVEKIT_API_KEY
+# wrangler secret put LIVEKIT_API_SECRET

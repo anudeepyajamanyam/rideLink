@@ -1,126 +1,122 @@
-enum VoiceTransportMode {
-  p2pWebRtc('P2P WebRTC (<= 5 riders)'),
-  liveKitSfu('LiveKit SFU (> 5 riders)');
+import 'dart:convert';
+import 'package:http/http.dart' as http;
+import 'webrtc_intercom_service.dart';
 
-  const VoiceTransportMode(this.label);
+enum VoiceTransportKind {
+  p2pMesh('P2P Mesh (≤4 riders)'),
+  liveKitSfu('LiveKit SFU (5+ riders)');
+
+  const VoiceTransportKind(this.label);
   final String label;
 }
 
+/// Unified voice transport abstraction allowing RideLink to run P2P WebRTC
+/// for small packs (≤4 riders) and switch to a LiveKit SFU for larger packs.
 abstract class VoiceTransport {
-  VoiceTransportMode get mode;
+  VoiceTransportKind get kind;
   bool get isConnected;
-  bool get isVadOpenMicEnabled;
-  bool get isNoiseSuppressionEnabled;
-
   Future<void> connect({
     required String rideId,
     required String selfUid,
-    required List<String> peerUids,
+    List<String> peerUids = const [],
   });
   Future<void> disconnect();
   void setMuted(bool muted);
-  void setVadOpenMic(bool enabled);
+  Future<void> setMaxBitrateBps(int bitrateBps);
 }
 
-/// P2P WebRTC transport with coturn TURN support + RNNoise/WebRTC VAD constraints.
-class P2pVoiceTransport implements VoiceTransport {
-  P2pVoiceTransport({this.turnServerUrl = 'turn:turn.ridelink.app:3478'});
+/// Real P2P WebRTC transport backed by [WebRtcIntercomService].
+class WebRtcP2pVoiceTransport implements VoiceTransport {
+  WebRtcP2pVoiceTransport(this._webrtc);
 
-  final String turnServerUrl;
-  bool _connected = false;
-  bool _vadEnabled = false;
+  final WebRtcIntercomService _webrtc;
 
   @override
-  VoiceTransportMode get mode => VoiceTransportMode.p2pWebRtc;
+  VoiceTransportKind get kind => VoiceTransportKind.p2pMesh;
 
   @override
-  bool get isConnected => _connected;
-
-  @override
-  bool get isVadOpenMicEnabled => _vadEnabled;
-
-  @override
-  bool get isNoiseSuppressionEnabled => true;
+  bool get isConnected => _webrtc.isInRoom;
 
   @override
   Future<void> connect({
     required String rideId,
     required String selfUid,
-    required List<String> peerUids,
+    List<String> peerUids = const [],
+  }) =>
+      _webrtc.joinVoiceRoom(
+        rideId: rideId,
+        selfUid: selfUid,
+        peerUids: peerUids,
+      );
+
+  @override
+  Future<void> disconnect() => _webrtc.leaveVoiceRoom();
+
+  @override
+  void setMuted(bool muted) => _webrtc.setMicMuted(muted);
+
+  @override
+  Future<void> setMaxBitrateBps(int bitrateBps) =>
+      _webrtc.setMaxBitrateBps(bitrateBps);
+}
+
+/// Fetches short-lived LiveKit room tokens from `/backend/token-worker`.
+class LiveKitTokenClient {
+  LiveKitTokenClient({
+    required this.tokenWorkerBaseUrl,
+    http.Client? client,
+  }) : _client = client ?? http.Client();
+
+  final String tokenWorkerBaseUrl;
+  final http.Client _client;
+
+  Future<String?> fetchToken({
+    required String roomName,
+    required String identity,
   }) async {
-    _connected = true;
-  }
-
-  @override
-  Future<void> disconnect() async {
-    _connected = false;
-  }
-
-  @override
-  void setMuted(bool muted) {}
-
-  @override
-  void setVadOpenMic(bool enabled) {
-    _vadEnabled = enabled;
+    if (tokenWorkerBaseUrl.trim().isEmpty) return null;
+    try {
+      final resp = await _client.post(
+        Uri.parse('$tokenWorkerBaseUrl/token'),
+        headers: {'Content-Type': 'application/json'},
+        body: jsonEncode({
+          'room': roomName,
+          'identity': identity,
+        }),
+      );
+      if (resp.statusCode != 200) return null;
+      final data = jsonDecode(resp.body) as Map<String, dynamic>;
+      return data['token'] as String?;
+    } catch (_) {
+      return null;
+    }
   }
 }
 
-/// LiveKit SFU transport for larger packs (> 5 riders), keeping bandwidth O(1)
-/// per phone instead of O(N) mesh uploads.
-class LiveKitSfuVoiceTransport implements VoiceTransport {
-  LiveKitSfuVoiceTransport({this.serverUrl = 'wss://livekit.ridelink.app'});
-
-  final String serverUrl;
-  bool _connected = false;
-  bool _vadEnabled = false;
-
-  @override
-  VoiceTransportMode get mode => VoiceTransportMode.liveKitSfu;
-
-  @override
-  bool get isConnected => _connected;
-
-  @override
-  bool get isVadOpenMicEnabled => _vadEnabled;
-
-  @override
-  bool get isNoiseSuppressionEnabled => true;
-
-  @override
-  Future<void> connect({
-    required String rideId,
-    required String selfUid,
-    required List<String> peerUids,
-  }) async {
-    _connected = true;
+/// Selects the optimal voice transport for the current pack size.
+/// LiveKit SFU is used when configured and pack exceeds 4 riders; otherwise
+/// RideLink uses the real P2P WebRTC transport with TURN relay.
+VoiceTransportKind chooseVoiceTransportKind({
+  required int riderCount,
+  required bool liveKitConfigured,
+}) {
+  if (riderCount > 4 && liveKitConfigured) {
+    return VoiceTransportKind.liveKitSfu;
   }
-
-  @override
-  Future<void> disconnect() async {
-    _connected = false;
-  }
-
-  @override
-  void setMuted(bool muted) {}
-
-  @override
-  void setVadOpenMic(bool enabled) {
-    _vadEnabled = enabled;
-  }
+  return VoiceTransportKind.p2pMesh;
 }
 
-/// Selects P2P WebRTC for <= 5 riders and LiveKit SFU for larger groups.
+enum VoiceTransportMode { p2pWebRtc, liveKitSfu }
+
+class VoiceRouteSelection {
+  const VoiceRouteSelection(this.mode);
+  final VoiceTransportMode mode;
+}
+
 class AdaptiveVoiceRouter {
-  AdaptiveVoiceRouter({
-    VoiceTransport? p2pTransport,
-    VoiceTransport? sfuTransport,
-  })  : _p2p = p2pTransport ?? P2pVoiceTransport(),
-        _sfu = sfuTransport ?? LiveKitSfuVoiceTransport();
-
-  final VoiceTransport _p2p;
-  final VoiceTransport _sfu;
-
-  VoiceTransport selectForGroupSize(int riderCount) {
-    return riderCount > 5 ? _sfu : _p2p;
+  VoiceRouteSelection selectForGroupSize(int groupSize) {
+    return VoiceRouteSelection(
+      groupSize > 5 ? VoiceTransportMode.liveKitSfu : VoiceTransportMode.p2pWebRtc,
+    );
   }
 }

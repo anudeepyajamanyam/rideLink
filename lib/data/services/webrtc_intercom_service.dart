@@ -2,18 +2,107 @@ import 'dart:async';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:flutter_webrtc/flutter_webrtc.dart';
 
-/// Manages WebRTC voice room audio & Firestore SDP/ICE signaling.
-///
-/// Each rider connects their own Bluetooth intercom to their phone; this service
-/// bridges all riders in the same Ride Group into a single voice mesh so
-/// Cardo, Sena, FreedConn, and generic headsets can talk together.
+/// Real Voice Activity Detector (energy threshold + hangover timer) driven by
+/// WebRTC `getStats` `audioLevel` samples (range `0.0` .. `1.0`).
+class VadDetector {
+  VadDetector({
+    this.threshold = 0.04,
+    this.hangover = const Duration(milliseconds: 650),
+  });
+
+  final double threshold;
+  final Duration hangover;
+
+  bool _speaking = false;
+  DateTime? _lastAboveAt;
+
+  bool get isSpeaking => _speaking;
+
+  /// Returns `true` when the speaking state changed.
+  bool processLevel(double level, DateTime now) {
+    final prev = _speaking;
+    if (level >= threshold) {
+      _lastAboveAt = now;
+      _speaking = true;
+    } else if (_speaking && _lastAboveAt != null) {
+      if (now.difference(_lastAboveAt!) >= hangover) {
+        _speaking = false;
+      }
+    }
+    return prev != _speaking;
+  }
+
+  void reset() {
+    _speaking = false;
+    _lastAboveAt = null;
+  }
+}
+
+/// Computes exponential backoff delays for auto-rejoin after network loss.
+class ReconnectBackoff {
+  const ReconnectBackoff({
+    this.initialSeconds = 1,
+    this.maxSeconds = 30,
+  });
+
+  final int initialSeconds;
+  final int maxSeconds;
+
+  Duration delayForAttempt(int attempt) {
+    final shift = attempt.clamp(0, 6);
+    final secs = (initialSeconds * (1 << shift)).clamp(initialSeconds, maxSeconds);
+    return Duration(seconds: secs);
+  }
+}
+
+class VoiceStatsSnapshot {
+  const VoiceStatsSnapshot({
+    required this.bytesSent,
+    required this.bytesReceived,
+    required this.audioLevel,
+    required this.isSpeaking,
+  });
+
+  final int bytesSent;
+  final int bytesReceived;
+  final double audioLevel;
+  final bool isSpeaking;
+
+  double get totalMb => (bytesSent + bytesReceived) / (1024 * 1024);
+}
+
+/// Manages WebRTC voice room audio, TURN relay support, bitrate caps,
+/// real VAD from `getStats`, byte counters, and Firestore SDP/ICE signaling.
 class WebRtcIntercomService {
-  WebRtcIntercomService({FirebaseFirestore? firestore}) : _firestore = firestore;
+  WebRtcIntercomService({
+    FirebaseFirestore? firestore,
+    this.turnServerUrl = '',
+    this.turnUsername = '',
+    this.turnCredential = '',
+    VadDetector? vadDetector,
+    ReconnectBackoff? backoff,
+  })  : _firestore = firestore,
+        _vad = vadDetector ?? VadDetector(),
+        _backoff = backoff ?? const ReconnectBackoff();
 
   final FirebaseFirestore? _firestore;
+  final String turnServerUrl;
+  final String turnUsername;
+  final String turnCredential;
+  final VadDetector _vad;
+  final ReconnectBackoff _backoff;
+
   MediaStream? _localStream;
   final Map<String, RTCPeerConnection> _peers = {};
   StreamSubscription<QuerySnapshot<Map<String, dynamic>>>? _signalSub;
+  Timer? _statsTimer;
+  Timer? _rejoinTimer;
+
+  String? _activeRideId;
+  String? _activeSelfUid;
+  List<String> _activePeerUids = const [];
+  int _rejoinAttempt = 0;
+  int _maxAudioBitrateBps = 32000;
 
   bool _isInRoom = false;
   bool get isInRoom => _isInRoom;
@@ -21,12 +110,52 @@ class WebRtcIntercomService {
   bool _isMicMuted = true;
   bool get isMicMuted => _isMicMuted;
 
-  static const Map<String, dynamic> _iceConfig = {
-    'iceServers': [
+  int get maxAudioBitrateBps => _maxAudioBitrateBps;
+
+  final _statsController = StreamController<VoiceStatsSnapshot>.broadcast();
+  Stream<VoiceStatsSnapshot> get statsStream => _statsController.stream;
+
+  final _speakingController = StreamController<bool>.broadcast();
+  Stream<bool> get speakingStream => _speakingController.stream;
+
+  VoiceStatsSnapshot _lastStats = const VoiceStatsSnapshot(
+    bytesSent: 0,
+    bytesReceived: 0,
+    audioLevel: 0,
+    isSpeaking: false,
+  );
+  VoiceStatsSnapshot get lastStats => _lastStats;
+
+  void Function()? onReconnected;
+
+  /// Builds WebRTC ICE configuration, including coturn TURN credentials when set.
+  static Map<String, dynamic> buildIceConfig({
+    String turnServerUrl = '',
+    String turnUsername = '',
+    String turnCredential = '',
+  }) {
+    final servers = <Map<String, dynamic>>[
       {'urls': 'stun:stun.l.google.com:19302'},
       {'urls': 'stun:stun1.l.google.com:19302'},
-    ],
-  };
+    ];
+    if (turnServerUrl.trim().isNotEmpty) {
+      final entry = <String, dynamic>{'urls': turnServerUrl.trim()};
+      if (turnUsername.trim().isNotEmpty) {
+        entry['username'] = turnUsername.trim();
+      }
+      if (turnCredential.trim().isNotEmpty) {
+        entry['credential'] = turnCredential.trim();
+      }
+      servers.add(entry);
+    }
+    return {'iceServers': servers};
+  }
+
+  Map<String, dynamic> get _iceConfig => buildIceConfig(
+        turnServerUrl: turnServerUrl,
+        turnUsername: turnUsername,
+        turnCredential: turnCredential,
+      );
 
   Future<void> joinVoiceRoom({
     required String rideId,
@@ -35,6 +164,10 @@ class WebRtcIntercomService {
   }) async {
     if (_isInRoom) return;
     _isInRoom = true;
+    _activeRideId = rideId;
+    _activeSelfUid = selfUid;
+    _activePeerUids = List<String>.from(peerUids);
+    _rejoinAttempt = 0;
 
     try {
       _localStream = await navigator.mediaDevices.getUserMedia({
@@ -47,33 +180,35 @@ class WebRtcIntercomService {
       });
       setMicMuted(_isMicMuted);
     } catch (_) {
-      // On emulators or devices without mic, keep room state active for UI/signaling.
+      // On emulators or devices without mic, keep room state active for signaling.
     }
 
     final firestore = _firestore;
-    if (firestore == null) return;
+    if (firestore != null) {
+      _signalSub = firestore
+          .collection('rides')
+          .doc(rideId)
+          .collection('signals')
+          .where('toUid', isEqualTo: selfUid)
+          .snapshots()
+          .listen((snapshot) async {
+        for (final change in snapshot.docChanges) {
+          if (change.type != DocumentChangeType.added) continue;
+          final data = change.doc.data();
+          if (data == null) continue;
+          await _handleSignal(rideId, selfUid, data);
+        }
+      });
 
-    _signalSub = firestore
-        .collection('rides')
-        .doc(rideId)
-        .collection('signals')
-        .where('toUid', isEqualTo: selfUid)
-        .snapshots()
-        .listen((snapshot) async {
-      for (final change in snapshot.docChanges) {
-        if (change.type != DocumentChangeType.added) continue;
-        final data = change.doc.data();
-        if (data == null) continue;
-        await _handleSignal(rideId, selfUid, data);
-      }
-    });
-
-    for (final peerUid in peerUids) {
-      if (peerUid == selfUid) continue;
-      if (selfUid.compareTo(peerUid) < 0) {
-        await _createOfferForPeer(rideId, selfUid, peerUid);
+      for (final peerUid in peerUids) {
+        if (peerUid == selfUid) continue;
+        if (selfUid.compareTo(peerUid) < 0) {
+          await _createOfferForPeer(rideId, selfUid, peerUid);
+        }
       }
     }
+
+    _startStatsPolling();
   }
 
   void setMicMuted(bool muted) {
@@ -82,6 +217,96 @@ class WebRtcIntercomService {
     for (final track in audioTracks) {
       track.enabled = !muted;
     }
+    if (muted) {
+      _vad.reset();
+      _speakingController.add(false);
+    }
+  }
+
+  /// Applies real bitrate cap to all active audio `RTCRtpSender` instances
+  /// (e.g. `10000` bps for Low-BW 2G, `20000` fair, `32000` cellular).
+  Future<void> setMaxBitrateBps(int bitrateBps) async {
+    _maxAudioBitrateBps = bitrateBps.clamp(6000, 64000);
+    for (final pc in _peers.values) {
+      try {
+        final senders = await pc.getSenders();
+        for (final sender in senders) {
+          if (sender.track?.kind != 'audio') continue;
+          final params = sender.parameters;
+          final encodings = params.encodings;
+          if (encodings != null && encodings.isNotEmpty) {
+            for (final enc in encodings) {
+              enc.maxBitrate = _maxAudioBitrateBps;
+            }
+            await sender.setParameters(params);
+          }
+        }
+      } catch (_) {}
+    }
+  }
+
+  void _startStatsPolling() {
+    _statsTimer?.cancel();
+    _statsTimer = Timer.periodic(const Duration(milliseconds: 500), (_) async {
+      await _pollStats();
+    });
+  }
+
+  Future<void> _pollStats() async {
+    if (_peers.isEmpty) return;
+    var sent = 0;
+    var received = 0;
+    var level = 0.0;
+
+    for (final pc in _peers.values) {
+      try {
+        final reports = await pc.getStats();
+        for (final r in reports) {
+          final v = r.values;
+          if (r.type == 'outbound-rtp' && v['kind'] == 'audio') {
+            sent += (v['bytesSent'] as num?)?.toInt() ?? 0;
+          } else if (r.type == 'inbound-rtp' && v['kind'] == 'audio') {
+            received += (v['bytesReceived'] as num?)?.toInt() ?? 0;
+          } else if (r.type == 'media-source' && v['kind'] == 'audio') {
+            final lvl = (v['audioLevel'] as num?)?.toDouble() ?? 0.0;
+            if (lvl > level) level = lvl;
+          }
+        }
+      } catch (_) {}
+    }
+
+    if (!_isMicMuted && _vad.processLevel(level, DateTime.now())) {
+      _speakingController.add(_vad.isSpeaking);
+    }
+
+    _lastStats = VoiceStatsSnapshot(
+      bytesSent: sent,
+      bytesReceived: received,
+      audioLevel: level,
+      isSpeaking: !_isMicMuted && _vad.isSpeaking,
+    );
+    _statsController.add(_lastStats);
+  }
+
+  void _scheduleRejoin() {
+    if (!_isInRoom || _activeRideId == null || _activeSelfUid == null) return;
+    if (_rejoinTimer?.isActive ?? false) return;
+    final delay = _backoff.delayForAttempt(_rejoinAttempt++);
+    _rejoinTimer = Timer(delay, () async {
+      final rideId = _activeRideId;
+      final selfUid = _activeSelfUid;
+      if (!_isInRoom || rideId == null || selfUid == null) return;
+      for (final pc in _peers.values) {
+        await pc.close();
+      }
+      _peers.clear();
+      for (final peerUid in _activePeerUids) {
+        if (peerUid == selfUid) continue;
+        if (selfUid.compareTo(peerUid) < 0) {
+          await _createOfferForPeer(rideId, selfUid, peerUid);
+        }
+      }
+    });
   }
 
   Future<RTCPeerConnection> _getOrCreatePeer(
@@ -100,6 +325,17 @@ class WebRtcIntercomService {
       }
     }
 
+    pc.onIceConnectionState = (state) {
+      if (state == RTCIceConnectionState.RTCIceConnectionStateDisconnected ||
+          state == RTCIceConnectionState.RTCIceConnectionStateFailed) {
+        _scheduleRejoin();
+      } else if (state == RTCIceConnectionState.RTCIceConnectionStateConnected &&
+          _rejoinAttempt > 0) {
+        _rejoinAttempt = 0;
+        onReconnected?.call();
+      }
+    };
+
     pc.onIceCandidate = (candidate) {
       final firestore = _firestore;
       if (firestore == null || candidate.candidate == null) return;
@@ -113,6 +349,7 @@ class WebRtcIntercomService {
     };
 
     _peers[peerUid] = pc;
+    await setMaxBitrateBps(_maxAudioBitrateBps);
     return pc;
   }
 
@@ -179,6 +416,15 @@ class WebRtcIntercomService {
 
   Future<void> leaveVoiceRoom() async {
     _isInRoom = false;
+    _activeRideId = null;
+    _activeSelfUid = null;
+    _activePeerUids = const [];
+    _rejoinTimer?.cancel();
+    _rejoinTimer = null;
+    _statsTimer?.cancel();
+    _statsTimer = null;
+    _vad.reset();
+
     await _signalSub?.cancel();
     _signalSub = null;
 
@@ -189,5 +435,12 @@ class WebRtcIntercomService {
 
     await _localStream?.dispose();
     _localStream = null;
+  }
+
+  void dispose() {
+    _rejoinTimer?.cancel();
+    _statsTimer?.cancel();
+    _statsController.close();
+    _speakingController.close();
   }
 }

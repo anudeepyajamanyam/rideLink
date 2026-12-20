@@ -108,6 +108,8 @@ class IntercomViewModel extends ChangeNotifier {
 
   void setNetworkMode(NetworkMode mode) {
     _networkService.setMode(mode);
+    final bitrateBps = _networkService.estimatedBitrateKbps * 1000;
+    _webrtcService.setMaxBitrateBps(bitrateBps);
     _statusMessage = switch (mode) {
       NetworkMode.auto => 'Adaptive bitrate enabled',
       NetworkMode.cellular => 'Standard cellular voice (32 kbps)',
