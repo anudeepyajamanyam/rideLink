@@ -8,7 +8,7 @@ RATE_LIMIT_PER_MINUTE = "20"
 # Set ALLOWED_ORIGIN to your web origin if browser clients call this worker.
 ALLOWED_ORIGIN = ""
 # Set FIREBASE_PROJECT_ID to your Firebase project ID (matches JWT `aud` & `iss`).
-FIREBASE_PROJECT_ID = "REPLACE_WITH_FIREBASE_PROJECT_ID"
+FIREBASE_PROJECT_ID = "alongside-3fd41"
 
 # Create KV namespace for per-user rate limiting:
 # npx wrangler kv:namespace create RATE_LIMITS
