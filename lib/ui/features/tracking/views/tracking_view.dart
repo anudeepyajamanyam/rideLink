@@ -28,6 +28,7 @@ class TrackingView extends StatefulWidget {
 
 class _TrackingViewState extends State<TrackingView> {
   ml.MapLibreMapController? _mlController;
+  bool _mapStyleLoaded = false;
 
   // Hold-to-SOS state (prevents accidental single-tap SOS)
   Timer? _sosHoldTimer;
@@ -384,6 +385,7 @@ class _TrackingViewState extends State<TrackingView> {
                     _mlController = ctrl;
                   },
                   onStyleLoadedCallback: () {
+                    if (mounted) setState(() => _mapStyleLoaded = true);
                     _syncMapLibreOverlays(vm);
                     _recenterMap(vm.centerPoint);
                   },
@@ -395,6 +397,54 @@ class _TrackingViewState extends State<TrackingView> {
                   pins: vm.pins,
                   route: route,
                   pois: vm.showStopsOverlay ? vm.nearbyPois : const [],
+                ),
+
+              if (_supportsNativeMapLibre && !_mapStyleLoaded)
+                Positioned.fill(
+                  child: IgnorePointer(
+                    child: Center(
+                      child: Container(
+                        margin: const EdgeInsets.symmetric(horizontal: 28),
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 18,
+                          vertical: 14,
+                        ),
+                        decoration: BoxDecoration(
+                          color: AlongsideTheme.cardDark.withValues(alpha: 0.94),
+                          borderRadius: BorderRadius.circular(18),
+                          boxShadow: AlongsideTheme.softShadow,
+                        ),
+                        child: const Column(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            Icon(
+                              Icons.map_outlined,
+                              size: 28,
+                              color: AlongsideTheme.accentAmber,
+                            ),
+                            SizedBox(height: 8),
+                            Text(
+                              'Loading map tiles…',
+                              style: TextStyle(
+                                fontSize: 13.5,
+                                fontWeight: FontWeight.w700,
+                                color: AlongsideTheme.textPrimary,
+                              ),
+                            ),
+                            SizedBox(height: 4),
+                            Text(
+                              'If blank, check internet or use Offline Maps.',
+                              textAlign: TextAlign.center,
+                              style: TextStyle(
+                                fontSize: 11.5,
+                                color: AlongsideTheme.textSecondary,
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ),
+                  ),
                 ),
 
               // Floating Top Telemetry + Weather + Pack Alerts

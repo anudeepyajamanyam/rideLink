@@ -243,7 +243,7 @@ class DemoGarageRepository extends GarageRepository {
       startTime: DateTime.now().add(const Duration(days: 6)),
       meetPoint: 'NICE Road Cloverleaf, 5:30 AM',
       rsvpCount: 7,
-      isGoing: true,
+      isGoing: false,
     ),
   ];
 

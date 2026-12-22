@@ -148,8 +148,10 @@ class IntercomViewModel extends ChangeNotifier {
     notifyListeners();
   }
 
-  Future<void> refreshConnectedHeadsets() async {
-    await _bluetoothService.requestBluetoothAndMicPermissions();
+  Future<void> refreshConnectedHeadsets({bool requestPermissions = false}) async {
+    if (requestPermissions) {
+      await _bluetoothService.requestBluetoothAndMicPermissions();
+    }
     final connected = await _bluetoothService.getConnectedHeadsets();
     _headsets = connected;
     if (_selectedHeadset == null && _headsets.isNotEmpty) {

@@ -368,7 +368,9 @@ class _HomeViewState extends State<HomeView> {
                         TextButton(
                           onPressed: () => _garageRepo.toggleRsvp(upcoming.id),
                           child: Text(
-                            upcoming.isGoing ? 'Joined' : 'RSVP',
+                            widget.useDemo
+                                ? (upcoming.isGoing ? 'Demo RSVP' : 'Sample')
+                                : (upcoming.isGoing ? 'Joined' : 'RSVP'),
                             style: const TextStyle(
                               color: AlongsideTheme.brandOrange,
                               fontWeight: FontWeight.w700,
