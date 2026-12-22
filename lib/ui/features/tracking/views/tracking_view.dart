@@ -1183,7 +1183,23 @@ class _TrackingViewState extends State<TrackingView> {
                       const SizedBox(width: 8),
                       _MapPinChip(
                         label: vm.showStopsOverlay ? 'Hide stops' : 'Stops',
-                        onTap: vm.toggleStopsOverlay,
+                        onTap: () {
+                          vm.toggleStopsOverlay();
+                          ScaffoldMessenger.of(context)
+                            ..hideCurrentSnackBar()
+                            ..showSnackBar(
+                              SnackBar(
+                                content: Text(
+                                  vm.showStopsOverlay
+                                      ? (vm.nearbyPois.isEmpty
+                                          ? 'No nearby stops loaded yet.'
+                                          : 'Showing ${vm.nearbyPois.length} nearby stops.')
+                                      : 'Stops hidden',
+                                ),
+                                duration: const Duration(milliseconds: 1600),
+                              ),
+                            );
+                        },
                       ),
                       const SizedBox(width: 8),
                       _MapPinChip(
@@ -1193,22 +1209,90 @@ class _TrackingViewState extends State<TrackingView> {
                       const SizedBox(width: 8),
                       _MapPinChip(
                         label: 'Fuel',
-                        onTap: () => vm.dropPin(RidePinType.fuel),
+                        onTap: () async {
+                          if (vm.group == null) {
+                            ScaffoldMessenger.of(context)
+                              ..hideCurrentSnackBar()
+                              ..showSnackBar(
+                                const SnackBar(
+                                  content: Text(
+                                    'Create or join a trip room to drop a shared Fuel pin.',
+                                  ),
+                                ),
+                              );
+                            return;
+                          }
+                          await vm.dropPin(RidePinType.fuel);
+                          if (!context.mounted) return;
+                          ScaffoldMessenger.of(context)
+                            ..hideCurrentSnackBar()
+                            ..showSnackBar(
+                              const SnackBar(content: Text('Fuel pin dropped')),
+                            );
+                        },
                       ),
                       const SizedBox(width: 8),
                       _MapPinChip(
                         label: 'Chai stop',
-                        onTap: () => vm.dropPin(RidePinType.rest),
+                        onTap: () async {
+                          if (vm.group == null) {
+                            ScaffoldMessenger.of(context)
+                              ..hideCurrentSnackBar()
+                              ..showSnackBar(
+                                const SnackBar(
+                                  content: Text(
+                                    'Create or join a trip room to drop a shared Chai stop pin.',
+                                  ),
+                                ),
+                              );
+                            return;
+                          }
+                          await vm.dropPin(RidePinType.rest);
+                          if (!context.mounted) return;
+                          ScaffoldMessenger.of(context)
+                            ..hideCurrentSnackBar()
+                            ..showSnackBar(
+                              const SnackBar(content: Text('Chai stop dropped')),
+                            );
+                        },
                       ),
                       const SizedBox(width: 8),
                       _MapPinChip(
                         label: 'Hazard',
-                        onTap: () => vm.dropPin(RidePinType.hazard),
+                        onTap: () async {
+                          if (vm.group == null) {
+                            ScaffoldMessenger.of(context)
+                              ..hideCurrentSnackBar()
+                              ..showSnackBar(
+                                const SnackBar(
+                                  content: Text(
+                                    'Create or join a trip room to drop a Hazard pin.',
+                                  ),
+                                ),
+                              );
+                            return;
+                          }
+                          await vm.dropPin(RidePinType.hazard);
+                        },
                       ),
                       const SizedBox(width: 8),
                       _MapPinChip(
                         label: 'Regroup',
-                        onTap: () => vm.dropPin(RidePinType.regroup),
+                        onTap: () async {
+                          if (vm.group == null) {
+                            ScaffoldMessenger.of(context)
+                              ..hideCurrentSnackBar()
+                              ..showSnackBar(
+                                const SnackBar(
+                                  content: Text(
+                                    'Create or join a trip room to drop a Regroup pin.',
+                                  ),
+                                ),
+                              );
+                            return;
+                          }
+                          await vm.dropPin(RidePinType.regroup);
+                        },
                       ),
                     ],
                   ),

@@ -9,6 +9,8 @@ import 'pitstop_picker_sheet.dart';
 import 'rider_map_widget.dart';
 import 'room_roster_sheet.dart';
 
+/// Minimalistic, glove-friendly ride cockpit with full-bleed map,
+/// compact top bar, sleek bottom voice dock, and popup Quick Alerts sheet.
 class RiderCockpitScreen extends StatefulWidget {
   const RiderCockpitScreen({
     super.key,
@@ -99,11 +101,125 @@ class _RiderCockpitScreenState extends State<RiderCockpitScreen> {
       );
   }
 
+  void _openAlertsSheet() {
+    final surface = Theme.of(context).colorScheme.surface;
+    showModalBottomSheet<void>(
+      context: context,
+      backgroundColor: surface,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
+      ),
+      builder: (ctx) => SafeArea(
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(16, 14, 16, 18),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              const Text(
+                'Quick Alerts',
+                style: TextStyle(fontSize: 17, fontWeight: FontWeight.w800),
+              ),
+              const SizedBox(height: 12),
+              Row(
+                children: [
+                  Expanded(
+                    child: _CockpitAlertTile(
+                      label: 'All Good',
+                      icon: Icons.thumb_up_alt_rounded,
+                      color: const Color(0xFF10B981),
+                      onTap: () {
+                        Navigator.pop(ctx);
+                        widget.roomSync.sendAllGoodAlert();
+                      },
+                    ),
+                  ),
+                  const SizedBox(width: 8),
+                  Expanded(
+                    child: _CockpitAlertTile(
+                      label: 'Fuel Stop',
+                      icon: Icons.local_gas_station_rounded,
+                      color: const Color(0xFFF59E0B),
+                      onTap: () {
+                        Navigator.pop(ctx);
+                        _openPitstopPicker(PitstopType.fuel);
+                      },
+                    ),
+                  ),
+                  const SizedBox(width: 8),
+                  Expanded(
+                    child: _CockpitAlertTile(
+                      label: 'Pit Stop',
+                      icon: Icons.local_cafe_rounded,
+                      color: const Color(0xFF06B6D4),
+                      onTap: () {
+                        Navigator.pop(ctx);
+                        _openPitstopPicker(PitstopType.pitStop);
+                      },
+                    ),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 8),
+              Row(
+                children: [
+                  Expanded(
+                    child: _CockpitAlertTile(
+                      label: 'Slow Down',
+                      icon: Icons.speed_rounded,
+                      color: const Color(0xFFF97316),
+                      onTap: () {
+                        Navigator.pop(ctx);
+                        _announceQuickAlert(
+                          'Slow Down',
+                          'Slow down ahead. Keep safe distance.',
+                        );
+                      },
+                    ),
+                  ),
+                  const SizedBox(width: 8),
+                  Expanded(
+                    child: _CockpitAlertTile(
+                      label: 'Police Ahead',
+                      icon: Icons.local_police_rounded,
+                      color: const Color(0xFF6366F1),
+                      onTap: () {
+                        Navigator.pop(ctx);
+                        _announceQuickAlert(
+                          'Police Ahead',
+                          'Heads up, police checkpoint ahead.',
+                        );
+                      },
+                    ),
+                  ),
+                  const SizedBox(width: 8),
+                  Expanded(
+                    child: _CockpitAlertTile(
+                      label: 'Need Help',
+                      icon: Icons.warning_amber_rounded,
+                      color: const Color(0xFFEF4444),
+                      onTap: () {
+                        Navigator.pop(ctx);
+                        _announceQuickAlert(
+                          'Need Help',
+                          'Breakdown or issue reported. Please regroup.',
+                        );
+                      },
+                    ),
+                  ),
+                ],
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final isDark = theme.brightness == Brightness.dark;
-    final scaffoldBg = theme.scaffoldBackgroundColor;
     final surface = theme.colorScheme.surface;
     final onSurface = theme.colorScheme.onSurface;
     final hairline =
@@ -123,228 +239,69 @@ class _RiderCockpitScreenState extends State<RiderCockpitScreen> {
             audioRouter.audioMode == CockpitAudioMode.phoneSpeaker;
 
         return Scaffold(
-          backgroundColor: scaffoldBg,
-          body: Column(
+          backgroundColor: theme.scaffoldBackgroundColor,
+          body: Stack(
             children: [
-              // Live Map Canvas + Glove-Friendly Floating Header
-              Expanded(
-                child: Stack(
-                  children: [
-                    Positioned.fill(
-                      child: RiderMapWidget(
-                        roomSync: widget.roomSync,
-                        onLocateMe: widget.roomSync.refreshSelfLocation,
-                        forceFallbackMap: widget.forceFallbackMap,
-                      ),
-                    ),
-                    SafeArea(
-                      bottom: false,
-                      child: Padding(
-                        padding: const EdgeInsets.fromLTRB(12, 10, 12, 0),
-                        child: Column(
-                          mainAxisSize: MainAxisSize.min,
-                          crossAxisAlignment: CrossAxisAlignment.stretch,
+              // Full-bleed Map Canvas
+              Positioned.fill(
+                child: RiderMapWidget(
+                  roomSync: widget.roomSync,
+                  onLocateMe: widget.roomSync.refreshSelfLocation,
+                  forceFallbackMap: widget.forceFallbackMap,
+                ),
+              ),
+
+              // Minimalistic Floating Top Pill Bar
+              SafeArea(
+                bottom: false,
+                child: Padding(
+                  padding: const EdgeInsets.fromLTRB(12, 8, 12, 0),
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Container(
+                        padding: const EdgeInsets.all(5),
+                        decoration: BoxDecoration(
+                          color: surface.withValues(alpha: 0.94),
+                          borderRadius: BorderRadius.circular(18),
+                          border: Border.all(color: hairline),
+                          boxShadow: AlongsideTheme.softShadow,
+                        ),
+                        child: Row(
                           children: [
-                            // Row 1: Glove-friendly Exit + Room Code + Riders Count
-                            Container(
-                              padding: const EdgeInsets.all(6),
-                              decoration: BoxDecoration(
-                                color: surface.withValues(alpha: 0.94),
-                                borderRadius: BorderRadius.circular(20),
-                                border: Border.all(color: hairline),
-                                boxShadow: AlongsideTheme.softShadow,
-                              ),
-                              child: Row(
-                                children: [
-                                  if (widget.onExitCockpit != null) ...[
-                                    Material(
-                                      color: chipBg,
-                                      borderRadius: BorderRadius.circular(14),
-                                      child: InkWell(
-                                        borderRadius: BorderRadius.circular(14),
-                                        onTap: widget.onExitCockpit,
-                                        child: Container(
-                                          constraints: const BoxConstraints(
-                                            minHeight: 44,
-                                            minWidth: 82,
-                                          ),
-                                          padding: const EdgeInsets.symmetric(
-                                            horizontal: 14,
-                                            vertical: 10,
-                                          ),
-                                          child: Row(
-                                            mainAxisSize: MainAxisSize.min,
-                                            mainAxisAlignment:
-                                                MainAxisAlignment.center,
-                                            children: [
-                                              Icon(
-                                                Icons.arrow_back_rounded,
-                                                size: 18,
-                                                color: onSurface,
-                                              ),
-                                              const SizedBox(width: 6),
-                                              Text(
-                                                'Exit',
-                                                style: TextStyle(
-                                                  color: onSurface,
-                                                  fontSize: 14,
-                                                  fontWeight: FontWeight.w800,
-                                                ),
-                                              ),
-                                            ],
-                                          ),
-                                        ),
-                                      ),
-                                    ),
-                                    const SizedBox(width: 8),
-                                  ],
-                                  Expanded(
-                                    child: Material(
-                                      color: chipBg,
-                                      borderRadius: BorderRadius.circular(14),
-                                      child: InkWell(
-                                        borderRadius: BorderRadius.circular(14),
-                                        onTap: () {
-                                          if (room != null) {
-                                            Clipboard.setData(
-                                              ClipboardData(text: room.code),
-                                            );
-                                            ScaffoldMessenger.of(context)
-                                                .showSnackBar(
-                                              SnackBar(
-                                                content: Text(
-                                                  'Room code ${room.code} copied!',
-                                                ),
-                                              ),
-                                            );
-                                          } else {
-                                            widget.onCreateOrJoinRoom?.call();
-                                          }
-                                        },
-                                        child: Container(
-                                          constraints: const BoxConstraints(
-                                            minHeight: 44,
-                                          ),
-                                          padding: const EdgeInsets.symmetric(
-                                            horizontal: 12,
-                                          ),
-                                          child: Row(
-                                            mainAxisAlignment:
-                                                MainAxisAlignment.center,
-                                            children: [
-                                              const Icon(
-                                                Icons.share_rounded,
-                                                size: 16,
-                                                color: AlongsideTheme.brandOrange,
-                                              ),
-                                              const SizedBox(width: 6),
-                                              Flexible(
-                                                child: Text(
-                                                  room?.code ?? 'Join Room',
-                                                  maxLines: 1,
-                                                  overflow: TextOverflow.ellipsis,
-                                                  style: TextStyle(
-                                                    color: onSurface,
-                                                    fontSize: 13.5,
-                                                    fontWeight: FontWeight.w800,
-                                                  ),
-                                                ),
-                                              ),
-                                            ],
-                                          ),
-                                        ),
-                                      ),
-                                    ),
-                                  ),
-                                  const SizedBox(width: 8),
-                                  Material(
-                                    color: chipBg,
-                                    borderRadius: BorderRadius.circular(14),
-                                    child: InkWell(
-                                      borderRadius: BorderRadius.circular(14),
-                                      onTap: _openRosterSheet,
-                                      child: Container(
-                                        constraints: const BoxConstraints(
-                                          minHeight: 44,
-                                          minWidth: 56,
-                                        ),
-                                        padding: const EdgeInsets.symmetric(
-                                          horizontal: 12,
-                                        ),
-                                        child: Row(
-                                          mainAxisSize: MainAxisSize.min,
-                                          children: [
-                                            const Icon(
-                                              Icons.groups_rounded,
-                                              size: 17,
-                                              color: Color(0xFF0284C7),
-                                            ),
-                                            const SizedBox(width: 5),
-                                            Text(
-                                              '${members.length}',
-                                              style: TextStyle(
-                                                color: onSurface,
-                                                fontSize: 13.5,
-                                                fontWeight: FontWeight.w800,
-                                              ),
-                                            ),
-                                          ],
-                                        ),
-                                      ),
-                                    ),
-                                  ),
-                                ],
-                              ),
-                            ),
-                            const SizedBox(height: 8),
-                            // Row 2: Bluetooth Gear Pill (clean, never truncated)
-                            Align(
-                              alignment: Alignment.centerLeft,
-                              child: Material(
-                                color: savedGear != null
-                                    ? const Color(0xFF10B981)
-                                        .withValues(alpha: 0.16)
-                                    : surface.withValues(alpha: 0.94),
-                                borderRadius: BorderRadius.circular(999),
+                            if (widget.onExitCockpit != null) ...[
+                              Material(
+                                color: chipBg,
+                                borderRadius: BorderRadius.circular(13),
                                 child: InkWell(
-                                  borderRadius: BorderRadius.circular(999),
-                                  onTap: _openPairingSheet,
+                                  borderRadius: BorderRadius.circular(13),
+                                  onTap: widget.onExitCockpit,
                                   child: Container(
-                                    padding: const EdgeInsets.symmetric(
-                                      horizontal: 14,
-                                      vertical: 8,
+                                    constraints: const BoxConstraints(
+                                      minHeight: 42,
+                                      minWidth: 74,
                                     ),
-                                    decoration: BoxDecoration(
-                                      borderRadius: BorderRadius.circular(999),
-                                      border: Border.all(
-                                        color: savedGear != null
-                                            ? const Color(0xFF10B981)
-                                            : hairline,
-                                      ),
+                                    padding: const EdgeInsets.symmetric(
+                                      horizontal: 12,
                                     ),
                                     child: Row(
                                       mainAxisSize: MainAxisSize.min,
+                                      mainAxisAlignment:
+                                          MainAxisAlignment.center,
                                       children: [
                                         Icon(
-                                          savedGear != null
-                                              ? Icons.headset_mic_rounded
-                                              : Icons.add_rounded,
-                                          size: 16,
-                                          color: savedGear != null
-                                              ? const Color(0xFF10B981)
-                                              : AlongsideTheme.brandOrange,
+                                          Icons.arrow_back_rounded,
+                                          size: 17,
+                                          color: onSurface,
                                         ),
-                                        const SizedBox(width: 6),
+                                        const SizedBox(width: 4),
                                         Text(
-                                          savedGear != null
-                                              ? '${savedGear.name} • Connected'
-                                              : 'Connect Intercom',
+                                          'Exit',
                                           style: TextStyle(
-                                            color: savedGear != null
-                                                ? const Color(0xFF059669)
-                                                : onSurface,
-                                            fontSize: 12.5,
-                                            fontWeight: FontWeight.w700,
+                                            color: onSurface,
+                                            fontSize: 13.5,
+                                            fontWeight: FontWeight.w800,
                                           ),
                                         ),
                                       ],
@@ -352,200 +309,271 @@ class _RiderCockpitScreenState extends State<RiderCockpitScreen> {
                                   ),
                                 ),
                               ),
+                              const SizedBox(width: 6),
+                            ],
+                            Expanded(
+                              child: InkWell(
+                                borderRadius: BorderRadius.circular(13),
+                                onTap: () {
+                                  if (room != null) {
+                                    Clipboard.setData(
+                                      ClipboardData(text: room.code),
+                                    );
+                                    ScaffoldMessenger.of(context).showSnackBar(
+                                      SnackBar(
+                                        content: Text(
+                                          'Room code ${room.code} copied!',
+                                        ),
+                                      ),
+                                    );
+                                  } else {
+                                    widget.onCreateOrJoinRoom?.call();
+                                  }
+                                },
+                                child: Container(
+                                  constraints:
+                                      const BoxConstraints(minHeight: 42),
+                                  padding: const EdgeInsets.symmetric(
+                                    horizontal: 10,
+                                  ),
+                                  alignment: Alignment.center,
+                                  child: Row(
+                                    mainAxisSize: MainAxisSize.min,
+                                    children: [
+                                      const Icon(
+                                        Icons.share_rounded,
+                                        size: 15,
+                                        color: AlongsideTheme.brandOrange,
+                                      ),
+                                      const SizedBox(width: 5),
+                                      Flexible(
+                                        child: Text(
+                                          room?.code ?? 'Join Room',
+                                          maxLines: 1,
+                                          overflow: TextOverflow.ellipsis,
+                                          style: TextStyle(
+                                            color: onSurface,
+                                            fontSize: 13,
+                                            fontWeight: FontWeight.w800,
+                                          ),
+                                        ),
+                                      ),
+                                    ],
+                                  ),
+                                ),
+                              ),
+                            ),
+                            const SizedBox(width: 6),
+                            Material(
+                              color: chipBg,
+                              borderRadius: BorderRadius.circular(13),
+                              child: InkWell(
+                                borderRadius: BorderRadius.circular(13),
+                                onTap: _openRosterSheet,
+                                child: Container(
+                                  constraints: const BoxConstraints(
+                                    minHeight: 42,
+                                    minWidth: 50,
+                                  ),
+                                  padding: const EdgeInsets.symmetric(
+                                    horizontal: 10,
+                                  ),
+                                  child: Row(
+                                    mainAxisSize: MainAxisSize.min,
+                                    children: [
+                                      const Icon(
+                                        Icons.groups_rounded,
+                                        size: 16,
+                                        color: Color(0xFF0284C7),
+                                      ),
+                                      const SizedBox(width: 4),
+                                      Text(
+                                        '${members.length}',
+                                        style: TextStyle(
+                                          color: onSurface,
+                                          fontSize: 13,
+                                          fontWeight: FontWeight.w800,
+                                        ),
+                                      ),
+                                    ],
+                                  ),
+                                ),
+                              ),
                             ),
                           ],
                         ),
                       ),
-                    ),
-                  ],
+                      const SizedBox(height: 6),
+                      Material(
+                        color: savedGear != null
+                            ? const Color(0xFF10B981).withValues(alpha: 0.16)
+                            : surface.withValues(alpha: 0.92),
+                        borderRadius: BorderRadius.circular(999),
+                        child: InkWell(
+                          borderRadius: BorderRadius.circular(999),
+                          onTap: _openPairingSheet,
+                          child: Container(
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 12,
+                              vertical: 6,
+                            ),
+                            decoration: BoxDecoration(
+                              borderRadius: BorderRadius.circular(999),
+                              border: Border.all(
+                                color: savedGear != null
+                                    ? const Color(0xFF10B981)
+                                    : hairline,
+                              ),
+                            ),
+                            child: Row(
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                Icon(
+                                  savedGear != null
+                                      ? Icons.headset_mic_rounded
+                                      : Icons.add_rounded,
+                                  size: 15,
+                                  color: savedGear != null
+                                      ? const Color(0xFF10B981)
+                                      : AlongsideTheme.brandOrange,
+                                ),
+                                const SizedBox(width: 5),
+                                Text(
+                                  savedGear != null
+                                      ? '${savedGear.name} • Connected'
+                                      : 'Connect Intercom',
+                                  style: TextStyle(
+                                    color: savedGear != null
+                                        ? const Color(0xFF059669)
+                                        : onSurface,
+                                    fontSize: 12,
+                                    fontWeight: FontWeight.w700,
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
                 ),
               ),
 
-              // Bottom Cockpit Dock (theme-matched, spacious 2x3 quick alerts)
-              Container(
-                width: double.infinity,
-                decoration: BoxDecoration(
-                  color: surface,
-                  border: Border(top: BorderSide(color: hairline)),
-                  boxShadow: AlongsideTheme.softShadow,
-                ),
-                padding: const EdgeInsets.fromLTRB(14, 12, 14, 16),
+              // Minimalistic Floating Bottom Bar: Mic + Speaker/Headset + Alerts Popup
+              Positioned(
+                left: 12,
+                right: 12,
+                bottom: 12,
                 child: SafeArea(
                   top: false,
-                  child: Column(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      // Voice Control Row: Open Mic Live/Muted + Audio Route Pill
-                      Row(
-                        children: [
-                          Expanded(
-                            flex: 3,
-                            child: SizedBox(
-                              height: 54,
-                              child: FilledButton.icon(
-                                onPressed: () {
-                                  HapticFeedback.mediumImpact();
-                                  widget.roomSync.toggleOpenMic();
-                                },
-                                style: FilledButton.styleFrom(
-                                  backgroundColor: isMicLive
-                                      ? const Color(0xFF10B981)
-                                      : (isDark
-                                          ? const Color(0xFF334155)
-                                          : const Color(0xFF475569)),
-                                  shape: RoundedRectangleBorder(
-                                    borderRadius: BorderRadius.circular(16),
-                                  ),
+                  child: Container(
+                    padding: const EdgeInsets.all(8),
+                    decoration: BoxDecoration(
+                      color: surface.withValues(alpha: 0.96),
+                      borderRadius: BorderRadius.circular(22),
+                      border: Border.all(color: hairline),
+                      boxShadow: AlongsideTheme.softShadow,
+                    ),
+                    child: Row(
+                      children: [
+                        Expanded(
+                          flex: 3,
+                          child: SizedBox(
+                            height: 46,
+                            child: FilledButton.icon(
+                              onPressed: () {
+                                HapticFeedback.mediumImpact();
+                                widget.roomSync.toggleOpenMic();
+                              },
+                              style: FilledButton.styleFrom(
+                                backgroundColor: isMicLive
+                                    ? const Color(0xFF10B981)
+                                    : (isDark
+                                        ? const Color(0xFF334155)
+                                        : const Color(0xFF475569)),
+                                shape: RoundedRectangleBorder(
+                                  borderRadius: BorderRadius.circular(14),
                                 ),
-                                icon: Icon(
-                                  isMicLive
-                                      ? Icons.mic_rounded
-                                      : Icons.mic_off_rounded,
-                                  size: 23,
+                              ),
+                              icon: Icon(
+                                isMicLive
+                                    ? Icons.mic_rounded
+                                    : Icons.mic_off_rounded,
+                                size: 20,
+                                color: Colors.white,
+                              ),
+                              label: Text(
+                                isMicLive ? 'LIVE' : 'MUTED',
+                                style: const TextStyle(
+                                  fontSize: 13.5,
+                                  fontWeight: FontWeight.w800,
                                   color: Colors.white,
                                 ),
-                                label: Text(
-                                  isMicLive ? 'MIC LIVE' : 'MIC MUTED',
-                                  style: const TextStyle(
-                                    fontSize: 14.5,
-                                    fontWeight: FontWeight.w900,
-                                    letterSpacing: 0.4,
-                                    color: Colors.white,
-                                  ),
+                              ),
+                            ),
+                          ),
+                        ),
+                        const SizedBox(width: 8),
+                        SizedBox(
+                          height: 46,
+                          child: OutlinedButton(
+                            onPressed: () {
+                              HapticFeedback.selectionClick();
+                              widget.roomSync.toggleAudioRoute();
+                            },
+                            style: OutlinedButton.styleFrom(
+                              backgroundColor: chipBg,
+                              padding:
+                                  const EdgeInsets.symmetric(horizontal: 12),
+                              side: BorderSide(
+                                color: isSpeakerMode
+                                    ? const Color(0xFFF59E0B)
+                                    : const Color(0xFF0284C7),
+                              ),
+                              shape: RoundedRectangleBorder(
+                                borderRadius: BorderRadius.circular(14),
+                              ),
+                            ),
+                            child: Icon(
+                              isSpeakerMode
+                                  ? Icons.volume_up_rounded
+                                  : Icons.headset_mic_rounded,
+                              size: 20,
+                              color: isSpeakerMode
+                                  ? const Color(0xFFF59E0B)
+                                  : const Color(0xFF0284C7),
+                            ),
+                          ),
+                        ),
+                        const SizedBox(width: 8),
+                        Expanded(
+                          flex: 2,
+                          child: SizedBox(
+                            height: 46,
+                            child: FilledButton.tonalIcon(
+                              onPressed: _openAlertsSheet,
+                              style: FilledButton.styleFrom(
+                                shape: RoundedRectangleBorder(
+                                  borderRadius: BorderRadius.circular(14),
+                                ),
+                              ),
+                              icon: const Icon(
+                                Icons.campaign_rounded,
+                                size: 19,
+                              ),
+                              label: const Text(
+                                'Alerts',
+                                style: TextStyle(
+                                  fontSize: 13,
+                                  fontWeight: FontWeight.w800,
                                 ),
                               ),
                             ),
                           ),
-                          const SizedBox(width: 10),
-                          Expanded(
-                            flex: 2,
-                            child: SizedBox(
-                              height: 54,
-                              child: OutlinedButton.icon(
-                                onPressed: () {
-                                  HapticFeedback.selectionClick();
-                                  widget.roomSync.toggleAudioRoute();
-                                },
-                                style: OutlinedButton.styleFrom(
-                                  backgroundColor: chipBg,
-                                  side: BorderSide(
-                                    color: isSpeakerMode
-                                        ? const Color(0xFFF59E0B)
-                                        : const Color(0xFF0284C7),
-                                    width: 1.4,
-                                  ),
-                                  shape: RoundedRectangleBorder(
-                                    borderRadius: BorderRadius.circular(16),
-                                  ),
-                                ),
-                                icon: Icon(
-                                  isSpeakerMode
-                                      ? Icons.volume_up_rounded
-                                      : Icons.headset_mic_rounded,
-                                  size: 19,
-                                  color: isSpeakerMode
-                                      ? const Color(0xFFF59E0B)
-                                      : const Color(0xFF0284C7),
-                                ),
-                                label: Text(
-                                  isSpeakerMode ? 'Speaker' : 'Headset',
-                                  maxLines: 1,
-                                  overflow: TextOverflow.ellipsis,
-                                  style: TextStyle(
-                                    color: onSurface,
-                                    fontSize: 13,
-                                    fontWeight: FontWeight.w800,
-                                  ),
-                                ),
-                              ),
-                            ),
-                          ),
-                        ],
-                      ),
-
-                      const SizedBox(height: 10),
-                      // Row 1 of Quick Alerts
-                      Row(
-                        children: [
-                          Expanded(
-                            child: _CockpitAlertTile(
-                              label: 'All Good',
-                              icon: Icons.thumb_up_alt_rounded,
-                              color: const Color(0xFF10B981),
-                              onTap: () {
-                                HapticFeedback.lightImpact();
-                                widget.roomSync.sendAllGoodAlert();
-                              },
-                            ),
-                          ),
-                          const SizedBox(width: 8),
-                          Expanded(
-                            child: _CockpitAlertTile(
-                              label: 'Fuel Stop',
-                              icon: Icons.local_gas_station_rounded,
-                              color: const Color(0xFFF59E0B),
-                              onTap: () {
-                                HapticFeedback.mediumImpact();
-                                _openPitstopPicker(PitstopType.fuel);
-                              },
-                            ),
-                          ),
-                          const SizedBox(width: 8),
-                          Expanded(
-                            child: _CockpitAlertTile(
-                              label: 'Pit Stop',
-                              icon: Icons.local_cafe_rounded,
-                              color: const Color(0xFF06B6D4),
-                              onTap: () {
-                                HapticFeedback.mediumImpact();
-                                _openPitstopPicker(PitstopType.pitStop);
-                              },
-                            ),
-                          ),
-                        ],
-                      ),
-                      const SizedBox(height: 8),
-                      // Row 2 of Quick Alerts
-                      Row(
-                        children: [
-                          Expanded(
-                            child: _CockpitAlertTile(
-                              label: 'Slow Down',
-                              icon: Icons.speed_rounded,
-                              color: const Color(0xFFF97316),
-                              onTap: () => _announceQuickAlert(
-                                'Slow Down',
-                                'Slow down ahead. Keep safe distance.',
-                              ),
-                            ),
-                          ),
-                          const SizedBox(width: 8),
-                          Expanded(
-                            child: _CockpitAlertTile(
-                              label: 'Police Ahead',
-                              icon: Icons.local_police_rounded,
-                              color: const Color(0xFF6366F1),
-                              onTap: () => _announceQuickAlert(
-                                'Police Ahead',
-                                'Heads up, police checkpoint ahead.',
-                              ),
-                            ),
-                          ),
-                          const SizedBox(width: 8),
-                          Expanded(
-                            child: _CockpitAlertTile(
-                              label: 'Need Help',
-                              icon: Icons.warning_amber_rounded,
-                              color: const Color(0xFFEF4444),
-                              onTap: () => _announceQuickAlert(
-                                'Need Help',
-                                'Breakdown or issue reported. Please regroup.',
-                              ),
-                            ),
-                          ),
-                        ],
-                      ),
-                    ],
+                        ),
+                      ],
+                    ),
                   ),
                 ),
               ),
@@ -575,21 +603,21 @@ class _CockpitAlertTile extends StatelessWidget {
     final onSurface = Theme.of(context).colorScheme.onSurface;
     return Material(
       color: color.withValues(alpha: 0.14),
-      borderRadius: BorderRadius.circular(16),
+      borderRadius: BorderRadius.circular(14),
       child: InkWell(
-        borderRadius: BorderRadius.circular(16),
+        borderRadius: BorderRadius.circular(14),
         onTap: onTap,
         child: Container(
-          constraints: const BoxConstraints(minHeight: 60),
+          constraints: const BoxConstraints(minHeight: 58),
           padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 8),
           decoration: BoxDecoration(
-            borderRadius: BorderRadius.circular(16),
-            border: Border.all(color: color.withValues(alpha: 0.55), width: 1.2),
+            borderRadius: BorderRadius.circular(14),
+            border: Border.all(color: color.withValues(alpha: 0.5), width: 1.2),
           ),
           child: Column(
             mainAxisAlignment: MainAxisAlignment.center,
             children: [
-              Icon(icon, color: color, size: 22),
+              Icon(icon, color: color, size: 21),
               const SizedBox(height: 3),
               Text(
                 label,

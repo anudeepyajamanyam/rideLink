@@ -454,10 +454,14 @@ class _AlongsideShellState extends State<AlongsideShell> {
                 : null,
           ),
         ),
+        onCreateRideResult: (res) => _intercomVm.createRideGroup(
+          groupName: res.groupName,
+          riderName: _riderProfile.name,
+          bikeName: _riderProfile.fullBikeName,
+        ),
         onCreateRide: () => showModalBottomSheet<void>(
           context: context,
           isScrollControlled: true,
-          backgroundColor: AlongsideTheme.white,
           shape: const RoundedRectangleBorder(
             borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
           ),

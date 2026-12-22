@@ -73,6 +73,8 @@ abstract class GarageRepository extends ChangeNotifier {
   void addDocument(BikeDocument doc);
   void toggleReminder(String id);
   void toggleRsvp(String rideId);
+  void saveScheduledRide(ScheduledRide ride);
+  void deleteScheduledRide(String rideId);
 }
 
 /// Production encrypted garage repository stored on-device via Android Keystore
@@ -199,6 +201,23 @@ class EncryptedGarageRepository extends GarageRepository {
     );
     notifyListeners();
   }
+
+  @override
+  void saveScheduledRide(ScheduledRide ride) {
+    final idx = _scheduledRides.indexWhere((r) => r.id == ride.id);
+    if (idx >= 0) {
+      _scheduledRides[idx] = ride;
+    } else {
+      _scheduledRides.insert(0, ride);
+    }
+    notifyListeners();
+  }
+
+  @override
+  void deleteScheduledRide(String rideId) {
+    _scheduledRides.removeWhere((r) => r.id == rideId);
+    notifyListeners();
+  }
 }
 
 class DemoGarageRepository extends GarageRepository {
@@ -289,6 +308,23 @@ class DemoGarageRepository extends GarageRepository {
       isGoing: nextGoing,
       rsvpCount: cur.rsvpCount + (nextGoing ? 1 : -1),
     );
+    notifyListeners();
+  }
+
+  @override
+  void saveScheduledRide(ScheduledRide ride) {
+    final idx = _scheduledRides.indexWhere((r) => r.id == ride.id);
+    if (idx >= 0) {
+      _scheduledRides[idx] = ride;
+    } else {
+      _scheduledRides.insert(0, ride);
+    }
+    notifyListeners();
+  }
+
+  @override
+  void deleteScheduledRide(String rideId) {
+    _scheduledRides.removeWhere((r) => r.id == rideId);
     notifyListeners();
   }
 }

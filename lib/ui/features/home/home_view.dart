@@ -2,12 +2,15 @@ import 'package:flutter/material.dart';
 import '../../../data/services/emergency_card_repository.dart';
 import '../../../data/services/garage_repository.dart';
 import '../../../data/services/network_resilience_service.dart';
+import '../../../domain/models/garage_item.dart';
 import '../../../domain/models/ride_group.dart';
 import '../../../domain/models/rider_profile.dart';
 import '../../../services/audio_router_service.dart';
 import '../../core/alongside_logo.dart';
 import '../../core/alongside_widgets.dart';
 import '../../core/theme.dart';
+import '../rides/create_ride_sheet.dart';
+import 'trips_list_sheet.dart';
 
 class HomeView extends StatefulWidget {
   const HomeView({
@@ -24,6 +27,7 @@ class HomeView extends StatefulWidget {
     required this.onOpenSafety,
     this.onToggleTheme,
     this.onCreateRide,
+    this.onCreateRideResult,
     this.onShareInvite,
     this.onFuelAlert,
     this.onPitStop,
@@ -44,6 +48,7 @@ class HomeView extends StatefulWidget {
   final VoidCallback onOpenSafety;
   final VoidCallback? onToggleTheme;
   final VoidCallback? onCreateRide;
+  final Future<void> Function(CreateRideResult result)? onCreateRideResult;
   final VoidCallback? onShareInvite;
   final VoidCallback? onFuelAlert;
   final VoidCallback? onPitStop;
@@ -58,6 +63,54 @@ class HomeView extends StatefulWidget {
 class _HomeViewState extends State<HomeView> {
   late final GarageRepository _garageRepo =
       widget.useDemo ? DemoGarageRepository() : EncryptedGarageRepository();
+
+  Future<void> _saveTripAndCreateRoom(CreateRideResult res) async {
+    final meet = [
+      if (res.startPoint.trim().isNotEmpty) res.startPoint.trim(),
+      if (res.destination.trim().isNotEmpty) '→ ${res.destination.trim()}',
+    ].join(' ');
+    _garageRepo.saveScheduledRide(
+      ScheduledRide(
+        id: res.existingId ?? 'trip_${DateTime.now().millisecondsSinceEpoch}',
+        title: res.groupName,
+        startTime: res.startTime ?? DateTime.now().add(const Duration(days: 1)),
+        meetPoint: meet.isEmpty ? 'Location TBD' : meet,
+        rsvpCount: 1,
+        isGoing: true,
+      ),
+    );
+    if (res.existingId == null && widget.onCreateRideResult != null) {
+      await widget.onCreateRideResult!(res);
+    }
+  }
+
+  void _openTripsSheet(BuildContext context) {
+    showModalBottomSheet<void>(
+      context: context,
+      isScrollControlled: true,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
+      ),
+      builder: (_) => TripsListSheet(
+        garageRepo: _garageRepo,
+        useDemo: widget.useDemo,
+        onCreateOrSaveTrip: _saveTripAndCreateRoom,
+      ),
+    );
+  }
+
+  void _openCreateTrip(BuildContext context) {
+    showModalBottomSheet<void>(
+      context: context,
+      isScrollControlled: true,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
+      ),
+      builder: (_) => CreateRideSheet(
+        onCreateRide: _saveTripAndCreateRoom,
+      ),
+    );
+  }
 
   @override
   void dispose() {
@@ -219,7 +272,13 @@ class _HomeViewState extends State<HomeView> {
                             : 'Create trip group',
                         onPressed: widget.activeGroup != null
                             ? (widget.onShareInvite ?? widget.onOpenIntercom)
-                            : (widget.onCreateRide ?? widget.onOpenIntercom),
+                            : () {
+                                if (widget.onCreateRideResult != null) {
+                                  _openCreateTrip(context);
+                                } else {
+                                  (widget.onCreateRide ?? widget.onOpenIntercom)();
+                                }
+                              },
                         style: IconButton.styleFrom(
                           backgroundColor: AlongsideTheme.brandOrange,
                           foregroundColor: AlongsideTheme.white,
@@ -302,16 +361,35 @@ class _HomeViewState extends State<HomeView> {
                 ),
                 const SizedBox(height: 18),
 
-                // Upcoming Trip Section
-                Text(
-                  'Upcoming Trip',
-                  style: TextStyle(
-                    fontSize: 16,
-                    fontWeight: FontWeight.w700,
-                    color: onSurface,
-                  ),
+                // Upcoming Trips Section
+                Row(
+                  children: [
+                    Expanded(
+                      child: Text(
+                        'Upcoming Trip',
+                        style: TextStyle(
+                          fontSize: 16,
+                          fontWeight: FontWeight.w700,
+                          color: onSurface,
+                        ),
+                      ),
+                    ),
+                    TextButton(
+                      onPressed: () => _openTripsSheet(context),
+                      child: Text(
+                        _garageRepo.scheduledRides.isEmpty
+                            ? 'Plan trip'
+                            : 'See all (${_garageRepo.scheduledRides.length})',
+                        style: const TextStyle(
+                          fontSize: 12.5,
+                          fontWeight: FontWeight.w700,
+                          color: AlongsideTheme.brandOrange,
+                        ),
+                      ),
+                    ),
+                  ],
                 ),
-                const SizedBox(height: 10),
+                const SizedBox(height: 6),
                 if (upcoming != null)
                   Container(
                     padding: const EdgeInsets.all(14),

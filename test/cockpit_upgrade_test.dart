@@ -107,12 +107,16 @@ void main() {
       expect(find.text('Connect Intercom'), findsOneWidget);
       expect(find.text('© OpenStreetMap contributors'), findsOneWidget);
       expect(find.byIcon(Icons.my_location), findsOneWidget);
+      expect(find.text('Alerts'), findsOneWidget);
+      await tester.tap(find.text('Alerts'));
+      await tester.pumpAndSettle();
+
       expect(find.text('All Good'), findsOneWidget);
       expect(find.text('Fuel Stop'), findsOneWidget);
       expect(find.text('Pit Stop'), findsOneWidget);
 
       await tester.tap(find.text('All Good'));
-      await tester.pump();
+      await tester.pumpAndSettle();
       expect(voiceAnnouncer.spokenHistory.last, contains('All good'));
 
       await tester.runAsync(() async {

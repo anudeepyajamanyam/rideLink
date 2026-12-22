@@ -21,7 +21,7 @@ void main() {
       ),
     );
 
-    final submitBtn = find.text('Create Trip & Get Code');
+    final submitBtn = find.text('Create Trip & Room');
     await tester.ensureVisible(submitBtn);
     await tester.tap(submitBtn);
     await tester.pump();

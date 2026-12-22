@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:permission_handler/permission_handler.dart';
 import '../../../../data/services/emergency_card_repository.dart';
 import '../../../../data/services/network_resilience_service.dart';
 import '../../../../domain/models/rider_profile.dart';
@@ -218,13 +219,6 @@ class _IntercomViewState extends State<IntercomView> {
                               ),
                             );
                           }),
-                          if (_proto.rooms.length <
-                              IntercomPrototypeController.maxRooms)
-                            ActionChip(
-                              label: const Text('+ Add'),
-                              onPressed: () =>
-                                  _showGroupDialog(context, isJoin: false),
-                            ),
                         ],
                       ),
                     ),
@@ -552,21 +546,36 @@ class _IntercomViewState extends State<IntercomView> {
               _CheckStepRow(
                 done: _proto.micTestOk,
                 title: 'Mic test',
-                subtitle: _proto.micTestOk ? 'Ready' : 'Say something',
-                onTest: () {
-                  _toast('Checking mic…');
+                subtitle: _proto.micTestOk ? 'Mic ready' : 'Checks mic permission',
+                onTest: () async {
+                  _toast('Checking mic permission…');
+                  final status = await Permission.microphone.status;
+                  final granted = status.isGranted ||
+                      (await Permission.microphone.request()).isGranted;
+                  if (!mounted) return;
+                  if (!granted) {
+                    _toast('Microphone permission is required for intercom.');
+                    return;
+                  }
+                  await Future<void>.delayed(const Duration(milliseconds: 900));
+                  if (!mounted) return;
                   _proto.markMicTestPassed();
+                  _toast('Microphone permission verified.');
                 },
               ),
               _CheckStepRow(
                 done: _proto.networkTestOk,
                 title: 'Network test',
                 subtitle: _proto.networkTestOk
-                    ? 'Voice quality OK'
-                    : 'Checks voice quality',
+                    ? 'Online (${viewModel.signalQuality.label})'
+                    : 'Checks connection',
                 onTest: () {
-                  _toast('Checking network…');
+                  if (viewModel.signalQuality == SignalQuality.offline) {
+                    _toast('You appear offline. Check internet connection.');
+                    return;
+                  }
                   _proto.markNetworkTestPassed();
+                  _toast('Connection OK: ${viewModel.signalQuality.label}');
                 },
               ),
             ],
