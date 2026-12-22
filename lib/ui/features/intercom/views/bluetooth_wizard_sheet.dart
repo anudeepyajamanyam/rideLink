@@ -137,7 +137,7 @@ class _BluetoothWizardSheetState extends State<BluetoothWizardSheet> {
                     ),
                     const SizedBox(height: 14),
                     Text(
-                      'AVAILABLE AUDIO DEVICES (${headsets.length})',
+                      'ACTIVE IN ALONGSIDE (${headsets.length})',
                       style: const TextStyle(
                         fontSize: 11,
                         fontWeight: FontWeight.w700,
@@ -155,7 +155,7 @@ class _BluetoothWizardSheetState extends State<BluetoothWizardSheet> {
                           borderRadius: BorderRadius.circular(18),
                         ),
                         child: const Text(
-                          'No Bluetooth headset detected yet. Pair your intercom in Step 1, then tap Scan Bluetooth.',
+                          'No active headset connected yet. Pair your intercom in system Bluetooth settings above, then tap Scan Bluetooth.',
                           style: TextStyle(
                             fontSize: 12.5,
                             color: AlongsideTheme.textSecondary,

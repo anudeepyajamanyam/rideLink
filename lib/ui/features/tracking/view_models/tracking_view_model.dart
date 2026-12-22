@@ -127,7 +127,7 @@ class TrackingViewModel extends ChangeNotifier {
   RideWeatherSummary? _weather;
   RideWeatherSummary? get weather => _weather;
 
-  bool _showStopsOverlay = false;
+  bool _showStopsOverlay = true;
   bool get showStopsOverlay => _showStopsOverlay;
 
   LatLng? _deviceLocation;

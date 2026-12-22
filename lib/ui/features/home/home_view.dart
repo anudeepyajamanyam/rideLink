@@ -137,8 +137,11 @@ class _HomeViewState extends State<HomeView> {
                         child: CircleAvatar(
                           radius: 17,
                           backgroundColor: iconTileBg,
-                          backgroundImage:
-                              const AssetImage('assets/images/rider_avatar.png'),
+                          child: Icon(
+                            Icons.person_rounded,
+                            size: 20,
+                            color: onSurface,
+                          ),
                         ),
                       ),
                     ),

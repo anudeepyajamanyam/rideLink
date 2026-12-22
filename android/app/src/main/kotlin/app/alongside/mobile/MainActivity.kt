@@ -164,43 +164,7 @@ class MainActivity : FlutterActivity() {
             }
         }
 
-        // Also check BluetoothAdapter bonded (paired) devices so riders see ALL paired intercoms
-        try {
-            val btManager = getSystemService(Context.BLUETOOTH_SERVICE) as? BluetoothManager
-            val adapter: BluetoothAdapter? = btManager?.adapter
-            if (adapter != null && adapter.isEnabled) {
-                val headsetState = adapter.getProfileConnectionState(BluetoothProfile.HEADSET)
-                val bonded = adapter.bondedDevices ?: emptySet()
-                for (bt in bonded) {
-                    val majorClass = bt.bluetoothClass?.majorDeviceClass
-                    if (majorClass != BluetoothClass.Device.Major.AUDIO_VIDEO &&
-                        majorClass != BluetoothClass.Device.Major.UNCATEGORIZED
-                    ) {
-                        continue
-                    }
-                    val name = bt.name ?: continue
-                    val alreadyAdded = devices.any { it["name"] == name }
-                    if (!alreadyAdded) {
-                        devices.add(
-                            mapOf(
-                                "id" to bt.address,
-                                "name" to name,
-                                "type" to if (headsetState == BluetoothProfile.STATE_CONNECTED) {
-                                    "HFP Paired"
-                                } else {
-                                    "Paired BT"
-                                },
-                                "isSco" to true,
-                                "isConnected" to false
-                            )
-                        )
-                    }
-                }
-            }
-        } catch (_: SecurityException) {
-            // Permission not granted yet; Flutter layer handles runtime prompt.
-        }
-
+        // Return only actively connected Bluetooth audio devices (not full OS paired history).
         return devices.distinctBy { it["name"] }
     }
 

@@ -1,0 +1,2 @@
+Colors: orange #F55F12, off-white #F1ECE2, ink #1A1712, dark bg #15130F, light bg #F6F3EC, muted #8D867A
+Font: Nunito ExtraBold (wordmark), Nunito Medium (tagline). Put the TTF files in assets/fonts/.

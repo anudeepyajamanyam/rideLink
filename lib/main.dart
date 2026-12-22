@@ -179,31 +179,43 @@ class _AlongsideAppState extends State<AlongsideApp> {
                 : _AppEntryStage.shell;
           }),
         ),
-      _AppEntryStage.welcome => WelcomeScreen(
-          onGetStarted: () => setState(() {
-            _authSignUpMode = true;
-            _stage = _AppEntryStage.onboarding;
-          }),
-          onSignIn: () => setState(() {
-            _authSignUpMode = false;
-            _stage = _AppEntryStage.auth;
-          }),
-        ),
-      _AppEntryStage.onboarding => OnboardingView(
-          onComplete: _completeOnboarding,
-        ),
-      _AppEntryStage.auth => AuthScreen(
-          authService: _authService,
-          initialSignUp: _authSignUpMode,
-          onAuthenticated: _enterRiderSetup,
-          onContinueAsGuest: _enterRiderSetup,
-        ),
-      _AppEntryStage.riderSetup => RiderSetupScreen(
-          initialProfile: RiderProfile(
-            name: _authService.account.displayName,
+      _AppEntryStage.welcome => Theme(
+          data: AlongsideTheme.darkTheme,
+          child: WelcomeScreen(
+            onGetStarted: () => setState(() {
+              _authSignUpMode = true;
+              _stage = _AppEntryStage.onboarding;
+            }),
+            onSignIn: () => setState(() {
+              _authSignUpMode = false;
+              _stage = _AppEntryStage.auth;
+            }),
           ),
-          emergencyCardRepository: LocalEmergencyCardRepository(),
-          onComplete: _enterShell,
+        ),
+      _AppEntryStage.onboarding => Theme(
+          data: AlongsideTheme.darkTheme,
+          child: OnboardingView(
+            onComplete: _completeOnboarding,
+          ),
+        ),
+      _AppEntryStage.auth => Theme(
+          data: AlongsideTheme.darkTheme,
+          child: AuthScreen(
+            authService: _authService,
+            initialSignUp: _authSignUpMode,
+            onAuthenticated: _enterRiderSetup,
+            onContinueAsGuest: _enterRiderSetup,
+          ),
+        ),
+      _AppEntryStage.riderSetup => Theme(
+          data: AlongsideTheme.darkTheme,
+          child: RiderSetupScreen(
+            initialProfile: RiderProfile(
+              name: _authService.account.displayName,
+            ),
+            emergencyCardRepository: LocalEmergencyCardRepository(),
+            onComplete: _enterShell,
+          ),
         ),
       _AppEntryStage.shell => AlongsideShell(
           config: widget.config ?? AppConfig.fromEnvironment(),
@@ -490,7 +502,7 @@ class _AlongsideShellState extends State<AlongsideShell> {
                       SizedBox(width: 8),
                       Expanded(
                         child: Text(
-                          'Offline mode: Firebase config (google-services.json) not found. See docs/MANUAL_SETUP.md.',
+                          'Offline mode · Changes saved on this device',
                           style: TextStyle(color: Colors.white, fontSize: 12),
                         ),
                       ),

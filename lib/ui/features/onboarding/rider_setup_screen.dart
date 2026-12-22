@@ -101,8 +101,10 @@ class _RiderSetupScreenState extends State<RiderSetupScreen> {
                           CircleAvatar(
                             radius: 38,
                             backgroundColor: AlongsideTheme.midnightElevated,
-                            backgroundImage: const AssetImage(
-                              'assets/images/rider_avatar.png',
+                            child: const Icon(
+                              Icons.person_rounded,
+                              size: 38,
+                              color: AlongsideTheme.white,
                             ),
                           ),
                           Positioned(

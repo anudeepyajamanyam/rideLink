@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
 import '../../../../domain/models/expense.dart';
+import '../../../../domain/models/rider.dart';
 import '../../../core/motion_widgets.dart';
 import '../../../core/theme.dart';
 import '../view_models/expenses_view_model.dart';
@@ -417,8 +418,19 @@ class ExpensesView extends StatelessWidget {
   Future<void> _showAddExpenseSheet(BuildContext context) async {
     final titleCtrl = TextEditingController();
     final amountCtrl = TextEditingController();
-    final members = viewModel.members;
-    if (members.isEmpty) return;
+    final members = viewModel.members.isNotEmpty
+        ? viewModel.members
+        : [
+            Rider(
+              uid: viewModel.currentUserId,
+              displayName: 'You',
+              bikeName: '',
+              intercomBrand: '',
+              lat: 0,
+              lng: 0,
+              isCurrentUser: true,
+            ),
+          ];
 
     var selectedCategory = ExpenseCategory.fuel;
     var paidBy = viewModel.currentUserId;

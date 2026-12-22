@@ -5,6 +5,7 @@ import 'package:flutter/services.dart';
 import 'package:latlong2/latlong.dart' as ll;
 import 'package:maplibre_gl/maplibre_gl.dart' as ml;
 import 'package:share_plus/share_plus.dart';
+import '../../../../data/services/poi_service.dart';
 import '../../../../domain/models/ride_pin.dart';
 import '../../../core/motion_widgets.dart';
 import '../../../core/theme.dart';
@@ -158,6 +159,29 @@ class _TrackingViewState extends State<TrackingView> {
             circleStrokeColor: '#FFFFFF',
           ),
         );
+      }
+
+      if (vm.showStopsOverlay) {
+        for (final poi in vm.nearbyPois) {
+          final color = switch (poi.category) {
+            PoiCategory.fuel => '#F59E0B',
+            PoiCategory.hospital => '#EF4444',
+            PoiCategory.mechanic => '#8B5CF6',
+            _ => '#06B6D4',
+          };
+          await ctrl.addCircle(
+            ml.CircleOptions(
+              geometry: ml.LatLng(
+                poi.location.latitude,
+                poi.location.longitude,
+              ),
+              circleRadius: 6,
+              circleColor: color,
+              circleStrokeWidth: 1.5,
+              circleStrokeColor: '#FFFFFF',
+            ),
+          );
+        }
       }
     } catch (_) {}
   }

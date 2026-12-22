@@ -5,6 +5,7 @@ import 'package:alongside/data/services/weather_service.dart';
 import 'package:alongside/data/services/webrtc_intercom_service.dart';
 import 'package:alongside/domain/models/emergency_card.dart';
 import 'package:alongside/services/auth_service.dart';
+import 'package:alongside/ui/core/alongside_logo.dart';
 import 'package:alongside/ui/features/auth/auth_screen.dart';
 import 'package:alongside/ui/features/intercom/view_models/intercom_view_model.dart';
 import 'package:alongside/ui/features/intercom/views/intercom_view.dart';
@@ -167,5 +168,24 @@ void main() {
       sample.copyWith(isStale: true).toBannerText(),
       contains('Cached · may be outdated'),
     );
+  });
+
+  testWidgets('AlongsideHeaderLogo renders in light and dark themes',
+      (tester) async {
+    await tester.pumpWidget(
+      MaterialApp(
+        theme: ThemeData.light(),
+        home: const Scaffold(body: AlongsideHeaderLogo()),
+      ),
+    );
+    expect(find.text('Alongside'), findsOneWidget);
+
+    await tester.pumpWidget(
+      MaterialApp(
+        theme: ThemeData.dark(),
+        home: const Scaffold(body: AlongsideHeaderLogo()),
+      ),
+    );
+    expect(find.text('Alongside'), findsOneWidget);
   });
 }
