@@ -10,6 +10,37 @@ import '../../core/theme.dart';
 import 'emergency_card_sheet.dart';
 import 'safety_privacy_sheet.dart';
 
+/// Honest non-demo fallback when TRIP_SHARE_URL is not configured.
+/// Never fabricates a working share URL.
+class UnavailableTripShareService implements TripShareService {
+  @override
+  TripShareSession? get activeSession => null;
+
+  @override
+  Future<TripShareSession> startTripShare({
+    required String riderName,
+    required double lat,
+    required double lng,
+    required int batteryPercent,
+    Duration ttl = const Duration(hours: 6),
+  }) async {
+    throw StateError(
+      'Live Trip-Share is unavailable until TRIP_SHARE_URL is configured.',
+    );
+  }
+
+  @override
+  Future<void> updateTripShare({
+    required double lat,
+    required double lng,
+    required int batteryPercent,
+    required int etaMinutes,
+  }) async {}
+
+  @override
+  Future<void> stopTripShare() async {}
+}
+
 class SafetyCentreSheet extends StatefulWidget {
   const SafetyCentreSheet({
     super.key,
@@ -20,6 +51,10 @@ class SafetyCentreSheet extends StatefulWidget {
     required this.onTriggerSos,
     required this.onSilentLeave,
     required this.onDeleteAllData,
+    this.useDemo = false,
+    this.allowNativeSms = false,
+    this.tripShareService,
+    this.checkInService,
   });
 
   final EmergencyCardRepository emergencyCardRepository;
@@ -29,14 +64,25 @@ class SafetyCentreSheet extends StatefulWidget {
   final VoidCallback onTriggerSos;
   final VoidCallback onSilentLeave;
   final Future<void> Function() onDeleteAllData;
+  final bool useDemo;
+  final bool allowNativeSms;
+  final TripShareService? tripShareService;
+  final CheckInService? checkInService;
 
   @override
   State<SafetyCentreSheet> createState() => _SafetyCentreSheetState();
 }
 
 class _SafetyCentreSheetState extends State<SafetyCentreSheet> {
-  final _tripShare = DemoTripShareService();
-  final _checkIn = CheckInService(sosService: DemoSosService());
+  late final TripShareService _tripShare = widget.tripShareService ??
+      (widget.useDemo ? DemoTripShareService() : UnavailableTripShareService());
+  late final CheckInService _checkIn = widget.checkInService ??
+      CheckInService(
+        sosService: widget.useDemo
+            ? DemoSosService()
+            : AndroidSosService(allowNativeSms: widget.allowNativeSms),
+      );
+  late final bool _ownsCheckIn = widget.checkInService == null;
   final _moderation = SafetyModerationService();
 
   bool _holdingSos = false;
@@ -44,7 +90,9 @@ class _SafetyCentreSheetState extends State<SafetyCentreSheet> {
 
   @override
   void dispose() {
-    _checkIn.dispose();
+    if (_ownsCheckIn) {
+      _checkIn.dispose();
+    }
     _moderation.dispose();
     super.dispose();
   }
@@ -191,8 +239,10 @@ class _SafetyCentreSheetState extends State<SafetyCentreSheet> {
                       'Live Trip-Share, Check-in & Privacy',
                       style: TextStyle(fontWeight: FontWeight.w600),
                     ),
-                    subtitle: const Text(
-                      'Share live link, set destination timer, block/report',
+                    subtitle: Text(
+                      _tripShare is UnavailableTripShareService
+                          ? 'Check-in timer & privacy active · Trip-Share requires backend URL'
+                          : 'Share live link, set destination timer, block/report',
                     ),
                     trailing: const Icon(Icons.chevron_right_rounded),
                     onTap: () {

@@ -87,16 +87,23 @@ class _AuthScreenState extends State<AuthScreen> {
     }
   }
 
-  void _showForgotPassword() {
+  Future<void> _showForgotPassword() async {
     final email = _emailCtrl.text.trim();
+    setState(() {
+      _statusNotice = null;
+      _isLoading = true;
+    });
+    final ok = await widget.authService.sendPasswordResetEmail(email);
+    if (!mounted) return;
+    setState(() => _isLoading = false);
+
+    final msg = ok
+        ? 'Password reset email sent to $email.'
+        : (widget.authService.lastError ??
+            'Could not send password reset email.');
+    setState(() => _statusNotice = ok ? null : msg);
     ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(
-        content: Text(
-          email.isEmpty
-              ? 'Enter your email above first, then tap Forgot password.'
-              : 'Password reset guidance prepared for $email.',
-        ),
-      ),
+      SnackBar(content: Text(msg)),
     );
   }
 

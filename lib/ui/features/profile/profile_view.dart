@@ -20,6 +20,8 @@ class ProfileView extends StatefulWidget {
     required this.audioRouter,
     required this.emergencyCardRepository,
     this.onToggleTheme,
+    this.useDemo = false,
+    this.garageRepository,
   });
 
   final RiderAuthService authService;
@@ -28,6 +30,8 @@ class ProfileView extends StatefulWidget {
   final AudioRouterService audioRouter;
   final EmergencyCardRepository emergencyCardRepository;
   final VoidCallback? onToggleTheme;
+  final bool useDemo;
+  final GarageRepository? garageRepository;
 
   @override
   State<ProfileView> createState() => _ProfileViewState();
@@ -37,7 +41,9 @@ class _ProfileViewState extends State<ProfileView> {
   final _emailCtrl = TextEditingController();
   final _passwordCtrl = TextEditingController();
   final _nameCtrl = TextEditingController();
-  final _garageRepo = DemoGarageRepository();
+  late final GarageRepository _garageRepo = widget.garageRepository ??
+      (widget.useDemo ? DemoGarageRepository() : EncryptedGarageRepository());
+  late final bool _ownsGarageRepo = widget.garageRepository == null;
 
   bool _isRegisterMode = false;
   bool _isSubmitting = false;
@@ -48,6 +54,10 @@ class _ProfileViewState extends State<ProfileView> {
     super.initState();
     _nameCtrl.text = widget.riderProfile.name;
     _loadEmergencyCard();
+    final repo = _garageRepo;
+    if (repo is EncryptedGarageRepository) {
+      repo.load();
+    }
   }
 
   Future<void> _loadEmergencyCard() async {
@@ -60,7 +70,9 @@ class _ProfileViewState extends State<ProfileView> {
     _emailCtrl.dispose();
     _passwordCtrl.dispose();
     _nameCtrl.dispose();
-    _garageRepo.dispose();
+    if (_ownsGarageRepo) {
+      _garageRepo.dispose();
+    }
     super.dispose();
   }
 

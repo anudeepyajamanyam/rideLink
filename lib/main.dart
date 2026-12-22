@@ -14,6 +14,7 @@ import 'data/services/location_service.dart';
 import 'data/services/location_transport.dart';
 import 'data/services/network_resilience_service.dart';
 import 'data/services/sos_service.dart';
+import 'data/services/trip_share_service.dart';
 import 'data/services/turn_credential_client.dart';
 import 'data/services/webrtc_intercom_service.dart';
 import 'domain/models/rider_profile.dart';
@@ -411,6 +412,7 @@ class _AlongsideShellState extends State<AlongsideShell> {
                 },
                 audioRouter: _audioRouterService,
                 emergencyCardRepository: _emergencyCardRepo,
+                useDemo: widget.config?.useDemo ?? false,
                 onToggleTheme: widget.onToggleTheme,
               ),
             ),
@@ -431,6 +433,13 @@ class _AlongsideShellState extends State<AlongsideShell> {
             onTriggerSos: _trackingVm.triggerSos,
             onSilentLeave: () => setState(() => _selectedIndex = 0),
             onDeleteAllData: _authService.deleteAccountAndLocalData,
+            useDemo: widget.config?.useDemo ?? false,
+            allowNativeSms: widget.config?.allowNativeSms ?? false,
+            tripShareService: (widget.config?.hasTripShare ?? false)
+                ? CloudflareTripShareService(
+                    workerBaseUrl: widget.config!.tripShareBaseUrl,
+                  )
+                : null,
           ),
         ),
         onCreateRide: () => showModalBottomSheet<void>(

@@ -32,6 +32,7 @@ abstract interface class RiderAuthService extends ChangeNotifier {
     required String password,
     required String displayName,
   });
+  Future<bool> sendPasswordResetEmail(String email);
   Future<void> signOut();
   Future<void> deleteAccountAndLocalData();
 }
@@ -204,6 +205,38 @@ class AppRiderAuthService extends ChangeNotifier implements RiderAuthService {
     await _persistLocal();
     notifyListeners();
     return true;
+  }
+
+  @override
+  Future<bool> sendPasswordResetEmail(String email) async {
+    _lastError = null;
+    final cleanEmail = email.trim();
+    if (cleanEmail.isEmpty || !cleanEmail.contains('@') || !cleanEmail.contains('.')) {
+      _lastError = 'Enter a valid email address first.';
+      notifyListeners();
+      return false;
+    }
+
+    final auth = _firebaseAuth;
+    if (auth == null) {
+      _lastError =
+          'Password reset requires Firebase Auth (configure google-services.json).';
+      notifyListeners();
+      return false;
+    }
+
+    try {
+      await auth.sendPasswordResetEmail(email: cleanEmail);
+      return true;
+    } on FirebaseAuthException catch (e) {
+      _lastError = e.message ?? 'Could not send password reset email.';
+      notifyListeners();
+      return false;
+    } catch (e) {
+      _lastError = 'Could not send password reset email: $e';
+      notifyListeners();
+      return false;
+    }
   }
 
   @override
