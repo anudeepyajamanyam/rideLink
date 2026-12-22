@@ -112,6 +112,18 @@ void main() {
     await tester.pump();
     expect(find.text('Please enter a traveler name.'), findsOneWidget);
 
+    // Submit a valid pillion passenger (leave vehicle blank to default to Pillion / Passenger)
+    await tester.enterText(
+      find.widgetWithText(TextField, 'Rider / Pillion Name *'),
+      'Priya',
+    );
+    await tester.tap(find.text('Add Traveler to Channel'));
+    await tester.pumpAndSettle();
+
+    final added = vm.members.where((m) => m.displayName == 'Priya').toList();
+    expect(added.length, 1);
+    expect(added.first.bikeName, 'Pillion / Passenger');
+
     vm.dispose();
     network.dispose();
   });
