@@ -24,10 +24,12 @@ class HomeView extends StatefulWidget {
     required this.onOpenSafety,
     this.onToggleTheme,
     this.onCreateRide,
+    this.onShareInvite,
     this.onFuelAlert,
     this.onPitStop,
     this.activeGroup,
     this.memberCount = 0,
+    this.useDemo = false,
   });
 
   final RiderProfile riderProfile;
@@ -42,17 +44,20 @@ class HomeView extends StatefulWidget {
   final VoidCallback onOpenSafety;
   final VoidCallback? onToggleTheme;
   final VoidCallback? onCreateRide;
+  final VoidCallback? onShareInvite;
   final VoidCallback? onFuelAlert;
   final VoidCallback? onPitStop;
   final RideGroup? activeGroup;
   final int memberCount;
+  final bool useDemo;
 
   @override
   State<HomeView> createState() => _HomeViewState();
 }
 
 class _HomeViewState extends State<HomeView> {
-  final _garageRepo = DemoGarageRepository();
+  late final GarageRepository _garageRepo =
+      widget.useDemo ? DemoGarageRepository() : EncryptedGarageRepository();
 
   @override
   void dispose() {
@@ -200,10 +205,10 @@ class _HomeViewState extends State<HomeView> {
                             const SizedBox(height: 2),
                             Text(
                               widget.activeGroup != null
-                                  ? '${widget.memberCount} Riders · Code ${widget.activeGroup!.code}'
+                                  ? '${widget.memberCount} Traveler${widget.memberCount == 1 ? '' : 's'} · Code ${widget.activeGroup!.code}'
                                   : headset != null
                                       ? 'Headset: ${headset.name}'
-                                      : 'Tap + to create or join a ride crew',
+                                      : 'Tap + to create or join a trip group',
                               style: const TextStyle(
                                 color: AlongsideTheme.slate,
                                 fontSize: 12,
@@ -213,7 +218,12 @@ class _HomeViewState extends State<HomeView> {
                         ),
                       ),
                       IconButton.filled(
-                        onPressed: widget.onCreateRide ?? widget.onOpenIntercom,
+                        tooltip: widget.activeGroup != null
+                            ? 'Share invite code & link'
+                            : 'Create trip group',
+                        onPressed: widget.activeGroup != null
+                            ? (widget.onShareInvite ?? widget.onOpenIntercom)
+                            : (widget.onCreateRide ?? widget.onOpenIntercom),
                         style: IconButton.styleFrom(
                           backgroundColor: AlongsideTheme.brandOrange,
                           foregroundColor: AlongsideTheme.white,
@@ -296,9 +306,9 @@ class _HomeViewState extends State<HomeView> {
                 ),
                 const SizedBox(height: 18),
 
-                // Upcoming Ride Section
+                // Upcoming Trip Section
                 Text(
-                  'Upcoming Ride',
+                  'Upcoming Trip',
                   style: TextStyle(
                     fontSize: 16,
                     fontWeight: FontWeight.w700,
@@ -361,12 +371,55 @@ class _HomeViewState extends State<HomeView> {
                         TextButton(
                           onPressed: () => _garageRepo.toggleRsvp(upcoming.id),
                           child: Text(
-                            upcoming.isGoing ? 'Joined' : 'View Details ›',
+                            upcoming.isGoing ? 'Joined' : 'RSVP',
                             style: const TextStyle(
                               color: AlongsideTheme.brandOrange,
                               fontWeight: FontWeight.w700,
                               fontSize: 12.5,
                             ),
+                          ),
+                        ),
+                      ],
+                    ),
+                  )
+                else
+                  Container(
+                    width: double.infinity,
+                    padding: const EdgeInsets.all(16),
+                    decoration: BoxDecoration(
+                      color: surface,
+                      borderRadius: BorderRadius.circular(18),
+                      border: Border.all(color: borderColor),
+                    ),
+                    child: Row(
+                      children: [
+                        Icon(
+                          Icons.event_note_rounded,
+                          color: AlongsideTheme.slate,
+                          size: 28,
+                        ),
+                        const SizedBox(width: 12),
+                        Expanded(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Text(
+                                'No upcoming trips scheduled',
+                                style: TextStyle(
+                                  color: onSurface,
+                                  fontWeight: FontWeight.w700,
+                                  fontSize: 14,
+                                ),
+                              ),
+                              const SizedBox(height: 2),
+                              const Text(
+                                'Create a trip or join an active group with a 6-character code.',
+                                style: TextStyle(
+                                  color: AlongsideTheme.slate,
+                                  fontSize: 12,
+                                ),
+                              ),
+                            ],
                           ),
                         ),
                       ],

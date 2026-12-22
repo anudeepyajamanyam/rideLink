@@ -20,6 +20,7 @@ class _AddMembersSheetState extends State<AddMembersSheet> {
   final _bikeCtrl = TextEditingController();
   final _intercomCtrl = TextEditingController(text: 'Sena / Cardo');
   RiderRole _role = RiderRole.member;
+  String? _nameError;
 
   @override
   void dispose() {
@@ -154,28 +155,34 @@ class _AddMembersSheetState extends State<AddMembersSheet> {
               ] else ...[
                 TextField(
                   controller: _nameCtrl,
-                  decoration: const InputDecoration(
-                    labelText: 'Rider Name (e.g. Arjun)',
+                  onChanged: (_) {
+                    if (_nameError != null) setState(() => _nameError = null);
+                  },
+                  decoration: InputDecoration(
+                    labelText: 'Rider / Pillion Name *',
+                    hintText: 'e.g. Arjun or Priya',
+                    errorText: _nameError,
                   ),
                 ),
                 const SizedBox(height: 10),
                 TextField(
                   controller: _bikeCtrl,
                   decoration: const InputDecoration(
-                    labelText: 'Bike (e.g. Himalayan 450)',
+                    labelText: 'Vehicle / Pillion (Optional)',
+                    hintText: 'e.g. Himalayan 450, Car, or Pillion',
                   ),
                 ),
                 const SizedBox(height: 10),
                 TextField(
                   controller: _intercomCtrl,
                   decoration: const InputDecoration(
-                    labelText: 'Intercom Brand (Cardo / Sena / FreedConn)',
+                    labelText: 'Headset / Audio (Optional)',
                   ),
                 ),
                 const SizedBox(height: 10),
                 DropdownButtonFormField<RiderRole>(
                   initialValue: _role,
-                  decoration: const InputDecoration(labelText: 'Pack Role'),
+                  decoration: const InputDecoration(labelText: 'Group Role'),
                   items: RiderRole.values
                       .map(
                         (r) => DropdownMenuItem(value: r, child: Text(r.label)),
@@ -192,17 +199,26 @@ class _AddMembersSheetState extends State<AddMembersSheet> {
                   child: FilledButton.icon(
                     onPressed: () async {
                       final name = _nameCtrl.text.trim();
-                      if (name.isEmpty) return;
+                      if (name.isEmpty) {
+                        setState(
+                          () => _nameError = 'Please enter a traveler name.',
+                        );
+                        return;
+                      }
                       await widget.viewModel.addMemberManually(
                         name: name,
-                        bikeName: _bikeCtrl.text.trim(),
-                        intercomBrand: _intercomCtrl.text.trim(),
+                        bikeName: _bikeCtrl.text.trim().isEmpty
+                            ? 'Pillion / Passenger'
+                            : _bikeCtrl.text.trim(),
+                        intercomBrand: _intercomCtrl.text.trim().isEmpty
+                            ? 'Phone / Earbuds'
+                            : _intercomCtrl.text.trim(),
                         role: _role,
                       );
                       if (context.mounted) Navigator.pop(context);
                     },
                     icon: const Icon(Icons.person_add_rounded),
-                    label: const Text('Add Rider to Channel'),
+                    label: const Text('Add Traveler to Channel'),
                   ),
                 ),
               ],

@@ -42,7 +42,7 @@ class GroupDetailsSheet extends StatelessWidget {
                       ),
                     ),
                     Text(
-                      'Room ${group.code} · ${members.length} rider${members.length == 1 ? '' : 's'}',
+                      'Room ${group.code} · ${members.length} traveler${members.length == 1 ? '' : 's'}',
                       style: const TextStyle(
                         fontSize: 13,
                         color: AlongsideTheme.slate,
@@ -118,7 +118,7 @@ class GroupDetailsSheet extends StatelessWidget {
                 side: const BorderSide(color: AlongsideTheme.emergencyRed),
               ),
               icon: const Icon(Icons.exit_to_app_rounded),
-              label: const Text('Leave Ride Group'),
+              label: const Text('Leave Trip Group'),
             ),
           ),
         ],

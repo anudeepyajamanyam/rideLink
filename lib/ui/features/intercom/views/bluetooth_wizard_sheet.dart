@@ -82,15 +82,12 @@ class _BluetoothWizardSheetState extends State<BluetoothWizardSheet> {
                   if (_tab == 0) ...[
                     _StepCard(
                       step: '1',
-                      title: 'Pair your helmet intercom',
+                      title: 'Pair your helmet intercom or headset',
                       subtitle:
-                          'Open Android Bluetooth and pair your headset (see Supported Models tab for button steps).',
+                          'Android requires pairing your headset in system Bluetooth settings first. Alongside bridges voice over your phone (WebRTC), not proprietary RF mesh.',
                       action: SizedBox(
                         width: double.infinity,
                         child: OutlinedButton.icon(
-                          style: OutlinedButton.styleFrom(
-                            backgroundColor: Colors.white,
-                          ),
                           onPressed: viewModel.openSystemBluetoothSettings,
                           icon: const Icon(Icons.bluetooth_rounded, size: 18),
                           label: const Text('Open Android Bluetooth Settings'),

@@ -3,6 +3,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 enum RiderType {
   solo('Solo Explorer'),
+  pillion('Pillion / Passenger'),
   packLead('Pack Lead'),
   sweep('Sweep / Tail'),
   commuter('Daily Commuter'),
@@ -11,6 +12,8 @@ enum RiderType {
 
   const RiderType(this.label);
   final String label;
+
+  bool get isPillion => this == RiderType.pillion;
 }
 
 class RiderProfile {
@@ -31,6 +34,12 @@ class RiderProfile {
   final String preferredIntercom;
 
   String get fullBikeName {
+    if (riderType.isPillion) {
+      final parts = [bikeMake.trim(), bikeModel.trim()]
+          .where((s) => s.isNotEmpty)
+          .toList();
+      return parts.isEmpty ? 'Pillion / Passenger' : parts.join(' ');
+    }
     final parts = [bikeMake.trim(), bikeModel.trim()]
         .where((s) => s.isNotEmpty)
         .toList();

@@ -388,6 +388,8 @@ class _AlongsideShellState extends State<AlongsideShell> {
         emergencyCardRepository: _emergencyCardRepo,
         activeGroup: _intercomVm.group,
         memberCount: _intercomVm.members.length,
+        useDemo: widget.config?.useDemo ?? false,
+        onShareInvite: _intercomVm.shareCurrentAlongside,
         onStartRide: () => setState(() => _isCockpitOpen = true),
         onOpenIntercom: () => setState(() => _selectedIndex = 1),
         onOpenMap: () => setState(() => _selectedIndex = 2),

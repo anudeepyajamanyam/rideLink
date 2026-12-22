@@ -74,14 +74,17 @@ class _RiderSetupScreenState extends State<RiderSetupScreen> {
   Widget build(BuildContext context) {
     final types = const [
       RiderType.solo,
+      RiderType.pillion,
       RiderType.packLead,
       RiderType.adventure,
     ];
     final labels = const {
       RiderType.solo: 'Solo',
+      RiderType.pillion: 'Pillion',
       RiderType.packLead: 'Group',
       RiderType.adventure: 'Touring',
     };
+    final isPillion = _profile.riderType.isPillion;
 
     return Scaffold(
       body: SafeArea(
@@ -134,34 +137,31 @@ class _RiderSetupScreenState extends State<RiderSetupScreen> {
                       ),
                     ),
                     const SizedBox(height: 8),
-                    Row(
+                    Wrap(
+                      spacing: 8,
+                      runSpacing: 8,
                       children: types.map((t) {
                         final selected = _profile.riderType == t;
-                        return Expanded(
-                          child: Padding(
-                            padding: const EdgeInsets.symmetric(horizontal: 4),
-                            child: ChoiceChip(
-                              label: Center(child: Text(labels[t] ?? t.label)),
-                              selected: selected,
-                              selectedColor: AlongsideTheme.brandOrange,
-                              labelStyle: TextStyle(
-                                color: selected
-                                    ? AlongsideTheme.white
-                                    : Theme.of(context).colorScheme.onSurface,
-                                fontWeight: FontWeight.w600,
-                              ),
-                              onSelected: (_) => setState(
-                                () => _profile = _profile.copyWith(riderType: t),
-                              ),
-                            ),
+                        return ChoiceChip(
+                          label: Text(labels[t] ?? t.label),
+                          selected: selected,
+                          selectedColor: AlongsideTheme.brandOrange,
+                          labelStyle: TextStyle(
+                            color: selected
+                                ? AlongsideTheme.white
+                                : Theme.of(context).colorScheme.onSurface,
+                            fontWeight: FontWeight.w600,
+                          ),
+                          onSelected: (_) => setState(
+                            () => _profile = _profile.copyWith(riderType: t),
                           ),
                         );
                       }).toList(),
                     ),
                     const SizedBox(height: 18),
-                    const Text(
-                      'Motorcycle',
-                      style: TextStyle(
+                    Text(
+                      isPillion ? 'Passenger Details (Optional)' : 'Motorcycle',
+                      style: const TextStyle(
                         fontSize: 13,
                         fontWeight: FontWeight.w600,
                         color: AlongsideTheme.slate,
@@ -178,7 +178,7 @@ class _RiderSetupScreenState extends State<RiderSetupScreen> {
                             color: AlongsideTheme.accentSoft,
                             borderRadius: BorderRadius.circular(12),
                           ),
-                          child: (_profile.bikeImageUrl ?? '').isNotEmpty
+                          child: (!isPillion && (_profile.bikeImageUrl ?? '').isNotEmpty)
                               ? ClipRRect(
                                   borderRadius: BorderRadius.circular(12),
                                   child: Image.network(
@@ -190,16 +190,22 @@ class _RiderSetupScreenState extends State<RiderSetupScreen> {
                                     ),
                                   ),
                                 )
-                              : const Icon(
-                                  Icons.two_wheeler_rounded,
+                              : Icon(
+                                  isPillion
+                                      ? Icons.airline_seat_recline_normal_rounded
+                                      : Icons.two_wheeler_rounded,
                                   color: AlongsideTheme.brandOrange,
                                 ),
                         ),
                         title: Text(
-                          _profile.fullBikeName,
+                          isPillion ? 'Pillion / Passenger' : _profile.fullBikeName,
                           style: const TextStyle(fontWeight: FontWeight.w700),
                         ),
-                        subtitle: const Text('Tap Edit to select make & model'),
+                        subtitle: Text(
+                          isPillion
+                              ? 'Join a rider\'s trip room to share intercom & live safety alerts.'
+                              : 'Tap Edit to select make & model',
+                        ),
                         trailing: OutlinedButton(
                           onPressed: _editBike,
                           child: const Text('Edit'),
