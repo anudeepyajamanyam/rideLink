@@ -139,4 +139,33 @@ void main() {
     expect(blr.sunsetTime, equals('18:01'));
     expect(del.sunsetTime, equals('17:20'));
   });
+
+  test('OpenMeteoWeatherService reports current rain accurately and DemoWeatherService labels Sample', () async {
+    final rainClient = MockClient((_) async => http.Response(
+          '{"current":{"temperature_2m":22,"precipitation":1.5},"daily":{"sunset":["2026-12-22T18:00"]}}',
+          200,
+        ));
+    final rain = await OpenMeteoWeatherService(client: rainClient)
+        .fetchRouteWeather(lat: 12.97, lng: 77.59);
+    expect(rain.rainWarning, equals('Rain at this location'));
+    expect(rain.rainWarning, isNot(contains('ahead')));
+
+    final missingPrecipClient = MockClient((_) async => http.Response(
+          '{"current":{"temperature_2m":22},"daily":{"sunset":["2026-12-22T18:00"]}}',
+          200,
+        ));
+    final unknownPrecip =
+        await OpenMeteoWeatherService(client: missingPrecipClient)
+            .fetchRouteWeather(lat: 13.00, lng: 77.60);
+    expect(unknownPrecip.rainWarning, equals('Precipitation unknown'));
+
+    final sample = await DemoWeatherService()
+        .fetchRouteWeather(lat: 12.97, lng: 77.59);
+    expect(sample.isSample, isTrue);
+    expect(sample.toBannerText(), startsWith('Sample ·'));
+    expect(
+      sample.copyWith(isStale: true).toBannerText(),
+      contains('Cached · may be outdated'),
+    );
+  });
 }

@@ -10,6 +10,7 @@ class RideWeatherSummary {
     required this.fetchedAt,
     this.isUnavailable = false,
     this.isStale = false,
+    this.isSample = false,
   });
 
   factory RideWeatherSummary.unavailable() => RideWeatherSummary(
@@ -27,6 +28,7 @@ class RideWeatherSummary {
         fetchedAt: fetchedAt,
         isUnavailable: isUnavailable,
         isStale: isStale ?? this.isStale,
+        isSample: isSample,
       );
 
   final double tempCelsius;
@@ -35,17 +37,19 @@ class RideWeatherSummary {
   final DateTime fetchedAt;
   final bool isUnavailable;
   final bool isStale;
+  final bool isSample;
 
   String toBannerText({double? remainingKm}) {
     if (isUnavailable) return 'Weather unavailable';
     final parts = <String>[
+      if (isSample) 'Sample',
       '${tempCelsius.round()}°C',
       ?rainWarning,
       if (sunsetTime.trim().isNotEmpty && remainingKm != null && remainingKm > 0)
         'Sunset $sunsetTime · ${remainingKm.round()} km to go'
       else if (sunsetTime.trim().isNotEmpty)
         'Sunset $sunsetTime',
-      if (isStale) 'Cached',
+      if (isStale) 'Cached · may be outdated',
     ];
     return parts.join(' · ');
   }
@@ -102,8 +106,8 @@ class OpenMeteoWeatherService implements WeatherService {
       if (rawTemp == null) {
         return existing?.copyWith(isStale: true) ?? RideWeatherSummary.unavailable();
       }
-      final precip =
-          (data['current']?['precipitation'] as num?)?.toDouble() ?? 0.0;
+      final rawPrecip =
+          (data['current']?['precipitation'] as num?)?.toDouble();
       final sunsetList = data['daily']?['sunset'] as List? ?? const [];
       var sunset = '';
       if (sunsetList.isNotEmpty) {
@@ -116,7 +120,9 @@ class OpenMeteoWeatherService implements WeatherService {
 
       final summary = RideWeatherSummary(
         tempCelsius: rawTemp,
-        rainWarning: precip > 0.2 ? 'Rain detected ahead' : null,
+        rainWarning: rawPrecip == null
+            ? 'Precipitation unknown'
+            : (rawPrecip > 0.2 ? 'Rain at this location' : null),
         sunsetTime: sunset,
         fetchedAt: DateTime.now(),
       );
@@ -139,6 +145,7 @@ class DemoWeatherService implements WeatherService {
       rainWarning: 'Rain in 40 min',
       sunsetTime: '18:12',
       fetchedAt: DateTime.now(),
+      isSample: true,
     );
   }
 }
