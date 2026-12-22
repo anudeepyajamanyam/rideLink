@@ -5,8 +5,8 @@ import 'package:flutter/material.dart';
 class AlongsideHeaderLogo extends StatelessWidget {
   const AlongsideHeaderLogo({
     super.key,
-    this.symbolHeight = 28,
-    this.fontSize = 20,
+    this.symbolHeight = 22,
+    this.fontSize = 17,
     this.showWordmark = true,
   });
 
@@ -65,8 +65,8 @@ class AlongsideLogo extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final symbolHeight = (size * 0.7).clamp(24.0, 44.0);
-    final fontSize = (size * 0.5).clamp(18.0, 30.0);
+    final symbolHeight = (size * 0.56).clamp(20.0, 32.0);
+    final fontSize = (size * 0.42).clamp(16.0, 24.0);
     return AlongsideHeaderLogo(
       symbolHeight: symbolHeight,
       fontSize: fontSize,

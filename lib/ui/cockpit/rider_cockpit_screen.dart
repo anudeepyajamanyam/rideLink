@@ -3,6 +3,7 @@ import 'package:flutter/services.dart';
 import '../../services/audio_router_service.dart';
 import '../../services/overpass_pitstop_service.dart';
 import '../../services/room_sync_service.dart';
+import '../core/theme.dart';
 import 'intercom_pairing_sheet.dart';
 import 'pitstop_picker_sheet.dart';
 import 'rider_map_widget.dart';
@@ -84,8 +85,32 @@ class _RiderCockpitScreenState extends State<RiderCockpitScreen> {
     );
   }
 
+  Future<void> _announceQuickAlert(String label, String spokenMessage) async {
+    HapticFeedback.mediumImpact();
+    await widget.roomSync.voiceAnnouncer.speak(spokenMessage);
+    if (!mounted) return;
+    ScaffoldMessenger.of(context)
+      ..hideCurrentSnackBar()
+      ..showSnackBar(
+        SnackBar(
+          content: Text('$label announced'),
+          duration: const Duration(milliseconds: 1600),
+        ),
+      );
+  }
+
   @override
   Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final isDark = theme.brightness == Brightness.dark;
+    final scaffoldBg = theme.scaffoldBackgroundColor;
+    final surface = theme.colorScheme.surface;
+    final onSurface = theme.colorScheme.onSurface;
+    final hairline =
+        isDark ? AlongsideTheme.hairlineDark : AlongsideTheme.hairlineLight;
+    final chipBg =
+        isDark ? AlongsideTheme.midnightElevated : AlongsideTheme.warmIvory;
+
     return ListenableBuilder(
       listenable: widget.roomSync,
       builder: (context, _) {
@@ -98,10 +123,10 @@ class _RiderCockpitScreenState extends State<RiderCockpitScreen> {
             audioRouter.audioMode == CockpitAudioMode.phoneSpeaker;
 
         return Scaffold(
-          backgroundColor: const Color(0xFF0A0D12),
+          backgroundColor: scaffoldBg,
           body: Column(
             children: [
-              // Center Map Canvas (Fills all remaining space cleanly) + Top Floating Bar
+              // Live Map Canvas + Glove-Friendly Floating Header
               Expanded(
                 child: Stack(
                   children: [
@@ -112,50 +137,213 @@ class _RiderCockpitScreenState extends State<RiderCockpitScreen> {
                         forceFallbackMap: widget.forceFallbackMap,
                       ),
                     ),
-                    // Top Floating Bar
                     SafeArea(
                       bottom: false,
                       child: Padding(
-                        padding: const EdgeInsets.fromLTRB(12, 8, 12, 0),
-                        child: Container(
-                          padding: const EdgeInsets.symmetric(
-                            horizontal: 10,
-                            vertical: 8,
-                          ),
-                          decoration: BoxDecoration(
-                            color: const Color(0xD9111827),
-                            borderRadius: BorderRadius.circular(999),
-                            border: Border.all(color: const Color(0xFF334155)),
-                          ),
-                          child: Row(
-                            children: [
-                              if (widget.onExitCockpit != null) ...[
-                                InkWell(
+                        padding: const EdgeInsets.fromLTRB(12, 10, 12, 0),
+                        child: Column(
+                          mainAxisSize: MainAxisSize.min,
+                          crossAxisAlignment: CrossAxisAlignment.stretch,
+                          children: [
+                            // Row 1: Glove-friendly Exit + Room Code + Riders Count
+                            Container(
+                              padding: const EdgeInsets.all(6),
+                              decoration: BoxDecoration(
+                                color: surface.withValues(alpha: 0.94),
+                                borderRadius: BorderRadius.circular(20),
+                                border: Border.all(color: hairline),
+                                boxShadow: AlongsideTheme.softShadow,
+                              ),
+                              child: Row(
+                                children: [
+                                  if (widget.onExitCockpit != null) ...[
+                                    Material(
+                                      color: chipBg,
+                                      borderRadius: BorderRadius.circular(14),
+                                      child: InkWell(
+                                        borderRadius: BorderRadius.circular(14),
+                                        onTap: widget.onExitCockpit,
+                                        child: Container(
+                                          constraints: const BoxConstraints(
+                                            minHeight: 44,
+                                            minWidth: 82,
+                                          ),
+                                          padding: const EdgeInsets.symmetric(
+                                            horizontal: 14,
+                                            vertical: 10,
+                                          ),
+                                          child: Row(
+                                            mainAxisSize: MainAxisSize.min,
+                                            mainAxisAlignment:
+                                                MainAxisAlignment.center,
+                                            children: [
+                                              Icon(
+                                                Icons.arrow_back_rounded,
+                                                size: 18,
+                                                color: onSurface,
+                                              ),
+                                              const SizedBox(width: 6),
+                                              Text(
+                                                'Exit',
+                                                style: TextStyle(
+                                                  color: onSurface,
+                                                  fontSize: 14,
+                                                  fontWeight: FontWeight.w800,
+                                                ),
+                                              ),
+                                            ],
+                                          ),
+                                        ),
+                                      ),
+                                    ),
+                                    const SizedBox(width: 8),
+                                  ],
+                                  Expanded(
+                                    child: Material(
+                                      color: chipBg,
+                                      borderRadius: BorderRadius.circular(14),
+                                      child: InkWell(
+                                        borderRadius: BorderRadius.circular(14),
+                                        onTap: () {
+                                          if (room != null) {
+                                            Clipboard.setData(
+                                              ClipboardData(text: room.code),
+                                            );
+                                            ScaffoldMessenger.of(context)
+                                                .showSnackBar(
+                                              SnackBar(
+                                                content: Text(
+                                                  'Room code ${room.code} copied!',
+                                                ),
+                                              ),
+                                            );
+                                          } else {
+                                            widget.onCreateOrJoinRoom?.call();
+                                          }
+                                        },
+                                        child: Container(
+                                          constraints: const BoxConstraints(
+                                            minHeight: 44,
+                                          ),
+                                          padding: const EdgeInsets.symmetric(
+                                            horizontal: 12,
+                                          ),
+                                          child: Row(
+                                            mainAxisAlignment:
+                                                MainAxisAlignment.center,
+                                            children: [
+                                              const Icon(
+                                                Icons.share_rounded,
+                                                size: 16,
+                                                color: AlongsideTheme.brandOrange,
+                                              ),
+                                              const SizedBox(width: 6),
+                                              Flexible(
+                                                child: Text(
+                                                  room?.code ?? 'Join Room',
+                                                  maxLines: 1,
+                                                  overflow: TextOverflow.ellipsis,
+                                                  style: TextStyle(
+                                                    color: onSurface,
+                                                    fontSize: 13.5,
+                                                    fontWeight: FontWeight.w800,
+                                                  ),
+                                                ),
+                                              ),
+                                            ],
+                                          ),
+                                        ),
+                                      ),
+                                    ),
+                                  ),
+                                  const SizedBox(width: 8),
+                                  Material(
+                                    color: chipBg,
+                                    borderRadius: BorderRadius.circular(14),
+                                    child: InkWell(
+                                      borderRadius: BorderRadius.circular(14),
+                                      onTap: _openRosterSheet,
+                                      child: Container(
+                                        constraints: const BoxConstraints(
+                                          minHeight: 44,
+                                          minWidth: 56,
+                                        ),
+                                        padding: const EdgeInsets.symmetric(
+                                          horizontal: 12,
+                                        ),
+                                        child: Row(
+                                          mainAxisSize: MainAxisSize.min,
+                                          children: [
+                                            const Icon(
+                                              Icons.groups_rounded,
+                                              size: 17,
+                                              color: Color(0xFF0284C7),
+                                            ),
+                                            const SizedBox(width: 5),
+                                            Text(
+                                              '${members.length}',
+                                              style: TextStyle(
+                                                color: onSurface,
+                                                fontSize: 13.5,
+                                                fontWeight: FontWeight.w800,
+                                              ),
+                                            ),
+                                          ],
+                                        ),
+                                      ),
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            ),
+                            const SizedBox(height: 8),
+                            // Row 2: Bluetooth Gear Pill (clean, never truncated)
+                            Align(
+                              alignment: Alignment.centerLeft,
+                              child: Material(
+                                color: savedGear != null
+                                    ? const Color(0xFF10B981)
+                                        .withValues(alpha: 0.16)
+                                    : surface.withValues(alpha: 0.94),
+                                borderRadius: BorderRadius.circular(999),
+                                child: InkWell(
                                   borderRadius: BorderRadius.circular(999),
-                                  onTap: widget.onExitCockpit,
+                                  onTap: _openPairingSheet,
                                   child: Container(
                                     padding: const EdgeInsets.symmetric(
-                                      horizontal: 10,
-                                      vertical: 6,
+                                      horizontal: 14,
+                                      vertical: 8,
                                     ),
                                     decoration: BoxDecoration(
-                                      color: const Color(0xFF1E293B),
                                       borderRadius: BorderRadius.circular(999),
+                                      border: Border.all(
+                                        color: savedGear != null
+                                            ? const Color(0xFF10B981)
+                                            : hairline,
+                                      ),
                                     ),
-                                    child: const Row(
+                                    child: Row(
                                       mainAxisSize: MainAxisSize.min,
                                       children: [
                                         Icon(
-                                          Icons.arrow_back_ios_new_rounded,
-                                          size: 13,
-                                          color: Colors.white,
+                                          savedGear != null
+                                              ? Icons.headset_mic_rounded
+                                              : Icons.add_rounded,
+                                          size: 16,
+                                          color: savedGear != null
+                                              ? const Color(0xFF10B981)
+                                              : AlongsideTheme.brandOrange,
                                         ),
-                                        SizedBox(width: 4),
+                                        const SizedBox(width: 6),
                                         Text(
-                                          'Exit',
+                                          savedGear != null
+                                              ? '${savedGear.name} • Connected'
+                                              : 'Connect Intercom',
                                           style: TextStyle(
-                                            color: Colors.white,
-                                            fontSize: 12,
+                                            color: savedGear != null
+                                                ? const Color(0xFF059669)
+                                                : onSurface,
+                                            fontSize: 12.5,
                                             fontWeight: FontWeight.w700,
                                           ),
                                         ),
@@ -163,136 +351,9 @@ class _RiderCockpitScreenState extends State<RiderCockpitScreen> {
                                     ),
                                   ),
                                 ),
-                                const SizedBox(width: 6),
-                              ],
-                              // Room Code / Share Pill
-                              InkWell(
-                                borderRadius: BorderRadius.circular(999),
-                                onTap: () {
-                                  if (room != null) {
-                                    Clipboard.setData(
-                                      ClipboardData(text: room.code),
-                                    );
-                                    ScaffoldMessenger.of(context).showSnackBar(
-                                      SnackBar(
-                                        content: Text(
-                                          'Room code ${room.code} copied!',
-                                        ),
-                                      ),
-                                    );
-                                  } else {
-                                    widget.onCreateOrJoinRoom?.call();
-                                  }
-                                },
-                                child: Container(
-                                  padding: const EdgeInsets.symmetric(
-                                    horizontal: 10,
-                                    vertical: 6,
-                                  ),
-                                  decoration: BoxDecoration(
-                                    color: const Color(0xFF1E293B),
-                                    borderRadius: BorderRadius.circular(999),
-                                  ),
-                                  child: Row(
-                                    mainAxisSize: MainAxisSize.min,
-                                    children: [
-                                      const Icon(
-                                        Icons.share_rounded,
-                                        size: 14,
-                                        color: Color(0xFFF97316),
-                                      ),
-                                      const SizedBox(width: 5),
-                                      Text(
-                                        room?.code ?? 'Join Room',
-                                        style: const TextStyle(
-                                          color: Colors.white,
-                                          fontSize: 12,
-                                          fontWeight: FontWeight.w800,
-                                        ),
-                                      ),
-                                    ],
-                                  ),
-                                ),
                               ),
-                              const SizedBox(width: 6),
-
-                              // Connected Riders Count Badge
-                              InkWell(
-                                borderRadius: BorderRadius.circular(999),
-                                onTap: _openRosterSheet,
-                                child: Container(
-                                  padding: const EdgeInsets.symmetric(
-                                    horizontal: 10,
-                                    vertical: 6,
-                                  ),
-                                  decoration: BoxDecoration(
-                                    color: const Color(0xFF1E293B),
-                                    borderRadius: BorderRadius.circular(999),
-                                  ),
-                                  child: Row(
-                                    mainAxisSize: MainAxisSize.min,
-                                    children: [
-                                      const Icon(
-                                        Icons.groups_rounded,
-                                        size: 15,
-                                        color: Color(0xFF38BDF8),
-                                      ),
-                                      const SizedBox(width: 4),
-                                      Text(
-                                        '${members.length}',
-                                        style: const TextStyle(
-                                          color: Colors.white,
-                                          fontSize: 12,
-                                          fontWeight: FontWeight.w800,
-                                        ),
-                                      ),
-                                    ],
-                                  ),
-                                ),
-                              ),
-                              const SizedBox(width: 6),
-
-                              // Conditional Bluetooth Gear Pill
-                              Expanded(
-                                child: InkWell(
-                                  borderRadius: BorderRadius.circular(999),
-                                  onTap: _openPairingSheet,
-                                  child: Container(
-                                    padding: const EdgeInsets.symmetric(
-                                      horizontal: 10,
-                                      vertical: 6,
-                                    ),
-                                    decoration: BoxDecoration(
-                                      color: savedGear != null
-                                          ? const Color(0x2610B981)
-                                          : const Color(0xFF1E293B),
-                                      borderRadius: BorderRadius.circular(999),
-                                      border: Border.all(
-                                        color: savedGear != null
-                                            ? const Color(0xFF10B981)
-                                            : const Color(0xFF475569),
-                                      ),
-                                    ),
-                                    child: Text(
-                                      savedGear != null
-                                          ? '🎧 ${savedGear.name} • Connected'
-                                          : '+ Connect Intercom',
-                                      maxLines: 1,
-                                      overflow: TextOverflow.ellipsis,
-                                      textAlign: TextAlign.center,
-                                      style: TextStyle(
-                                        color: savedGear != null
-                                            ? const Color(0xFF10B981)
-                                            : Colors.white,
-                                        fontSize: 11.5,
-                                        fontWeight: FontWeight.w800,
-                                      ),
-                                    ),
-                                  ),
-                                ),
-                              ),
-                            ],
-                          ),
+                            ),
+                          ],
                         ),
                       ),
                     ),
@@ -300,26 +361,27 @@ class _RiderCockpitScreenState extends State<RiderCockpitScreen> {
                 ),
               ),
 
-              // Bottom Cockpit Dock (Natural height, zero overlap)
+              // Bottom Cockpit Dock (theme-matched, spacious 2x3 quick alerts)
               Container(
                 width: double.infinity,
-                decoration: const BoxDecoration(
-                  color: Color(0xFF131822),
-                  border: Border(
-                    top: BorderSide(color: Color(0xFF273244)),
-                  ),
+                decoration: BoxDecoration(
+                  color: surface,
+                  border: Border(top: BorderSide(color: hairline)),
+                  boxShadow: AlongsideTheme.softShadow,
                 ),
-                padding: const EdgeInsets.fromLTRB(16, 14, 16, 16),
-                child: Column(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
+                padding: const EdgeInsets.fromLTRB(14, 12, 14, 16),
+                child: SafeArea(
+                  top: false,
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
                       // Voice Control Row: Open Mic Live/Muted + Audio Route Pill
                       Row(
                         children: [
                           Expanded(
                             flex: 3,
                             child: SizedBox(
-                              height: 58,
+                              height: 54,
                               child: FilledButton.icon(
                                 onPressed: () {
                                   HapticFeedback.mediumImpact();
@@ -328,22 +390,24 @@ class _RiderCockpitScreenState extends State<RiderCockpitScreen> {
                                 style: FilledButton.styleFrom(
                                   backgroundColor: isMicLive
                                       ? const Color(0xFF10B981)
-                                      : const Color(0xFF334155),
+                                      : (isDark
+                                          ? const Color(0xFF334155)
+                                          : const Color(0xFF475569)),
                                   shape: RoundedRectangleBorder(
-                                    borderRadius: BorderRadius.circular(18),
+                                    borderRadius: BorderRadius.circular(16),
                                   ),
                                 ),
                                 icon: Icon(
                                   isMicLive
                                       ? Icons.mic_rounded
                                       : Icons.mic_off_rounded,
-                                  size: 26,
+                                  size: 23,
                                   color: Colors.white,
                                 ),
                                 label: Text(
-                                  isMicLive ? 'MIC LIVE (VOX)' : 'MIC MUTED',
+                                  isMicLive ? 'MIC LIVE' : 'MIC MUTED',
                                   style: const TextStyle(
-                                    fontSize: 15,
+                                    fontSize: 14.5,
                                     fontWeight: FontWeight.w900,
                                     letterSpacing: 0.4,
                                     color: Colors.white,
@@ -356,38 +420,39 @@ class _RiderCockpitScreenState extends State<RiderCockpitScreen> {
                           Expanded(
                             flex: 2,
                             child: SizedBox(
-                              height: 58,
+                              height: 54,
                               child: OutlinedButton.icon(
                                 onPressed: () {
                                   HapticFeedback.selectionClick();
                                   widget.roomSync.toggleAudioRoute();
                                 },
                                 style: OutlinedButton.styleFrom(
-                                  backgroundColor: const Color(0xFF1E293B),
+                                  backgroundColor: chipBg,
                                   side: BorderSide(
                                     color: isSpeakerMode
                                         ? const Color(0xFFF59E0B)
-                                        : const Color(0xFF38BDF8),
+                                        : const Color(0xFF0284C7),
+                                    width: 1.4,
                                   ),
                                   shape: RoundedRectangleBorder(
-                                    borderRadius: BorderRadius.circular(18),
+                                    borderRadius: BorderRadius.circular(16),
                                   ),
                                 ),
                                 icon: Icon(
                                   isSpeakerMode
                                       ? Icons.volume_up_rounded
                                       : Icons.headset_mic_rounded,
-                                  size: 20,
+                                  size: 19,
                                   color: isSpeakerMode
                                       ? const Color(0xFFF59E0B)
-                                      : const Color(0xFF38BDF8),
+                                      : const Color(0xFF0284C7),
                                 ),
                                 label: Text(
                                   isSpeakerMode ? 'Speaker' : 'Headset',
                                   maxLines: 1,
                                   overflow: TextOverflow.ellipsis,
-                                  style: const TextStyle(
-                                    color: Colors.white,
+                                  style: TextStyle(
+                                    color: onSurface,
                                     fontSize: 13,
                                     fontWeight: FontWeight.w800,
                                   ),
@@ -398,8 +463,8 @@ class _RiderCockpitScreenState extends State<RiderCockpitScreen> {
                         ],
                       ),
 
-                      // 3 Oversized Alert Tiles (min height 68px)
-                      const SizedBox(height: 12),
+                      const SizedBox(height: 10),
+                      // Row 1 of Quick Alerts
                       Row(
                         children: [
                           Expanded(
@@ -413,7 +478,7 @@ class _RiderCockpitScreenState extends State<RiderCockpitScreen> {
                               },
                             ),
                           ),
-                          const SizedBox(width: 10),
+                          const SizedBox(width: 8),
                           Expanded(
                             child: _CockpitAlertTile(
                               label: 'Fuel Stop',
@@ -425,7 +490,7 @@ class _RiderCockpitScreenState extends State<RiderCockpitScreen> {
                               },
                             ),
                           ),
-                          const SizedBox(width: 10),
+                          const SizedBox(width: 8),
                           Expanded(
                             child: _CockpitAlertTile(
                               label: 'Pit Stop',
@@ -439,9 +504,51 @@ class _RiderCockpitScreenState extends State<RiderCockpitScreen> {
                           ),
                         ],
                       ),
+                      const SizedBox(height: 8),
+                      // Row 2 of Quick Alerts
+                      Row(
+                        children: [
+                          Expanded(
+                            child: _CockpitAlertTile(
+                              label: 'Slow Down',
+                              icon: Icons.speed_rounded,
+                              color: const Color(0xFFF97316),
+                              onTap: () => _announceQuickAlert(
+                                'Slow Down',
+                                'Slow down ahead. Keep safe distance.',
+                              ),
+                            ),
+                          ),
+                          const SizedBox(width: 8),
+                          Expanded(
+                            child: _CockpitAlertTile(
+                              label: 'Police Ahead',
+                              icon: Icons.local_police_rounded,
+                              color: const Color(0xFF6366F1),
+                              onTap: () => _announceQuickAlert(
+                                'Police Ahead',
+                                'Heads up, police checkpoint ahead.',
+                              ),
+                            ),
+                          ),
+                          const SizedBox(width: 8),
+                          Expanded(
+                            child: _CockpitAlertTile(
+                              label: 'Need Help',
+                              icon: Icons.warning_amber_rounded,
+                              color: const Color(0xFFEF4444),
+                              onTap: () => _announceQuickAlert(
+                                'Need Help',
+                                'Breakdown or issue reported. Please regroup.',
+                              ),
+                            ),
+                          ),
+                        ],
+                      ),
                     ],
                   ),
                 ),
+              ),
             ],
           ),
         );
@@ -465,31 +572,33 @@ class _CockpitAlertTile extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final onSurface = Theme.of(context).colorScheme.onSurface;
     return Material(
-      color: color.withValues(alpha: 0.16),
-      borderRadius: BorderRadius.circular(18),
+      color: color.withValues(alpha: 0.14),
+      borderRadius: BorderRadius.circular(16),
       child: InkWell(
-        borderRadius: BorderRadius.circular(18),
+        borderRadius: BorderRadius.circular(16),
         onTap: onTap,
         child: Container(
-          constraints: const BoxConstraints(minHeight: 68),
-          padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 10),
+          constraints: const BoxConstraints(minHeight: 60),
+          padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 8),
           decoration: BoxDecoration(
-            borderRadius: BorderRadius.circular(18),
-            border: Border.all(color: color.withValues(alpha: 0.7), width: 1.4),
+            borderRadius: BorderRadius.circular(16),
+            border: Border.all(color: color.withValues(alpha: 0.55), width: 1.2),
           ),
           child: Column(
             mainAxisAlignment: MainAxisAlignment.center,
             children: [
-              Icon(icon, color: color, size: 24),
-              const SizedBox(height: 4),
+              Icon(icon, color: color, size: 22),
+              const SizedBox(height: 3),
               Text(
                 label,
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,
-                style: const TextStyle(
-                  color: Colors.white,
-                  fontSize: 13,
+                textAlign: TextAlign.center,
+                style: TextStyle(
+                  color: onSurface,
+                  fontSize: 11.5,
                   fontWeight: FontWeight.w800,
                 ),
               ),

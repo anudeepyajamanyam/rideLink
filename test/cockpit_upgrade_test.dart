@@ -104,7 +104,7 @@ void main() {
       );
       await tester.pump();
 
-      expect(find.text('+ Connect Intercom'), findsOneWidget);
+      expect(find.text('Connect Intercom'), findsOneWidget);
       expect(find.text('© OpenStreetMap contributors'), findsOneWidget);
       expect(find.byIcon(Icons.my_location), findsOneWidget);
       expect(find.text('All Good'), findsOneWidget);
@@ -121,7 +121,7 @@ void main() {
         );
       });
       await tester.pump();
-      expect(find.text('🎧 Sena 50S • Connected'), findsOneWidget);
+      expect(find.text('Sena 50S • Connected'), findsOneWidget);
 
       await tester.pumpWidget(const SizedBox.shrink());
       roomSync.dispose();

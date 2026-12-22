@@ -1,6 +1,7 @@
 import 'dart:convert';
 import 'package:http/http.dart' as http;
 import 'package:latlong2/latlong.dart';
+import '../../services/overpass_pitstop_service.dart';
 import 'quota_logger.dart';
 
 enum PoiCategory {
@@ -44,10 +45,13 @@ class CachedOverpassPoiService implements PoiService {
   CachedOverpassPoiService({
     required this.cacheBaseUrl,
     http.Client? client,
-  }) : _client = client ?? http.Client();
+    OverpassPitstopService? directOverpassFallback,
+  })  : _client = client ?? http.Client(),
+        _directFallback = directOverpassFallback ?? OverpassPitstopService(client: client);
 
   final String cacheBaseUrl;
   final http.Client _client;
+  final OverpassPitstopService _directFallback;
   final Map<String, List<RidePoi>> _memoryCache = {};
 
   @override
@@ -59,6 +63,43 @@ class CachedOverpassPoiService implements PoiService {
         '${center.latitude.toStringAsFixed(2)}_${center.longitude.toStringAsFixed(2)}';
     final cached = _memoryCache[key];
     if (cached != null) return cached;
+
+    if (cacheBaseUrl.trim().isEmpty) {
+      final results = await Future.wait([
+        _directFallback.fetchNearestFuelStops(
+          lat: center.latitude,
+          lon: center.longitude,
+          limit: 12,
+        ),
+        _directFallback.fetchNearestPitStops(
+          lat: center.latitude,
+          lon: center.longitude,
+          limit: 12,
+        ),
+      ]);
+      final merged = <RidePoi>[
+        for (final p in results[0])
+          RidePoi(
+            id: p.id,
+            name: p.name,
+            category: PoiCategory.fuel,
+            location: LatLng(p.lat, p.lon),
+            isWellLitSafeStop: true,
+          ),
+        for (final p in results[1])
+          RidePoi(
+            id: p.id,
+            name: p.name,
+            category: PoiCategory.food,
+            location: LatLng(p.lat, p.lon),
+            isWellLitSafeStop: false,
+          ),
+      ];
+      if (merged.isNotEmpty) {
+        _memoryCache[key] = merged;
+      }
+      return merged;
+    }
 
     if (QuotaLogger.instance.isNearLimit('overpassCache')) {
       return const [];

@@ -1,10 +1,12 @@
 import 'dart:async';
+import 'dart:math' as math;
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:latlong2/latlong.dart' as ll;
 import 'package:maplibre_gl/maplibre_gl.dart' as ml;
 import 'package:share_plus/share_plus.dart';
+import 'package:url_launcher/url_launcher.dart';
 import '../../../../data/services/poi_service.dart';
 import '../../../../domain/models/ride_pin.dart';
 import '../../../core/motion_widgets.dart';
@@ -28,8 +30,17 @@ class TrackingView extends StatefulWidget {
 }
 
 class _TrackingViewState extends State<TrackingView> {
+  static const _ridersSourceId = 'riders-source';
+  static const _poisSourceId = 'pois-source';
+  static const _routeSourceId = 'route-source';
+  static const _pinsSourceId = 'pins-source';
+
   ml.MapLibreMapController? _mlController;
   bool _mapStyleLoaded = false;
+  bool _styleLoadTimedOut = false;
+  int _styleRetryToken = 0;
+  String? _lastStyleUrl;
+  Timer? _styleLoadTimer;
 
   // Hold-to-SOS state (prevents accidental single-tap SOS)
   Timer? _sosHoldTimer;
@@ -46,16 +57,49 @@ class _TrackingViewState extends State<TrackingView> {
     return isMobile && !isTestBinding;
   }
 
+  void _startStyleLoadTimer() {
+    _styleLoadTimer?.cancel();
+    _styleLoadTimedOut = false;
+    _styleLoadTimer = Timer(const Duration(seconds: 10), () {
+      if (mounted && !_mapStyleLoaded) {
+        setState(() => _styleLoadTimedOut = true);
+      }
+    });
+  }
+
+  void _retryMapStyle() {
+    setState(() {
+      _mapStyleLoaded = false;
+      _styleLoadTimedOut = false;
+      _styleRetryToken++;
+      _mlController = null;
+    });
+    _startStyleLoadTimer();
+  }
+
+  void _onVmChanged() {
+    if (_mapStyleLoaded) {
+      _updateGeoJsonSources(widget.viewModel);
+    }
+  }
+
   @override
   void initState() {
     super.initState();
+    _lastStyleUrl = widget.viewModel.mapStyleUrl;
+    widget.viewModel.addListener(_onVmChanged);
     widget.viewModel.onCrashCountdownRequested = _showCrashCountdown;
     widget.viewModel.onLocationUpdated = (target) => _recenterMap(target);
+    if (_supportsNativeMapLibre) {
+      _startStyleLoadTimer();
+    }
   }
 
   @override
   void dispose() {
+    _styleLoadTimer?.cancel();
     _sosHoldTimer?.cancel();
+    widget.viewModel.removeListener(_onVmChanged);
     widget.viewModel.onCrashCountdownRequested = null;
     widget.viewModel.onLocationUpdated = null;
     super.dispose();
@@ -116,74 +160,380 @@ class _TrackingViewState extends State<TrackingView> {
     });
   }
 
-  Future<void> _syncMapLibreOverlays(TrackingViewModel vm) async {
-    final ctrl = _mlController;
-    if (ctrl == null) return;
-    try {
-      await ctrl.clearLines();
-      await ctrl.clearCircles();
+  Map<String, dynamic> _buildRidersGeoJson(TrackingViewModel vm) {
+    final features = vm.members.map((rider) {
+      return <String, dynamic>{
+        'type': 'Feature',
+        'geometry': <String, dynamic>{
+          'type': 'Point',
+          'coordinates': [rider.lng, rider.lat],
+        },
+        'properties': <String, dynamic>{
+          'kind': 'rider',
+          'id': rider.uid,
+          'name': rider.displayName,
+          'isCurrentUser': rider.isCurrentUser,
+          'speed': rider.speedKmh,
+          'heading': rider.heading,
+          'updatedAt': (rider.updatedAt ?? DateTime.now()).toIso8601String(),
+        },
+      };
+    }).toList();
+    return <String, dynamic>{
+      'type': 'FeatureCollection',
+      'features': features,
+    };
+  }
 
-      final route = vm.activeRoute;
-      if (route != null && route.points.length >= 2) {
-        await ctrl.addLine(
-          ml.LineOptions(
-            geometry: route.points
-                .map((p) => ml.LatLng(p.latitude, p.longitude))
+  Map<String, dynamic> _buildPoisGeoJson(TrackingViewModel vm) {
+    if (!vm.showStopsOverlay) {
+      return const <String, dynamic>{
+        'type': 'FeatureCollection',
+        'features': <dynamic>[],
+      };
+    }
+    final origin = vm.centerPoint;
+    final dist = const ll.Distance();
+    final features = vm.nearbyPois.map((poi) {
+      final type = switch (poi.category) {
+        PoiCategory.fuel => 'fuel',
+        PoiCategory.hospital => 'hospital',
+        PoiCategory.mechanic => 'mechanic',
+        PoiCategory.food => 'food',
+        _ => 'other',
+      };
+      final km = dist.as(
+        ll.LengthUnit.Kilometer,
+        origin,
+        poi.location,
+      );
+      return <String, dynamic>{
+        'type': 'Feature',
+        'geometry': <String, dynamic>{
+          'type': 'Point',
+          'coordinates': [poi.location.longitude, poi.location.latitude],
+        },
+        'properties': <String, dynamic>{
+          'kind': 'poi',
+          'id': poi.id,
+          'name': poi.name,
+          'type': type,
+          'lat': poi.location.latitude,
+          'lng': poi.location.longitude,
+          'distanceKm': double.parse(km.toStringAsFixed(1)),
+        },
+      };
+    }).toList();
+    return <String, dynamic>{
+      'type': 'FeatureCollection',
+      'features': features,
+    };
+  }
+
+  Map<String, dynamic> _buildRouteGeoJson(TrackingViewModel vm) {
+    final route = vm.activeRoute;
+    if (route == null || route.points.length < 2) {
+      return const <String, dynamic>{
+        'type': 'FeatureCollection',
+        'features': <dynamic>[],
+      };
+    }
+    return <String, dynamic>{
+      'type': 'FeatureCollection',
+      'features': [
+        <String, dynamic>{
+          'type': 'Feature',
+          'geometry': <String, dynamic>{
+            'type': 'LineString',
+            'coordinates': route.points
+                .map((p) => [p.longitude, p.latitude])
                 .toList(),
-            lineColor: '#D94A16',
-            lineWidth: 4.5,
-            lineOpacity: 0.85,
-          ),
-        );
-      }
+          },
+          'properties': <String, dynamic>{},
+        },
+      ],
+    };
+  }
 
-      for (final rider in vm.members) {
-        await ctrl.addCircle(
-          ml.CircleOptions(
-            geometry: ml.LatLng(rider.lat, rider.lng),
-            circleRadius: rider.isCurrentUser ? 9 : 7,
-            circleColor: rider.isCurrentUser ? '#D94A16' : '#17181C',
-            circleStrokeWidth: 2.5,
-            circleStrokeColor: '#FFFFFF',
-          ),
-        );
-      }
+  Map<String, dynamic> _buildPinsGeoJson(TrackingViewModel vm) {
+    final features = vm.pins.map((pin) {
+      return <String, dynamic>{
+        'type': 'Feature',
+        'geometry': <String, dynamic>{
+          'type': 'Point',
+          'coordinates': [pin.lng, pin.lat],
+        },
+        'properties': <String, dynamic>{
+          'id': pin.id,
+          'label': pin.label,
+          'isSos': pin.type == RidePinType.sos,
+        },
+      };
+    }).toList();
+    return <String, dynamic>{
+      'type': 'FeatureCollection',
+      'features': features,
+    };
+  }
 
-      for (final pin in vm.pins) {
-        await ctrl.addCircle(
-          ml.CircleOptions(
-            geometry: ml.LatLng(pin.lat, pin.lng),
-            circleRadius: 7,
-            circleColor: pin.type == RidePinType.sos ? '#D92638' : '#0E8A5E',
-            circleStrokeWidth: 2,
-            circleStrokeColor: '#FFFFFF',
-          ),
-        );
-      }
+  Future<void> _initGeoJsonLayers(
+    ml.MapLibreMapController ctrl,
+    TrackingViewModel vm,
+  ) async {
+    try {
+      await ctrl.addGeoJsonSource(_routeSourceId, _buildRouteGeoJson(vm));
+      await ctrl.addLineLayer(
+        _routeSourceId,
+        'route-line-layer',
+        const ml.LineLayerProperties(
+          lineColor: '#D94A16',
+          lineWidth: 4.5,
+          lineOpacity: 0.85,
+        ),
+      );
 
-      if (vm.showStopsOverlay) {
-        for (final poi in vm.nearbyPois) {
-          final color = switch (poi.category) {
-            PoiCategory.fuel => '#F59E0B',
-            PoiCategory.hospital => '#EF4444',
-            PoiCategory.mechanic => '#8B5CF6',
-            _ => '#06B6D4',
-          };
-          await ctrl.addCircle(
-            ml.CircleOptions(
-              geometry: ml.LatLng(
-                poi.location.latitude,
-                poi.location.longitude,
-              ),
-              circleRadius: 6,
-              circleColor: color,
-              circleStrokeWidth: 1.5,
-              circleStrokeColor: '#FFFFFF',
-            ),
-          );
-        }
-      }
+      await ctrl.addGeoJsonSource(
+        _poisSourceId,
+        _buildPoisGeoJson(vm),
+        promoteId: 'id',
+      );
+      await ctrl.addCircleLayer(
+        _poisSourceId,
+        'pois-cluster-layer',
+        const ml.CircleLayerProperties(
+          circleColor: '#F59E0B',
+          circleRadius: 15.0,
+          circleStrokeWidth: 2.0,
+          circleStrokeColor: '#FFFFFF',
+        ),
+        filter: ['has', 'point_count'],
+      );
+      await ctrl.addSymbolLayer(
+        _poisSourceId,
+        'pois-cluster-count-layer',
+        const ml.SymbolLayerProperties(
+          textField: ['get', 'point_count_abbreviated'],
+          textSize: 12.0,
+          textColor: '#FFFFFF',
+          textAllowOverlap: true,
+        ),
+        filter: ['has', 'point_count'],
+      );
+      await ctrl.addCircleLayer(
+        _poisSourceId,
+        'pois-circle-layer',
+        const ml.CircleLayerProperties(
+          circleRadius: 7.5,
+          circleStrokeWidth: 1.8,
+          circleStrokeColor: '#FFFFFF',
+          circleColor: [
+            'match',
+            ['get', 'type'],
+            'fuel', '#F59E0B',
+            'hospital', '#EF4444',
+            'mechanic', '#8B5CF6',
+            'food', '#06B6D4',
+            '#64748B',
+          ],
+        ),
+        filter: [
+          '!',
+          ['has', 'point_count'],
+        ],
+      );
+
+      await ctrl.addGeoJsonSource(_pinsSourceId, _buildPinsGeoJson(vm));
+      await ctrl.addCircleLayer(
+        _pinsSourceId,
+        'pins-circle-layer',
+        const ml.CircleLayerProperties(
+          circleRadius: 7.0,
+          circleStrokeWidth: 2.0,
+          circleStrokeColor: '#FFFFFF',
+          circleColor: [
+            'case',
+            ['get', 'isSos'],
+            '#D92638',
+            '#0E8A5E',
+          ],
+        ),
+      );
+
+      await ctrl.addGeoJsonSource(
+        _ridersSourceId,
+        _buildRidersGeoJson(vm),
+        promoteId: 'id',
+      );
+      await ctrl.addCircleLayer(
+        _ridersSourceId,
+        'riders-circle-layer',
+        const ml.CircleLayerProperties(
+          circleRadius: [
+            'case',
+            ['get', 'isCurrentUser'],
+            9.5,
+            7.5,
+          ],
+          circleColor: [
+            'case',
+            ['get', 'isCurrentUser'],
+            '#D94A16',
+            '#17181C',
+          ],
+          circleStrokeWidth: 2.5,
+          circleStrokeColor: '#FFFFFF',
+        ),
+      );
+      await ctrl.addSymbolLayer(
+        _ridersSourceId,
+        'riders-label-layer',
+        const ml.SymbolLayerProperties(
+          textField: ['get', 'name'],
+          textSize: 11.5,
+          textOffset: [0, 1.4],
+          textAnchor: 'top',
+          textColor: '#111827',
+          textHaloColor: '#FFFFFF',
+          textHaloWidth: 1.5,
+          textAllowOverlap: true,
+        ),
+      );
     } catch (_) {}
+  }
+
+  Future<void> _updateGeoJsonSources(TrackingViewModel vm) async {
+    final ctrl = _mlController;
+    if (ctrl == null || !_mapStyleLoaded) return;
+    try {
+      await ctrl.setGeoJsonSource(_routeSourceId, _buildRouteGeoJson(vm));
+      await ctrl.setGeoJsonSource(_pinsSourceId, _buildPinsGeoJson(vm));
+      await ctrl.setGeoJsonSource(_poisSourceId, _buildPoisGeoJson(vm));
+      await ctrl.setGeoJsonSource(_ridersSourceId, _buildRidersGeoJson(vm));
+    } catch (_) {}
+  }
+
+  Future<void> _handleFeatureTap(
+    dynamic featureId,
+    math.Point<double> point,
+    ml.LatLng coords,
+    String layerId,
+  ) async {
+    final vm = widget.viewModel;
+    final idStr = featureId?.toString();
+    if (layerId == 'pois-circle-layer' && idStr != null) {
+      final poi = vm.nearbyPois.where((p) => p.id == idStr).firstOrNull;
+      if (poi != null) {
+        final km = const ll.Distance().as(
+          ll.LengthUnit.Kilometer,
+          vm.centerPoint,
+          poi.location,
+        );
+        await _showPoiSheet(poi, km);
+      }
+    } else if ((layerId == 'riders-circle-layer' ||
+            layerId == 'riders-label-layer') &&
+        idStr != null) {
+      final rider = vm.members.where((m) => m.uid == idStr).firstOrNull;
+      if (rider != null) {
+        await _showRiderSheet(rider);
+      }
+    }
+  }
+
+  Future<void> _showPoiSheet(RidePoi poi, double distanceKm) async {
+    await showModalBottomSheet<void>(
+      context: context,
+      backgroundColor: AlongsideTheme.cardDark,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
+      ),
+      builder: (ctx) => SafeArea(
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(20, 16, 20, 20),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(
+                poi.name,
+                style: const TextStyle(
+                  fontSize: 18,
+                  fontWeight: FontWeight.w800,
+                ),
+              ),
+              const SizedBox(height: 4),
+              Text(
+                '${poi.category.label} · ${distanceKm.toStringAsFixed(1)} km away',
+                style: const TextStyle(
+                  fontSize: 13,
+                  color: AlongsideTheme.textSecondary,
+                ),
+              ),
+              const SizedBox(height: 16),
+              SizedBox(
+                width: double.infinity,
+                child: FilledButton.icon(
+                  onPressed: () async {
+                    final lat = poi.location.latitude;
+                    final lng = poi.location.longitude;
+                    final navUri = Uri.parse('google.navigation:q=$lat,$lng');
+                    final geoUri = Uri.parse('geo:$lat,$lng?q=$lat,$lng');
+                    if (await canLaunchUrl(navUri)) {
+                      await launchUrl(navUri);
+                    } else {
+                      await launchUrl(geoUri);
+                    }
+                    if (ctx.mounted) Navigator.pop(ctx);
+                  },
+                  icon: const Icon(Icons.navigation_rounded),
+                  label: const Text('Navigate'),
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
+  Future<void> _showRiderSheet(dynamic rider) async {
+    final updatedAt = rider.updatedAt as DateTime?;
+    final updatedText = updatedAt == null
+        ? 'No timestamp yet'
+        : '${updatedAt.hour.toString().padLeft(2, '0')}:${updatedAt.minute.toString().padLeft(2, '0')}';
+    await showModalBottomSheet<void>(
+      context: context,
+      backgroundColor: AlongsideTheme.cardDark,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
+      ),
+      builder: (_) => SafeArea(
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(20, 16, 20, 20),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(
+                rider.displayName as String,
+                style: const TextStyle(
+                  fontSize: 18,
+                  fontWeight: FontWeight.w800,
+                ),
+              ),
+              const SizedBox(height: 6),
+              Text(
+                'Speed: ${(rider.speedKmh as double).round()} km/h · Updated: $updatedText',
+                style: const TextStyle(
+                  fontSize: 13,
+                  color: AlongsideTheme.textSecondary,
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
   }
 
   Future<void> _recenterMap(ll.LatLng center) async {
@@ -204,6 +554,10 @@ class _TrackingViewState extends State<TrackingView> {
       (
         name: 'OpenFreeMap Liberty (Daylight)',
         url: 'https://tiles.openfreemap.org/styles/liberty',
+      ),
+      (
+        name: 'OpenFreeMap Dark (Night)',
+        url: 'https://tiles.openfreemap.org/styles/dark',
       ),
       (
         name: 'OpenFreeMap Bright (Crisp)',
@@ -389,6 +743,16 @@ class _TrackingViewState extends State<TrackingView> {
         final vm = widget.viewModel;
         final center = vm.centerPoint;
         final route = vm.activeRoute;
+        if (_lastStyleUrl != vm.mapStyleUrl) {
+          _lastStyleUrl = vm.mapStyleUrl;
+          _mapStyleLoaded = false;
+          _styleLoadTimedOut = false;
+          if (_supportsNativeMapLibre) {
+            WidgetsBinding.instance.addPostFrameCallback((_) {
+              if (mounted) _startStyleLoadTimer();
+            });
+          }
+        }
 
         return Scaffold(
           body: Stack(
@@ -396,7 +760,7 @@ class _TrackingViewState extends State<TrackingView> {
               // MapLibre GL + OpenFreeMap vector tiles (with clean fallback in tests/desktop)
               if (_supportsNativeMapLibre)
                 ml.MapLibreMap(
-                  key: ValueKey(vm.mapStyleUrl),
+                  key: ValueKey('${vm.mapStyleUrl}-$_styleRetryToken'),
                   styleString: vm.mapStyleUrl,
                   initialCameraPosition: ml.CameraPosition(
                     target: ml.LatLng(center.latitude, center.longitude),
@@ -407,10 +771,20 @@ class _TrackingViewState extends State<TrackingView> {
                       ml.MyLocationTrackingMode.tracking,
                   onMapCreated: (ctrl) {
                     _mlController = ctrl;
+                    ctrl.onFeatureTapped.add(_handleFeatureTap);
                   },
                   onStyleLoadedCallback: () {
-                    if (mounted) setState(() => _mapStyleLoaded = true);
-                    _syncMapLibreOverlays(vm);
+                    _styleLoadTimer?.cancel();
+                    if (mounted) {
+                      setState(() {
+                        _mapStyleLoaded = true;
+                        _styleLoadTimedOut = false;
+                      });
+                    }
+                    final ctrl = _mlController;
+                    if (ctrl != null) {
+                      _initGeoJsonLayers(ctrl, vm);
+                    }
                     _recenterMap(vm.centerPoint);
                   },
                 )
@@ -426,44 +800,59 @@ class _TrackingViewState extends State<TrackingView> {
               if (_supportsNativeMapLibre && !_mapStyleLoaded)
                 Positioned.fill(
                   child: IgnorePointer(
+                    ignoring: !_styleLoadTimedOut,
                     child: Center(
                       child: Container(
                         margin: const EdgeInsets.symmetric(horizontal: 28),
                         padding: const EdgeInsets.symmetric(
                           horizontal: 18,
-                          vertical: 14,
+                          vertical: 16,
                         ),
                         decoration: BoxDecoration(
-                          color: AlongsideTheme.cardDark.withValues(alpha: 0.94),
+                          color: AlongsideTheme.cardDark.withValues(alpha: 0.96),
                           borderRadius: BorderRadius.circular(18),
                           boxShadow: AlongsideTheme.softShadow,
                         ),
-                        child: const Column(
+                        child: Column(
                           mainAxisSize: MainAxisSize.min,
                           children: [
                             Icon(
-                              Icons.map_outlined,
+                              _styleLoadTimedOut
+                                  ? Icons.cloud_off_rounded
+                                  : Icons.map_outlined,
                               size: 28,
                               color: AlongsideTheme.accentAmber,
                             ),
-                            SizedBox(height: 8),
+                            const SizedBox(height: 8),
                             Text(
-                              'Loading map tiles…',
-                              style: TextStyle(
+                              _styleLoadTimedOut
+                                  ? 'Map tiles unavailable'
+                                  : 'Loading map tiles…',
+                              style: const TextStyle(
                                 fontSize: 13.5,
                                 fontWeight: FontWeight.w700,
                                 color: AlongsideTheme.textPrimary,
                               ),
                             ),
-                            SizedBox(height: 4),
+                            const SizedBox(height: 4),
                             Text(
-                              'If blank, check internet or use Offline Maps.',
+                              _styleLoadTimedOut
+                                  ? 'Check your connection or use Offline Maps.'
+                                  : 'Fetching OpenFreeMap vector tiles…',
                               textAlign: TextAlign.center,
-                              style: TextStyle(
+                              style: const TextStyle(
                                 fontSize: 11.5,
                                 color: AlongsideTheme.textSecondary,
                               ),
                             ),
+                            if (_styleLoadTimedOut) ...[
+                              const SizedBox(height: 12),
+                              FilledButton.icon(
+                                onPressed: _retryMapStyle,
+                                icon: const Icon(Icons.refresh_rounded, size: 18),
+                                label: const Text('Retry'),
+                              ),
+                            ],
                           ],
                         ),
                       ),

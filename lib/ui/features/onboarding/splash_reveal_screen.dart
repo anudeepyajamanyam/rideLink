@@ -78,19 +78,19 @@ class _SplashRevealScreenState extends State<SplashRevealScreen>
                 mainAxisSize: MainAxisSize.min,
                 children: [
                   SizedBox(
-                    width: 168,
-                    height: 168,
+                    width: 132,
+                    height: 132,
                     child: CustomPaint(
                       painter: _AlongsideSymbolPainter(seconds: t),
                     ),
                   ),
-                  const SizedBox(height: 16),
+                  const SizedBox(height: 14),
                   Opacity(
                     opacity: wordOpacity,
                     child: Text(
                       'Alongside',
                       style: TextStyle(
-                        fontSize: 30,
+                        fontSize: 25,
                         fontWeight: FontWeight.w800,
                         letterSpacing: letterSpacing,
                         color: const Color(0xFFF1ECE2),

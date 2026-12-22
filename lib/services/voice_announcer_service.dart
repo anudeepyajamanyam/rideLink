@@ -55,6 +55,9 @@ class VoiceAnnouncerService {
     if (!enableTtsEngine) return;
     try {
       await _ensureReady();
+      // Stop any stale queued utterance so repeated taps speak reliably on
+      // the current speaker/headset route.
+      await _tts?.stop();
       await _tts?.speak(text);
     } catch (_) {
       // Safe no-op on desktop/test hosts without TTS engine.

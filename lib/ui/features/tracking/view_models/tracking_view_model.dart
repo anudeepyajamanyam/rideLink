@@ -118,6 +118,9 @@ class TrackingViewModel extends ChangeNotifier {
   RideRoute? _activeRoute;
   RideRoute? get activeRoute => _activeRoute;
 
+  LatLng? _activeDestination;
+  LatLng? get activeDestination => _activeDestination;
+
   List<OfflineMapRegion> _offlineRegions = const [];
   List<OfflineMapRegion> get offlineRegions => _offlineRegions;
 
@@ -230,12 +233,29 @@ class TrackingViewModel extends ChangeNotifier {
     notifyListeners();
   }
 
-  Future<void> _loadNavigationExtras() async {
-    _offlineRegions = await _offlineMapService.listRegions();
+  Future<void> setDestination(LatLng? destination) async {
+    _activeDestination = destination;
+    if (destination == null) {
+      _activeRoute = null;
+      notifyListeners();
+      return;
+    }
     _activeRoute = await _routingService.computeRoute(
       origin: centerPoint,
-      destination: const LatLng(13.3702, 77.6835),
+      destination: destination,
     );
+    notifyListeners();
+  }
+
+  Future<void> _loadNavigationExtras() async {
+    _offlineRegions = await _offlineMapService.listRegions();
+    final destination = _activeDestination;
+    if (destination != null) {
+      _activeRoute = await _routingService.computeRoute(
+        origin: centerPoint,
+        destination: destination,
+      );
+    }
     _nearbyPois = await _poiService.fetchStopsNearRoute(center: centerPoint);
     _weather = await _weatherService.fetchRouteWeather(
       lat: centerPoint.latitude,

@@ -78,6 +78,7 @@ class RoomSyncService extends ChangeNotifier {
   final LocationService _locationService;
   final AudioRouterService _audioRouter;
   final VoiceAnnouncerService _voiceAnnouncer;
+  VoiceAnnouncerService get voiceAnnouncer => _voiceAnnouncer;
   final bool enableUdpMesh;
 
   StreamSubscription<RideGroup?>? _groupSub;
