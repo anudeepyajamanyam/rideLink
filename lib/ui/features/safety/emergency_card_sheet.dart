@@ -78,9 +78,8 @@ class _EmergencyCardSheetState extends State<EmergencyCardSheet> {
     await widget.repository.saveCard(
       EmergencyCard(
         fullName: _nameCtrl.text.trim(),
-        bloodGroup: _bloodCtrl.text.trim().isEmpty ? 'O+' : _bloodCtrl.text.trim(),
-        allergies:
-            _allergiesCtrl.text.trim().isEmpty ? 'None' : _allergiesCtrl.text.trim(),
+        bloodGroup: _bloodCtrl.text.trim(),
+        allergies: _allergiesCtrl.text.trim(),
         medicalNotes: _notesCtrl.text.trim(),
         contacts: contacts,
         shareOnSos: _shareOnSos,
@@ -143,8 +142,10 @@ class _EmergencyCardSheetState extends State<EmergencyCardSheet> {
                       Expanded(
                         child: TextField(
                           controller: _bloodCtrl,
-                          decoration:
-                              const InputDecoration(labelText: 'Blood Group'),
+                          decoration: const InputDecoration(
+                            labelText: 'Blood Group',
+                            hintText: 'Not entered',
+                          ),
                         ),
                       ),
                       const SizedBox(width: 10),
@@ -152,8 +153,10 @@ class _EmergencyCardSheetState extends State<EmergencyCardSheet> {
                         flex: 2,
                         child: TextField(
                           controller: _allergiesCtrl,
-                          decoration:
-                              const InputDecoration(labelText: 'Allergies'),
+                          decoration: const InputDecoration(
+                            labelText: 'Allergies',
+                            hintText: 'Not entered',
+                          ),
                         ),
                       ),
                     ],

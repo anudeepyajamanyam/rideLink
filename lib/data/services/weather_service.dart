@@ -8,21 +8,44 @@ class RideWeatherSummary {
     required this.rainWarning,
     required this.sunsetTime,
     required this.fetchedAt,
+    this.isUnavailable = false,
+    this.isStale = false,
   });
+
+  factory RideWeatherSummary.unavailable() => RideWeatherSummary(
+        tempCelsius: 0,
+        rainWarning: null,
+        sunsetTime: '',
+        fetchedAt: DateTime.now(),
+        isUnavailable: true,
+      );
+
+  RideWeatherSummary copyWith({bool? isStale}) => RideWeatherSummary(
+        tempCelsius: tempCelsius,
+        rainWarning: rainWarning,
+        sunsetTime: sunsetTime,
+        fetchedAt: fetchedAt,
+        isUnavailable: isUnavailable,
+        isStale: isStale ?? this.isStale,
+      );
 
   final double tempCelsius;
   final String? rainWarning;
   final String sunsetTime;
   final DateTime fetchedAt;
+  final bool isUnavailable;
+  final bool isStale;
 
   String toBannerText({double? remainingKm}) {
+    if (isUnavailable) return 'Weather unavailable';
     final parts = <String>[
       '${tempCelsius.round()}°C',
       ?rainWarning,
-      if (remainingKm != null && remainingKm > 0)
+      if (sunsetTime.trim().isNotEmpty && remainingKm != null && remainingKm > 0)
         'Sunset $sunsetTime · ${remainingKm.round()} km to go'
-      else
+      else if (sunsetTime.trim().isNotEmpty)
         'Sunset $sunsetTime',
+      if (isStale) 'Cached',
     ];
     return parts.join(' · ');
   }
@@ -43,21 +66,25 @@ class OpenMeteoWeatherService implements WeatherService {
       : _client = client ?? http.Client();
 
   final http.Client _client;
-  RideWeatherSummary? _cached;
+  final Map<String, RideWeatherSummary> _cache = {};
+
+  static String _cacheKey(double lat, double lng) =>
+      '${lat.toStringAsFixed(2)},${lng.toStringAsFixed(2)}';
 
   @override
   Future<RideWeatherSummary> fetchRouteWeather({
     required double lat,
     required double lng,
   }) async {
-    final existing = _cached;
+    final key = _cacheKey(lat, lng);
+    final existing = _cache[key];
     if (existing != null &&
         DateTime.now().difference(existing.fetchedAt).inMinutes < 30) {
       return existing;
     }
 
     if (QuotaLogger.instance.isNearLimit('openMeteo')) {
-      return existing ?? await DemoWeatherService().fetchRouteWeather(lat: lat, lng: lng);
+      return existing?.copyWith(isStale: true) ?? RideWeatherSummary.unavailable();
     }
     QuotaLogger.instance.recordCall('openMeteo');
 
@@ -68,15 +95,17 @@ class OpenMeteoWeatherService implements WeatherService {
       );
       final resp = await _client.get(uri);
       if (resp.statusCode != 200) {
-        return existing ?? await DemoWeatherService().fetchRouteWeather(lat: lat, lng: lng);
+        return existing?.copyWith(isStale: true) ?? RideWeatherSummary.unavailable();
       }
       final data = jsonDecode(resp.body) as Map<String, dynamic>;
-      final temp =
-          (data['current']?['temperature_2m'] as num?)?.toDouble() ?? 24.0;
+      final rawTemp = (data['current']?['temperature_2m'] as num?)?.toDouble();
+      if (rawTemp == null) {
+        return existing?.copyWith(isStale: true) ?? RideWeatherSummary.unavailable();
+      }
       final precip =
           (data['current']?['precipitation'] as num?)?.toDouble() ?? 0.0;
       final sunsetList = data['daily']?['sunset'] as List? ?? const [];
-      var sunset = '18:15';
+      var sunset = '';
       if (sunsetList.isNotEmpty) {
         final iso = sunsetList.first.toString();
         final tIdx = iso.indexOf('T');
@@ -86,15 +115,15 @@ class OpenMeteoWeatherService implements WeatherService {
       }
 
       final summary = RideWeatherSummary(
-        tempCelsius: temp,
+        tempCelsius: rawTemp,
         rainWarning: precip > 0.2 ? 'Rain detected ahead' : null,
         sunsetTime: sunset,
         fetchedAt: DateTime.now(),
       );
-      _cached = summary;
+      _cache[key] = summary;
       return summary;
     } catch (_) {
-      return existing ?? await DemoWeatherService().fetchRouteWeather(lat: lat, lng: lng);
+      return existing?.copyWith(isStale: true) ?? RideWeatherSummary.unavailable();
     }
   }
 }

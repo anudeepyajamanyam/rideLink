@@ -71,31 +71,16 @@ class WelcomeScreen extends StatelessWidget {
               child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Row(
+              const Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  const AlongsideLogo(size: 52),
-                  const SizedBox(width: 12),
-                  const Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(
-                          'Alongside',
-                          style: TextStyle(
-                            fontSize: 28,
-                            fontWeight: FontWeight.w800,
-                            color: AlongsideTheme.white,
-                            letterSpacing: -0.7,
-                          ),
-                        ),
-                        Text(
-                          'One ride. One voice. One connected crew.',
-                          style: TextStyle(
-                            fontSize: 12.5,
-                            color: Color(0xFF94A3B8),
-                          ),
-                        ),
-                      ],
+                  AlongsideLogo(size: 56),
+                  SizedBox(height: 4),
+                  Text(
+                    'One trip. One voice. One connected crew.',
+                    style: TextStyle(
+                      fontSize: 13.5,
+                      color: Color(0xFFCBD5E1),
                     ),
                   ),
                 ],

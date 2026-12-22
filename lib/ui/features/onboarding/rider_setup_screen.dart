@@ -228,7 +228,7 @@ class _RiderSetupScreenState extends State<RiderSetupScreen> {
                           style: TextStyle(fontWeight: FontWeight.w700),
                         ),
                         subtitle: Text(
-                          'Blood Group: ${_card.bloodGroup} | ${_card.contacts.length} contact(s)',
+                          'Blood Group: ${_card.bloodGroup.trim().isEmpty ? 'Not entered' : _card.bloodGroup.trim()} | ${_card.contacts.length} contact(s)',
                         ),
                         trailing: const Icon(Icons.chevron_right_rounded),
                         onTap: _editEmergencyCard,

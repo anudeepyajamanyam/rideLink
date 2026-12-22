@@ -493,7 +493,7 @@ class _ProfileViewState extends State<ProfileView> {
                     ),
                     subtitle: Text(
                       _emergencyCard != null
-                          ? 'Blood: ${_emergencyCard!.bloodGroup} · ${_emergencyCard!.contacts.length} contact(s)'
+                          ? 'Blood: ${_emergencyCard!.bloodGroup.trim().isEmpty ? 'Not entered' : _emergencyCard!.bloodGroup.trim()} · ${_emergencyCard!.contacts.length} contact(s)'
                           : 'Tap to configure blood group & SOS contacts',
                     ),
                     trailing: FilledButton.tonal(

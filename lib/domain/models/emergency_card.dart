@@ -30,8 +30,8 @@ class EmergencyContact {
 class EmergencyCard {
   const EmergencyCard({
     this.fullName = '',
-    this.bloodGroup = 'O+',
-    this.allergies = 'None',
+    this.bloodGroup = '',
+    this.allergies = '',
     this.medicalNotes = '',
     this.contacts = const [],
     this.shareOnSos = true,
@@ -70,7 +70,7 @@ class EmergencyCard {
     if (!shareOnSos) return '';
     final parts = <String>[
       if (fullName.trim().isNotEmpty) 'Rider: $fullName',
-      'Blood: $bloodGroup',
+      if (bloodGroup.trim().isNotEmpty) 'Blood: ${bloodGroup.trim()}',
       if (allergies.trim().isNotEmpty && allergies.toLowerCase() != 'none')
         'Allergies: $allergies',
       if (medicalNotes.trim().isNotEmpty) 'Notes: $medicalNotes',
@@ -92,8 +92,8 @@ class EmergencyCard {
     final rawContacts = map['contacts'] as List? ?? const [];
     return EmergencyCard(
       fullName: map['fullName'] as String? ?? '',
-      bloodGroup: map['bloodGroup'] as String? ?? 'O+',
-      allergies: map['allergies'] as String? ?? 'None',
+      bloodGroup: map['bloodGroup'] as String? ?? '',
+      allergies: map['allergies'] as String? ?? '',
       medicalNotes: map['medicalNotes'] as String? ?? '',
       contacts: rawContacts
           .map((e) => EmergencyContact.fromMap(Map<String, dynamic>.from(e as Map)))

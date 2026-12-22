@@ -129,7 +129,8 @@ void main() {
     expect(find.text('NETWORK'), findsOneWidget);
     expect(find.text('Create Room'), findsOneWidget);
     expect(find.text('Join Code / Link'), findsOneWidget);
-    expect(find.text('HOLD TO TALK'), findsOneWidget);
+    expect(find.text('JOIN A ROOM'), findsOneWidget);
+    expect(find.text('HOLD TO TALK'), findsNothing);
   });
 
   test('LocalRideRepository creates room and adds members manually', () async {

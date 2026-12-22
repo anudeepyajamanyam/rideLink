@@ -252,6 +252,7 @@ class _IntercomViewState extends State<IntercomView> {
   ) {
     final viewModel = widget.viewModel;
     final group = viewModel.group;
+    final hasRoom = group != null || _proto.liveRoom != null;
     final members = viewModel.members;
     final activeSpeaking = viewModel.isPttPressed || viewModel.isOpenMic;
     final audioLabel = viewModel.selectedHeadset?.name ?? 'Phone / Earbuds';
@@ -290,11 +291,14 @@ class _IntercomViewState extends State<IntercomView> {
                     child: _ConnectivityTile(
                       icon: Icons.signal_cellular_alt_rounded,
                       label: 'NETWORK',
-                      value:
-                          '${viewModel.signalQuality.label} · ${viewModel.bitrateKbps}k',
-                      accent: viewModel.signalQuality == SignalQuality.strong
-                          ? AlongsideTheme.successGreen
-                          : AlongsideTheme.warningAmber,
+                      value: hasRoom
+                          ? '${viewModel.signalQuality.label} · ${viewModel.bitrateKbps}k'
+                          : 'Standby · No room',
+                      accent: !hasRoom
+                          ? AlongsideTheme.slate
+                          : (viewModel.signalQuality == SignalQuality.strong
+                              ? AlongsideTheme.successGreen
+                              : AlongsideTheme.warningAmber),
                       onTap: () => _showNetworkModeSheet(context),
                     ),
                   ),
@@ -415,20 +419,27 @@ class _IntercomViewState extends State<IntercomView> {
             child: Column(
               children: [
                 BreathingVoiceRing(
-                  isActive: viewModel.isVoiceRoomActive,
-                  isSpeaking: activeSpeaking,
-                  color: activeSpeaking
-                      ? AlongsideTheme.brandOrange
-                      : AlongsideTheme.successGreen,
+                  isActive: hasRoom && viewModel.isVoiceRoomActive,
+                  isSpeaking: hasRoom && activeSpeaking,
+                  color: !hasRoom
+                      ? AlongsideTheme.slate
+                      : (activeSpeaking
+                          ? AlongsideTheme.brandOrange
+                          : AlongsideTheme.successGreen),
                   child: TactileScale(
                     pressedScale: 0.94,
                     onTapDown: () {
+                      if (!hasRoom) return;
                       if (viewModel.isVoiceRoomActive) {
                         HapticFeedback.mediumImpact();
                         viewModel.setPttPressed(true);
                       }
                     },
                     onTapUp: () {
+                      if (!hasRoom) {
+                        _toast('Create or join a room first to talk');
+                        return;
+                      }
                       if (viewModel.isVoiceRoomActive) {
                         viewModel.setPttPressed(false);
                       } else {
@@ -436,7 +447,7 @@ class _IntercomViewState extends State<IntercomView> {
                       }
                     },
                     onTapCancel: () {
-                      if (viewModel.isVoiceRoomActive) {
+                      if (hasRoom && viewModel.isVoiceRoomActive) {
                         viewModel.setPttPressed(false);
                       }
                     },
@@ -447,23 +458,29 @@ class _IntercomViewState extends State<IntercomView> {
                       alignment: Alignment.center,
                       decoration: BoxDecoration(
                         shape: BoxShape.circle,
-                        color: activeSpeaking
-                            ? AlongsideTheme.brandOrange
-                            : AlongsideTheme.successGreen,
+                        color: !hasRoom
+                            ? AlongsideTheme.slate
+                            : (activeSpeaking
+                                ? AlongsideTheme.brandOrange
+                                : AlongsideTheme.successGreen),
                       ),
                       child: Column(
                         mainAxisAlignment: MainAxisAlignment.center,
                         children: [
                           Icon(
-                            activeSpeaking
-                                ? Icons.graphic_eq_rounded
-                                : Icons.mic_rounded,
+                            !hasRoom
+                                ? Icons.mic_off_rounded
+                                : (activeSpeaking
+                                    ? Icons.graphic_eq_rounded
+                                    : Icons.mic_rounded),
                             color: Colors.white,
                             size: 30,
                           ),
                           const SizedBox(height: 4),
                           Text(
-                            activeSpeaking ? 'TALKING' : 'HOLD TO TALK',
+                            !hasRoom
+                                ? 'JOIN A ROOM'
+                                : (activeSpeaking ? 'TALKING' : 'HOLD TO TALK'),
                             style: const TextStyle(
                               fontSize: 11.5,
                               fontWeight: FontWeight.w800,

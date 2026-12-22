@@ -96,17 +96,10 @@ class _HomeViewState extends State<HomeView> {
                 // Top Header: Alongside Logo + Theme Toggle + Bell + Top-Right Profile Avatar
                 Row(
                   children: [
-                    const AlongsideLogo(size: 38),
-                    const SizedBox(width: 10),
-                    Expanded(
-                      child: Text(
-                        'Alongside',
-                        style: TextStyle(
-                          fontSize: 22,
-                          fontWeight: FontWeight.w800,
-                          color: onSurface,
-                          letterSpacing: -0.5,
-                        ),
+                    const Expanded(
+                      child: Align(
+                        alignment: Alignment.centerLeft,
+                        child: AlongsideLogo(size: 42),
                       ),
                     ),
                     if (widget.onToggleTheme != null)
@@ -350,7 +343,9 @@ class _HomeViewState extends State<HomeView> {
                             crossAxisAlignment: CrossAxisAlignment.start,
                             children: [
                               Text(
-                                upcoming.title,
+                                widget.useDemo
+                                    ? 'Sample: ${upcoming.title}'
+                                    : upcoming.title,
                                 style: TextStyle(
                                   color: onSurface,
                                   fontWeight: FontWeight.w700,
@@ -359,7 +354,9 @@ class _HomeViewState extends State<HomeView> {
                               ),
                               const SizedBox(height: 2),
                               Text(
-                                '${upcoming.meetPoint} · ${upcoming.rsvpCount} going',
+                                widget.useDemo
+                                    ? 'Demo preview · ${upcoming.meetPoint}'
+                                    : '${upcoming.meetPoint} · ${upcoming.rsvpCount} going',
                                 style: const TextStyle(
                                   color: AlongsideTheme.slate,
                                   fontSize: 12,

@@ -28,7 +28,7 @@ class _AuthScreenState extends State<AuthScreen> {
 
   late bool _isSignUp = widget.initialSignUp;
   bool _obscurePassword = true;
-  bool _acceptedTerms = true;
+  bool _acceptedTerms = false;
   bool _isLoading = false;
   String? _statusNotice;
 

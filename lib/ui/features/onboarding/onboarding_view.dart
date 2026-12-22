@@ -80,10 +80,11 @@ class _OnboardingViewState extends State<OnboardingView> {
     super.dispose();
   }
 
-  Future<void> _requestAllAndContinue() async {
+  Future<void> _requestSinglePermission(String key) async {
     if (widget.requestPermissionsOverride != null) {
       final ok = await widget.requestPermissionsOverride!();
-      if (ok && mounted) widget.onComplete();
+      if (!mounted) return;
+      setState(() => _granted[key] = ok);
       return;
     }
     setState(() {
@@ -92,47 +93,52 @@ class _OnboardingViewState extends State<OnboardingView> {
     });
 
     try {
-      final statuses = await [
-        Permission.locationWhenInUse,
-        Permission.microphone,
-        Permission.bluetoothConnect,
-        Permission.bluetoothScan,
-        Permission.notification,
-      ].request();
-
-      final locOk = statuses[Permission.locationWhenInUse]?.isGranted ?? false;
-      final micOk = statuses[Permission.microphone]?.isGranted ?? false;
-      final btOk = (statuses[Permission.bluetoothConnect]?.isGranted ?? true) &&
-          (statuses[Permission.bluetoothScan]?.isGranted ?? true);
-      final notifOk = statuses[Permission.notification]?.isGranted ?? true;
+      bool granted = false;
+      switch (key) {
+        case 'location':
+          final status = await Permission.locationWhenInUse.request();
+          granted = status.isGranted;
+        case 'mic':
+          final status = await Permission.microphone.request();
+          granted = status.isGranted;
+        case 'bluetooth':
+          final statuses = await [
+            Permission.bluetoothConnect,
+            Permission.bluetoothScan,
+          ].request();
+          granted = (statuses[Permission.bluetoothConnect]?.isGranted ?? false) &&
+              (statuses[Permission.bluetoothScan]?.isGranted ?? false);
+        case 'notifications':
+          final status = await Permission.notification.request();
+          granted = status.isGranted;
+      }
 
       if (!mounted) return;
       setState(() {
-        _granted['location'] = locOk;
-        _granted['mic'] = micOk;
-        _granted['bluetooth'] = btOk;
-        _granted['notifications'] = notifOk;
+        _granted[key] = granted;
         _requesting = false;
-      });
-
-      if (locOk && micOk) {
-        widget.onComplete();
-      } else {
-        setState(() {
+        if (!granted) {
           _permissionNotice =
-              'Location and Microphone permissions are required for live map & intercom. Please grant them to continue.';
-        });
-      }
+              'Permission denied. Features that need it will stay unavailable until you grant it.';
+        }
+      });
     } on MissingPluginException {
-      // Headless widget tests without Android permission_handler plugin.
       if (!mounted) return;
-      setState(() => _requesting = false);
-      widget.onComplete();
+      setState(() {
+        _requesting = false;
+        _permissionNotice = 'Permission prompt is unavailable on this device.';
+      });
     } on PlatformException {
       if (!mounted) return;
-      setState(() => _requesting = false);
-      widget.onComplete();
+      setState(() {
+        _requesting = false;
+        _permissionNotice = 'Could not request permission. You can continue without it.';
+      });
     }
+  }
+
+  void _continueFromPermissions() {
+    widget.onComplete();
   }
 
   @override
@@ -199,10 +205,12 @@ class _OnboardingViewState extends State<OnboardingView> {
                           Text(
                             p.body,
                             textAlign: TextAlign.center,
-                            style: const TextStyle(
+                            style: TextStyle(
                               fontSize: 15,
                               height: 1.5,
-                              color: AlongsideTheme.textSecondary,
+                              color: Theme.of(context).brightness == Brightness.dark
+                                  ? const Color(0xFFCBD5E1)
+                                  : const Color(0xFF475569),
                             ),
                           ),
                         ],
@@ -223,11 +231,13 @@ class _OnboardingViewState extends State<OnboardingView> {
                             ),
                           ),
                           const SizedBox(height: 6),
-                          const Text(
-                            'Alongside only asks for what is needed to keep you connected and safe while riding.',
+                          Text(
+                            'Toggle each permission individually. Skipped features stay gated until enabled.',
                             style: TextStyle(
                               fontSize: 13.5,
-                              color: AlongsideTheme.textSecondary,
+                              color: Theme.of(context).brightness == Brightness.dark
+                                  ? const Color(0xFFCBD5E1)
+                                  : const Color(0xFF475569),
                             ),
                           ),
                           const SizedBox(height: 14),
@@ -264,7 +274,9 @@ class _OnboardingViewState extends State<OnboardingView> {
                                     style: const TextStyle(fontSize: 12),
                                   ),
                                 ),
-                                onChanged: (_) => _requestAllAndContinue(),
+                                onChanged: _requesting
+                                    ? null
+                                    : (_) => _requestSinglePermission(item.key),
                               ),
                             );
                           }),
@@ -316,19 +328,24 @@ class _OnboardingViewState extends State<OnboardingView> {
                               curve: Curves.easeOutCubic,
                             );
                           } else {
-                            _requestAllAndContinue();
+                            _continueFromPermissions();
                           }
                         },
                   child: Text(
                     _requesting
-                        ? 'Requesting Permissions...'
-                        : _page < totalPages - 1
-                            ? 'Continue'
-                            : 'Start Riding',
+                        ? 'Requesting Permission...'
+                        : 'Continue',
                     style: const TextStyle(fontSize: 16),
                   ),
                 ),
               ),
+              if (isPermissionsPage) ...[
+                const SizedBox(height: 8),
+                TextButton(
+                  onPressed: _requesting ? null : _continueFromPermissions,
+                  child: const Text('Continue without permissions'),
+                ),
+              ],
             ],
           ),
         ),
