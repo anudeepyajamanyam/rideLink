@@ -30,8 +30,8 @@ void main() {
       ),
     );
 
-    expect(find.text('Alongside'), findsWidgets);
-    expect(find.text('One ride. One voice. One connected crew.'), findsOneWidget);
+    expect(find.text('Alongside'), findsOneWidget);
+    expect(find.text('One trip. One voice. One connected crew.'), findsOneWidget);
     await tester.tap(find.text('Get Started'));
     expect(started, isTrue);
     await tester.tap(find.text('Sign In'));
@@ -66,6 +66,11 @@ void main() {
       find.widgetWithText(TextField, 'Confirm Password'),
       'different123',
     );
+
+    final termsBox = find.byType(CheckboxListTile);
+    await tester.ensureVisible(termsBox);
+    await tester.tap(termsBox);
+    await tester.pump();
 
     final createBtn = find.widgetWithText(FilledButton, 'Create Account');
     await tester.ensureVisible(createBtn);

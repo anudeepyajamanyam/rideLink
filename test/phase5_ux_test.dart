@@ -26,7 +26,7 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.text('Plain-language permissions'), findsOneWidget);
-    await tester.tap(find.text('Start Riding'));
+    await tester.tap(find.text('Continue'));
     await tester.pump();
     expect(completed, isTrue);
   });
