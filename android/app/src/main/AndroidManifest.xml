@@ -22,8 +22,7 @@
     <uses-permission android:name="android.permission.REQUEST_IGNORE_BATTERY_OPTIMIZATIONS" />
     <uses-permission android:name="android.permission.SCHEDULE_EXACT_ALARM" />
 
-    <!-- Emergency SOS SMS Fallback (optional, falls back to sms: intent if denied) -->
-    <uses-permission android:name="android.permission.SEND_SMS" />
+    <!-- Play Store compliance: SOS uses sms: composer fallback instead of SEND_SMS. -->
 
     <application
         android:label="Alongside"
