@@ -1,0 +1,33 @@
+# Render Blueprint — 2-click free deploy for Alongside FastAPI API + PostgreSQL
+# Note: Free Web Service supports HTTPS + WebSockets (no UDP ports for coturn).
+# Move to Oracle Cloud Always Free ARM (backend/docker-compose.yml) later for coturn + Valkey.
+services:
+  - type: web
+    name: alongside-api
+    runtime: docker
+    rootDir: backend/api
+    plan: free
+    healthCheckPath: /health
+    envVars:
+      - key: DATABASE_URL
+        fromDatabase:
+          name: alongside-db
+          property: connectionString
+      - key: VALKEY_URL
+        value: ""
+      - key: JWT_SECRET
+        generateValue: true
+      - key: TURN_SHARED_SECRET
+        generateValue: true
+      - key: TURN_HOST
+        value: turn.alongside.app
+      - key: OVERPASS_ENDPOINT
+        value: https://overpass-api.de/api/interpreter
+      - key: CORS_ORIGINS
+        value: "*"
+
+databases:
+  - name: alongside-db
+    plan: free
+    databaseName: alongside
+    user: alongside

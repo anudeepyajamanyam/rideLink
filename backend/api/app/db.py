@@ -13,11 +13,22 @@ _engine = None
 _session_factory = None
 
 
+def _normalize_db_url(url: str) -> str:
+    # Render provides postgres:// or postgresql://; SQLAlchemy async needs postgresql+asyncpg://.
+    if url.startswith("postgres://"):
+        return url.replace("postgres://", "postgresql+asyncpg://", 1)
+    if url.startswith("postgresql://") and "+asyncpg" not in url:
+        return url.replace("postgresql://", "postgresql+asyncpg://", 1)
+    return url
+
+
 def _get_factory() -> async_sessionmaker[AsyncSession]:
     global _engine, _session_factory
     if _session_factory is None:
         settings = get_settings()
-        _engine = create_async_engine(settings.database_url, pool_pre_ping=True)
+        _engine = create_async_engine(
+            _normalize_db_url(settings.database_url), pool_pre_ping=True
+        )
         _session_factory = async_sessionmaker(_engine, expire_on_commit=False)
     return _session_factory
 

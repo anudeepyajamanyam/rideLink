@@ -35,6 +35,7 @@ from .security import (
 )
 
 bearer = HTTPBearer(auto_error=False)
+_in_memory_rooms: dict[str, set[WebSocket]] = {}
 
 
 def _room_code() -> str:
@@ -46,14 +47,19 @@ def _room_code() -> str:
 async def lifespan(app: FastAPI):
     settings = get_settings()
     app.state.settings = settings
-    app.state.valkey = redis.from_url(settings.valkey_url, decode_responses=True)
+    app.state.valkey = (
+        redis.from_url(settings.valkey_url, decode_responses=True)
+        if settings.valkey_url.strip()
+        else None
+    )
     try:
         await init_db()
     except Exception:
         # Allow /health to respond even if DB is still starting up.
         pass
     yield
-    await app.state.valkey.aclose()
+    if app.state.valkey is not None:
+        await app.state.valkey.aclose()
 
 
 app = FastAPI(title="Alongside API", version="1.0.0", lifespan=lifespan)
@@ -395,18 +401,19 @@ async def turn_credentials(
     user: User = Depends(get_current_user),
     settings: Settings = Depends(get_settings),
 ) -> dict[str, Any]:
-    vk: redis.Redis = app.state.valkey
+    vk: redis.Redis | None = app.state.valkey
     rl_key = f"rl:turn:{user.id}"
-    try:
-        count = await vk.incr(rl_key)
-        if count == 1:
-            await vk.expire(rl_key, 60)
-        if count > 10:
-            raise HTTPException(status_code=429, detail="Rate limit exceeded")
-    except HTTPException:
-        raise
-    except Exception:
-        pass
+    if vk is not None:
+        try:
+            count = await vk.incr(rl_key)
+            if count == 1:
+                await vk.expire(rl_key, 60)
+            if count > 10:
+                raise HTTPException(status_code=429, detail="Rate limit exceeded")
+        except HTTPException:
+            raise
+        except Exception:
+            pass
     return generate_turn_credentials(
         user_id=user.id,
         shared_secret=settings.turn_shared_secret,
@@ -423,14 +430,15 @@ async def get_pois(
     radius_km: float = Query(5.0, gt=0, le=25),
     settings: Settings = Depends(get_settings),
 ) -> list[dict[str, Any]]:
-    vk: redis.Redis = app.state.valkey
+    vk: redis.Redis | None = app.state.valkey
     cache_key = f"pois:{lat:.2f}:{lng:.2f}:{int(radius_km)}"
-    try:
-        cached = await vk.get(cache_key)
-        if cached:
-            return json.loads(cached)
-    except Exception:
-        pass
+    if vk is not None:
+        try:
+            cached = await vk.get(cache_key)
+            if cached:
+                return json.loads(cached)
+        except Exception:
+            pass
 
     radius_m = int(radius_km * 1000)
     query = (
@@ -468,19 +476,38 @@ async def get_pois(
                 "lng": el.get("lon"),
             }
         )
-    try:
-        await vk.set(cache_key, json.dumps(pois), ex=1800)
-    except Exception:
-        pass
+    if vk is not None:
+        try:
+            await vk.set(cache_key, json.dumps(pois), ex=1800)
+        except Exception:
+            pass
     return pois
 
 
-# --- Live GPS & Signaling WebSocket (Valkey Pub/Sub) ---
+# --- Live GPS & Signaling WebSocket (Valkey Pub/Sub with in-memory fallback) ---
 @app.websocket("/v1/ws/rooms/{room_code}")
 async def room_ws(websocket: WebSocket, room_code: str) -> None:
     await websocket.accept()
-    channel = f"room:{room_code.upper()}"
-    vk: redis.Redis = app.state.valkey
+    code = room_code.upper()
+    channel = f"room:{code}"
+    vk: redis.Redis | None = app.state.valkey
+    if vk is None:
+        peers = _in_memory_rooms.setdefault(code, set())
+        peers.add(websocket)
+        try:
+            while True:
+                raw = await websocket.receive_text()
+                for peer in list(peers):
+                    if peer is not websocket:
+                        await peer.send_text(raw)
+        except WebSocketDisconnect:
+            pass
+        finally:
+            peers.discard(websocket)
+            if not peers:
+                _in_memory_rooms.pop(code, None)
+        return
+
     pubsub = vk.pubsub()
     await pubsub.subscribe(channel)
 
