@@ -40,7 +40,7 @@ android {
     }
 
     defaultConfig {
-        applicationId = "app.alongside.mobile"
+        applicationId = "app.alongside.crew"
         minSdk = 24
         targetSdk = flutter.targetSdkVersion
         versionCode = flutter.versionCode
