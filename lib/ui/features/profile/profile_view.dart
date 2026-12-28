@@ -270,7 +270,7 @@ class _ProfileViewState extends State<ProfileView> {
                                   ),
                                   Chip(
                                     label: Text(
-                                      account.isFirebaseBacked
+                                      account.isServerBacked
                                           ? 'Cloud Sync'
                                           : 'Local',
                                       style: const TextStyle(fontSize: 11),

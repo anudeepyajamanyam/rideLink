@@ -43,7 +43,7 @@ void main() {
   });
 
   testWidgets('AuthScreen Terms checkbox defaults to unchecked', (tester) async {
-    final auth = AppRiderAuthService(firebaseAuth: null);
+    final auth = AppRiderAuthService(apiBaseUrl: '');
     addTearDown(auth.dispose);
 
     await tester.pumpWidget(

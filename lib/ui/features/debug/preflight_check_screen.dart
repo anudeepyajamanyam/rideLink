@@ -100,14 +100,10 @@ class _PreflightCheckScreenState extends State<PreflightCheckScreen> {
               padding: const EdgeInsets.all(16),
               children: [
                 _CheckTile(
-                  label: 'Firebase configured',
+                  label: 'API server configured',
                   ok: s.firebaseConfigured,
-                  fixLabel: 'Docs',
-                  onFix: () => ScaffoldMessenger.of(context).showSnackBar(
-                    const SnackBar(
-                      content: Text('Add android/app/google-services.json (docs/MANUAL_SETUP.md)'),
-                    ),
-                  ),
+                  fixLabel: 'Retry',
+                  onFix: _refresh,
                 ),
                 _CheckTile(
                   label: 'TURN credential fetch (1h ephemeral)',

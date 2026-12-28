@@ -14,7 +14,7 @@ void main() {
   group('Real source gap fixes (no real emails or SOS sent)', () {
     test('AppRiderAuthService validates email and reports honest error offline',
         () async {
-      final auth = AppRiderAuthService(firebaseAuth: null);
+      final auth = AppRiderAuthService(apiBaseUrl: '');
 
       expect(await auth.sendPasswordResetEmail(''), isFalse);
       expect(auth.lastError, contains('valid email'));
@@ -23,7 +23,7 @@ void main() {
       expect(auth.lastError, contains('valid email'));
 
       expect(await auth.sendPasswordResetEmail('rider@example.com'), isFalse);
-      expect(auth.lastError, contains('requires Firebase Auth'));
+      expect(auth.lastError, contains('not configured on the API server'));
       auth.dispose();
     });
 
@@ -42,9 +42,9 @@ void main() {
       );
     });
 
-    testWidgets('AuthScreen Forgot password shows honest Firebase error offline',
+    testWidgets('AuthScreen Forgot password shows honest API error offline',
         (tester) async {
-      final auth = AppRiderAuthService(firebaseAuth: null);
+      final auth = AppRiderAuthService(apiBaseUrl: '');
       await tester.pumpWidget(
         MaterialApp(
           home: AuthScreen(
@@ -63,7 +63,7 @@ void main() {
       await tester.pumpAndSettle();
 
       expect(
-        find.textContaining('requires Firebase Auth'),
+        find.textContaining('not configured on the API server'),
         findsWidgets,
       );
       auth.dispose();
@@ -71,7 +71,7 @@ void main() {
 
     testWidgets('ProfileView in prod does not show demo Coorg ride or docs',
         (tester) async {
-      final auth = AppRiderAuthService(firebaseAuth: null);
+      final auth = AppRiderAuthService(apiBaseUrl: '');
       await tester.pumpWidget(
         MaterialApp(
           home: Scaffold(

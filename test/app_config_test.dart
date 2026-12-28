@@ -32,7 +32,7 @@ void main() {
         liveKitUrl: '',
         tokenWorkerBaseUrl: '',
         openRouteServiceApiKey: '',
-        rtdbDatabaseUrl: '',
+        apiBaseUrl: '',
       );
       const sideload = AppConfig(
         flavor: AppFlavor.sideload,
@@ -43,7 +43,7 @@ void main() {
         liveKitUrl: 'wss://lk.example.com',
         tokenWorkerBaseUrl: 'https://tok.example.com',
         openRouteServiceApiKey: 'key',
-        rtdbDatabaseUrl: 'https://db.example.com',
+        apiBaseUrl: 'https://api.example.com',
         enableLiveKit: true,
       );
       expect(prod.useDemo, isFalse);
@@ -58,7 +58,7 @@ void main() {
       expect(sideload.hasTripShare, isTrue);
       expect(sideload.hasOfflineMapsHost, isTrue);
       expect(sideload.hasOrsApiKey, isTrue);
-      expect(sideload.hasRtdbUrl, isTrue);
+      expect(sideload.hasApiBaseUrl, isTrue);
     });
   });
 }

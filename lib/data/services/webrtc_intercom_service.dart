@@ -1,5 +1,4 @@
 import 'dart:async';
-import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:flutter_webrtc/flutter_webrtc.dart';
 import 'turn_credential_client.dart';
 
@@ -73,19 +72,18 @@ class VoiceStatsSnapshot {
 }
 
 /// Manages WebRTC voice room audio, TURN relay support, bitrate caps,
-/// real VAD from `getStats`, byte counters, and Firestore SDP/ICE signaling.
+/// real VAD from `getStats`, byte counters, and pluggable WebSocket SDP/ICE signaling.
 class WebRtcIntercomService {
   WebRtcIntercomService({
-    FirebaseFirestore? firestore,
+    this.onSignalOut,
     this.turnServerUrl = '',
     this.turnCredentialClient,
     VadDetector? vadDetector,
     ReconnectBackoff? backoff,
-  })  : _firestore = firestore,
-        _vad = vadDetector ?? VadDetector(),
+  })  : _vad = vadDetector ?? VadDetector(),
         _backoff = backoff ?? const ReconnectBackoff();
 
-  final FirebaseFirestore? _firestore;
+  final void Function(Map<String, dynamic> signal)? onSignalOut;
   final String turnServerUrl;
   final TurnCredentialClient? turnCredentialClient;
   final VadDetector _vad;
@@ -94,7 +92,6 @@ class WebRtcIntercomService {
 
   MediaStream? _localStream;
   final Map<String, RTCPeerConnection> _peers = {};
-  StreamSubscription<QuerySnapshot<Map<String, dynamic>>>? _signalSub;
   Timer? _statsTimer;
   Timer? _rejoinTimer;
 
@@ -186,23 +183,7 @@ class WebRtcIntercomService {
       // On emulators or devices without mic, keep room state active for signaling.
     }
 
-    final firestore = _firestore;
-    if (firestore != null) {
-      _signalSub = firestore
-          .collection('rides')
-          .doc(rideId)
-          .collection('signals')
-          .where('toUid', isEqualTo: selfUid)
-          .snapshots()
-          .listen((snapshot) async {
-        for (final change in snapshot.docChanges) {
-          if (change.type != DocumentChangeType.added) continue;
-          final data = change.doc.data();
-          if (data == null) continue;
-          await _handleSignal(rideId, selfUid, data);
-        }
-      });
-
+    if (onSignalOut != null) {
       for (final peerUid in peerUids) {
         if (peerUid == selfUid) continue;
         if (selfUid.compareTo(peerUid) < 0) {
@@ -342,14 +323,14 @@ class WebRtcIntercomService {
     };
 
     pc.onIceCandidate = (candidate) {
-      final firestore = _firestore;
-      if (firestore == null || candidate.candidate == null) return;
-      firestore.collection('rides').doc(rideId).collection('signals').add({
+      final send = onSignalOut;
+      if (send == null || candidate.candidate == null) return;
+      send({
+        'rideId': rideId,
         'fromUid': selfUid,
         'toUid': peerUid,
         'type': 'candidate',
         'candidate': candidate.toMap(),
-        'createdAt': FieldValue.serverTimestamp(),
       });
     };
 
@@ -363,22 +344,23 @@ class WebRtcIntercomService {
     String selfUid,
     String peerUid,
   ) async {
-    final firestore = _firestore;
-    if (firestore == null) return;
+    final send = onSignalOut;
+    if (send == null) return;
     final pc = await _getOrCreatePeer(rideId, selfUid, peerUid);
     final offer = await pc.createOffer();
     await pc.setLocalDescription(offer);
 
-    await firestore.collection('rides').doc(rideId).collection('signals').add({
+    send({
+      'rideId': rideId,
       'fromUid': selfUid,
       'toUid': peerUid,
       'type': 'offer',
       'sdp': offer.toMap(),
-      'createdAt': FieldValue.serverTimestamp(),
     });
   }
 
-  Future<void> _handleSignal(
+  /// Feeds an incoming SDP/ICE signal received over the FastAPI WebSocket.
+  Future<void> handleSignal(
     String rideId,
     String selfUid,
     Map<String, dynamic> data,
@@ -395,12 +377,12 @@ class WebRtcIntercomService {
       );
       final answer = await pc.createAnswer();
       await pc.setLocalDescription(answer);
-      await _firestore?.collection('rides').doc(rideId).collection('signals').add({
+      onSignalOut?.call({
+        'rideId': rideId,
         'fromUid': selfUid,
         'toUid': fromUid,
         'type': 'answer',
         'sdp': answer.toMap(),
-        'createdAt': FieldValue.serverTimestamp(),
       });
     } else if (type == 'answer') {
       final sdpMap = Map<String, dynamic>.from(data['sdp'] as Map);
@@ -430,8 +412,8 @@ class WebRtcIntercomService {
     _statsTimer = null;
     _vad.reset();
 
-    await _signalSub?.cancel();
-    _signalSub = null;
+    _statsTimer?.cancel();
+    _statsTimer = null;
 
     for (final pc in _peers.values) {
       await pc.close();

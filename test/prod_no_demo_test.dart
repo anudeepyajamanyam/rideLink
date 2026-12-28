@@ -21,7 +21,7 @@ void main() {
         liveKitUrl: '',
         tokenWorkerBaseUrl: '',
         openRouteServiceApiKey: '',
-        rtdbDatabaseUrl: '',
+        apiBaseUrl: '',
       );
       expect(cfg.useDemo, isFalse);
 

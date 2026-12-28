@@ -1,5 +1,6 @@
-import 'package:firebase_auth/firebase_auth.dart';
+import 'dart:convert';
 import 'package:flutter/foundation.dart';
+import 'package:http/http.dart' as http;
 import 'package:shared_preferences/shared_preferences.dart';
 
 class RiderAccount {
@@ -8,14 +9,16 @@ class RiderAccount {
     required this.displayName,
     this.email,
     required this.isSignedIn,
-    required this.isFirebaseBacked,
+    required this.isServerBacked,
+    this.accessToken,
   });
 
   final String uid;
   final String displayName;
   final String? email;
   final bool isSignedIn;
-  final bool isFirebaseBacked;
+  final bool isServerBacked;
+  final String? accessToken;
 }
 
 abstract interface class RiderAuthService extends ChangeNotifier {
@@ -37,22 +40,30 @@ abstract interface class RiderAuthService extends ChangeNotifier {
   Future<void> deleteAccountAndLocalData();
 }
 
+/// Auth client backed by the open-source Alongside FastAPI + PostgreSQL server.
+/// Falls back cleanly to a local offline profile when [apiBaseUrl] is empty.
 class AppRiderAuthService extends ChangeNotifier implements RiderAuthService {
-  AppRiderAuthService({FirebaseAuth? firebaseAuth})
-      : _firebaseAuth = firebaseAuth;
+  AppRiderAuthService({
+    this.apiBaseUrl = '',
+    http.Client? client,
+  }) : _client = client ?? http.Client();
 
   static const _keyEmail = 'alongside_auth_email';
   static const _keyName = 'alongside_auth_name';
   static const _keyUid = 'alongside_auth_uid';
   static const _keySignedIn = 'alongside_auth_signed_in';
+  static const _keyToken = 'alongside_auth_jwt';
 
-  final FirebaseAuth? _firebaseAuth;
+  final String apiBaseUrl;
+  final http.Client _client;
+
+  bool get _hasServer => apiBaseUrl.trim().isNotEmpty;
 
   RiderAccount _account = const RiderAccount(
     uid: 'local-rider',
     displayName: 'Rider',
     isSignedIn: false,
-    isFirebaseBacked: false,
+    isServerBacked: false,
   );
   @override
   RiderAccount get account => _account;
@@ -61,35 +72,24 @@ class AppRiderAuthService extends ChangeNotifier implements RiderAuthService {
   @override
   String? get lastError => _lastError;
 
+  Uri _uri(String path) => Uri.parse('${apiBaseUrl.trim()}$path');
+
   @override
   Future<void> initialize() async {
-    final auth = _firebaseAuth;
-    if (auth != null) {
-      final user = auth.currentUser;
-      if (user != null && !user.isAnonymous) {
-        _account = RiderAccount(
-          uid: user.uid,
-          displayName: user.displayName ?? user.email?.split('@').first ?? 'Rider',
-          email: user.email,
-          isSignedIn: true,
-          isFirebaseBacked: true,
-        );
-        notifyListeners();
-        return;
-      }
-    }
     try {
       final prefs = await SharedPreferences.getInstance();
       final signedIn = prefs.getBool(_keySignedIn) ?? false;
       final email = prefs.getString(_keyEmail);
       final name = prefs.getString(_keyName) ?? 'Rider';
       final uid = prefs.getString(_keyUid) ?? 'local-rider';
+      final token = prefs.getString(_keyToken);
       _account = RiderAccount(
         uid: uid,
         displayName: name,
         email: email,
         isSignedIn: signedIn,
-        isFirebaseBacked: auth != null,
+        isServerBacked: _hasServer && (token ?? '').isNotEmpty,
+        accessToken: token,
       );
       notifyListeners();
     } catch (_) {}
@@ -101,49 +101,59 @@ class AppRiderAuthService extends ChangeNotifier implements RiderAuthService {
     required String password,
   }) async {
     _lastError = null;
-    final cleanEmail = email.trim();
+    final cleanEmail = email.trim().toLowerCase();
     if (cleanEmail.isEmpty || password.length < 6) {
       _lastError = 'Enter a valid email and password (6+ characters).';
       notifyListeners();
       return false;
     }
 
-    final auth = _firebaseAuth;
-    if (auth != null) {
+    if (_hasServer) {
       try {
-        final cred = await auth.signInWithEmailAndPassword(
-          email: cleanEmail,
-          password: password,
-        );
-        final u = cred.user;
-        _account = RiderAccount(
-          uid: u?.uid ?? 'firebase-user',
-          displayName: u?.displayName ?? cleanEmail.split('@').first,
-          email: cleanEmail,
-          isSignedIn: true,
-          isFirebaseBacked: true,
-        );
-        await _persistLocal();
-        notifyListeners();
-        return true;
-      } on FirebaseAuthException catch (e) {
-        _lastError = e.message ?? 'Sign in failed';
+        final resp = await _client
+            .post(
+              _uri('/v1/auth/login'),
+              headers: const {'Content-Type': 'application/json'},
+              body: jsonEncode({
+                'email': cleanEmail,
+                'password': password,
+              }),
+            )
+            .timeout(const Duration(seconds: 25));
+
+        if (resp.statusCode == 200) {
+          final data = jsonDecode(resp.body) as Map<String, dynamic>;
+          final user = data['user'] as Map<String, dynamic>? ?? const {};
+          _account = RiderAccount(
+            uid: user['id']?.toString() ?? 'user',
+            displayName: user['display_name']?.toString() ??
+                cleanEmail.split('@').first,
+            email: cleanEmail,
+            isSignedIn: true,
+            isServerBacked: true,
+            accessToken: data['access_token']?.toString(),
+          );
+          await _persistLocal();
+          notifyListeners();
+          return true;
+        }
+        final errBody = _extractError(resp.body);
+        _lastError = errBody ?? 'Invalid email or password.';
         notifyListeners();
         return false;
       } catch (e) {
-        _lastError = 'Sign in failed: $e';
+        _lastError = 'Could not reach server. Try again or continue offline.';
         notifyListeners();
         return false;
       }
     }
 
-    // Local fallback when Firebase is not configured
     _account = RiderAccount(
       uid: 'rider-${cleanEmail.hashCode.abs()}',
       displayName: cleanEmail.split('@').first,
       email: cleanEmail,
       isSignedIn: true,
-      isFirebaseBacked: false,
+      isServerBacked: false,
     );
     await _persistLocal();
     notifyListeners();
@@ -157,39 +167,51 @@ class AppRiderAuthService extends ChangeNotifier implements RiderAuthService {
     required String displayName,
   }) async {
     _lastError = null;
-    final cleanEmail = email.trim();
-    final cleanName =
-        displayName.trim().isEmpty ? cleanEmail.split('@').first : displayName.trim();
+    final cleanEmail = email.trim().toLowerCase();
+    final cleanName = displayName.trim().isEmpty
+        ? cleanEmail.split('@').first
+        : displayName.trim();
     if (cleanEmail.isEmpty || password.length < 6) {
       _lastError = 'Enter a valid email and password (6+ characters).';
       notifyListeners();
       return false;
     }
 
-    final auth = _firebaseAuth;
-    if (auth != null) {
+    if (_hasServer) {
       try {
-        final cred = await auth.createUserWithEmailAndPassword(
-          email: cleanEmail,
-          password: password,
-        );
-        await cred.user?.updateDisplayName(cleanName);
-        _account = RiderAccount(
-          uid: cred.user?.uid ?? 'firebase-user',
-          displayName: cleanName,
-          email: cleanEmail,
-          isSignedIn: true,
-          isFirebaseBacked: true,
-        );
-        await _persistLocal();
-        notifyListeners();
-        return true;
-      } on FirebaseAuthException catch (e) {
-        _lastError = e.message ?? 'Registration failed';
+        final resp = await _client
+            .post(
+              _uri('/v1/auth/register'),
+              headers: const {'Content-Type': 'application/json'},
+              body: jsonEncode({
+                'email': cleanEmail,
+                'password': password,
+                'display_name': cleanName,
+              }),
+            )
+            .timeout(const Duration(seconds: 25));
+
+        if (resp.statusCode == 201 || resp.statusCode == 200) {
+          final data = jsonDecode(resp.body) as Map<String, dynamic>;
+          final user = data['user'] as Map<String, dynamic>? ?? const {};
+          _account = RiderAccount(
+            uid: user['id']?.toString() ?? 'user',
+            displayName: user['display_name']?.toString() ?? cleanName,
+            email: cleanEmail,
+            isSignedIn: true,
+            isServerBacked: true,
+            accessToken: data['access_token']?.toString(),
+          );
+          await _persistLocal();
+          notifyListeners();
+          return true;
+        }
+        final errBody = _extractError(resp.body);
+        _lastError = errBody ?? 'Registration failed (HTTP ${resp.statusCode}).';
         notifyListeners();
         return false;
       } catch (e) {
-        _lastError = 'Registration failed: $e';
+        _lastError = 'Could not reach server. Try again or continue offline.';
         notifyListeners();
         return false;
       }
@@ -200,7 +222,7 @@ class AppRiderAuthService extends ChangeNotifier implements RiderAuthService {
       displayName: cleanName,
       email: cleanEmail,
       isSignedIn: true,
-      isFirebaseBacked: false,
+      isServerBacked: false,
     );
     await _persistLocal();
     notifyListeners();
@@ -211,48 +233,32 @@ class AppRiderAuthService extends ChangeNotifier implements RiderAuthService {
   Future<bool> sendPasswordResetEmail(String email) async {
     _lastError = null;
     final cleanEmail = email.trim();
-    if (cleanEmail.isEmpty || !cleanEmail.contains('@') || !cleanEmail.contains('.')) {
+    if (cleanEmail.isEmpty ||
+        !cleanEmail.contains('@') ||
+        !cleanEmail.contains('.')) {
       _lastError = 'Enter a valid email address first.';
       notifyListeners();
       return false;
     }
 
-    final auth = _firebaseAuth;
-    if (auth == null) {
-      _lastError =
-          'Password reset requires Firebase Auth (configure google-services.json).';
-      notifyListeners();
-      return false;
-    }
-
-    try {
-      await auth.sendPasswordResetEmail(email: cleanEmail);
-      return true;
-    } on FirebaseAuthException catch (e) {
-      _lastError = e.message ?? 'Could not send password reset email.';
-      notifyListeners();
-      return false;
-    } catch (e) {
-      _lastError = 'Could not send password reset email: $e';
-      notifyListeners();
-      return false;
-    }
+    _lastError =
+        'Self-service password reset email is not configured on the API server yet.';
+    notifyListeners();
+    return false;
   }
 
   @override
   Future<void> signOut() async {
-    try {
-      await _firebaseAuth?.signOut();
-    } catch (_) {}
-    _account = RiderAccount(
+    _account = const RiderAccount(
       uid: 'local-rider',
       displayName: 'Rider',
       isSignedIn: false,
-      isFirebaseBacked: _firebaseAuth != null,
+      isServerBacked: false,
     );
     try {
       final prefs = await SharedPreferences.getInstance();
       await prefs.setBool(_keySignedIn, false);
+      await prefs.remove(_keyToken);
     } catch (_) {}
     notifyListeners();
   }
@@ -260,17 +266,14 @@ class AppRiderAuthService extends ChangeNotifier implements RiderAuthService {
   @override
   Future<void> deleteAccountAndLocalData() async {
     try {
-      await _firebaseAuth?.currentUser?.delete();
-    } catch (_) {}
-    try {
       final prefs = await SharedPreferences.getInstance();
       await prefs.clear();
     } catch (_) {}
-    _account = RiderAccount(
+    _account = const RiderAccount(
       uid: 'local-rider',
       displayName: 'Rider',
       isSignedIn: false,
-      isFirebaseBacked: _firebaseAuth != null,
+      isServerBacked: false,
     );
     notifyListeners();
   }
@@ -284,6 +287,19 @@ class AppRiderAuthService extends ChangeNotifier implements RiderAuthService {
       }
       await prefs.setString(_keyName, _account.displayName);
       await prefs.setString(_keyUid, _account.uid);
+      if (_account.accessToken != null) {
+        await prefs.setString(_keyToken, _account.accessToken!);
+      }
     } catch (_) {}
+  }
+
+  String? _extractError(String body) {
+    try {
+      final decoded = jsonDecode(body);
+      if (decoded is Map<String, dynamic> && decoded['detail'] != null) {
+        return decoded['detail'].toString();
+      }
+    } catch (_) {}
+    return null;
   }
 }

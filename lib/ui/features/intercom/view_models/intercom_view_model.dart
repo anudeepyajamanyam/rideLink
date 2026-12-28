@@ -72,7 +72,7 @@ class IntercomViewModel extends ChangeNotifier {
   String? _statusMessage;
   String? get statusMessage => _statusMessage;
 
-  bool get isFirebaseBacked => _rideRepository.isFirebaseBacked;
+  bool get isServerBacked => _rideRepository.isServerBacked;
   AudioSharingState get audioSharingState => _audioSharingService.state;
   NetworkMode get networkMode => _networkService.selectedMode;
   SignalQuality get signalQuality => _networkService.signalQuality;

@@ -1,7 +1,5 @@
 import 'dart:async';
 import 'dart:math';
-import 'package:cloud_firestore/cloud_firestore.dart';
-import 'package:firebase_auth/firebase_auth.dart';
 import 'package:uuid/uuid.dart';
 import '../../domain/models/expense.dart';
 import '../../domain/models/ride_group.dart';
@@ -9,7 +7,7 @@ import '../../domain/models/ride_pin.dart';
 import '../../domain/models/rider.dart';
 
 abstract class RideRepository {
-  bool get isFirebaseBacked;
+  bool get isServerBacked;
   String get currentUserId;
   RideGroup? get currentGroup;
 
@@ -64,276 +62,8 @@ abstract class RideRepository {
   });
 }
 
-/// Live multi-device repository backed by Firebase Auth + Cloud Firestore.
-class FirebaseRideRepository implements RideRepository {
-  FirebaseRideRepository({
-    required FirebaseFirestore firestore,
-    required FirebaseAuth auth,
-  })  : _firestore = firestore,
-        _auth = auth;
-
-  final FirebaseFirestore _firestore;
-  final FirebaseAuth _auth;
-  final _uuid = const Uuid();
-  final _groupController = StreamController<RideGroup?>.broadcast();
-  RideGroup? _currentGroup;
-
-  @override
-  bool get isFirebaseBacked => true;
-
-  @override
-  String get currentUserId => _auth.currentUser?.uid ?? 'anon_rider';
-
-  @override
-  RideGroup? get currentGroup => _currentGroup;
-
-  Future<String> _ensureSignedIn() async {
-    if (_auth.currentUser == null) {
-      await _auth.signInAnonymously();
-    }
-    return _auth.currentUser!.uid;
-  }
-
-  String _generateCode() {
-    const chars = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
-    final rand = Random.secure();
-    return List.generate(6, (_) => chars[rand.nextInt(chars.length)]).join();
-  }
-
-  @override
-  Stream<RideGroup?> watchCurrentGroup() => _groupController.stream;
-
-  @override
-  Stream<List<Rider>> watchMembers(String rideId) {
-    return _firestore
-        .collection('rides')
-        .doc(rideId)
-        .collection('members')
-        .snapshots()
-        .map(
-          (snap) => snap.docs
-              .map((d) => Rider.fromMap(d.data(), currentUserId: currentUserId))
-              .toList(),
-        );
-  }
-
-  @override
-  Stream<List<RidePin>> watchPins(String rideId) {
-    return _firestore
-        .collection('rides')
-        .doc(rideId)
-        .collection('pins')
-        .orderBy('createdAt', descending: true)
-        .snapshots()
-        .map((snap) => snap.docs.map((d) => RidePin.fromMap(d.data())).toList());
-  }
-
-  @override
-  Stream<List<Expense>> watchExpenses(String rideId) {
-    return _firestore
-        .collection('rides')
-        .doc(rideId)
-        .collection('expenses')
-        .orderBy('createdAt', descending: true)
-        .snapshots()
-        .map((snap) => snap.docs.map((d) => Expense.fromMap(d.data())).toList());
-  }
-
-  @override
-  Future<RideGroup> createRideGroup({
-    required String groupName,
-    required String riderName,
-    required String bikeName,
-    required String intercomBrand,
-  }) async {
-    final uid = await _ensureSignedIn();
-    final rideId = _uuid.v4();
-    final group = RideGroup(
-      id: rideId,
-      name: groupName,
-      code: _generateCode(),
-      createdBy: uid,
-      memberIds: [uid],
-      createdAt: DateTime.now(),
-    );
-
-    await _firestore.collection('rides').doc(rideId).set(group.toMap());
-    await _firestore
-        .collection('rides')
-        .doc(rideId)
-        .collection('members')
-        .doc(uid)
-        .set(
-          Rider(
-            uid: uid,
-            displayName: riderName,
-            bikeName: bikeName,
-            intercomBrand: intercomBrand,
-            lat: 12.9716,
-            lng: 77.5946,
-            isCurrentUser: true,
-          ).toMap(),
-        );
-
-    _currentGroup = group;
-    _groupController.add(group);
-    return group;
-  }
-
-  @override
-  Future<RideGroup?> joinRideByCode({
-    required String code,
-    required String riderName,
-    required String bikeName,
-    required String intercomBrand,
-  }) async {
-    final uid = await _ensureSignedIn();
-    final query = await _firestore
-        .collection('rides')
-        .where('code', isEqualTo: code.trim().toUpperCase())
-        .where('isActive', isEqualTo: true)
-        .limit(1)
-        .get();
-
-    if (query.docs.isEmpty) return null;
-
-    final doc = query.docs.first;
-    final group = RideGroup.fromMap(doc.data(), docId: doc.id);
-    if (!group.memberIds.contains(uid)) {
-      await doc.reference.update({
-        'memberIds': FieldValue.arrayUnion([uid]),
-      });
-    }
-
-    await doc.reference.collection('members').doc(uid).set(
-          Rider(
-            uid: uid,
-            displayName: riderName,
-            bikeName: bikeName,
-            intercomBrand: intercomBrand,
-            lat: 12.9716,
-            lng: 77.5946,
-            isCurrentUser: true,
-          ).toMap(),
-          SetOptions(merge: true),
-        );
-
-    final updated = group.copyWith(
-      memberIds: {...group.memberIds, uid}.toList(),
-    );
-    _currentGroup = updated;
-    _groupController.add(updated);
-    return updated;
-  }
-
-  @override
-  Future<void> updateSelfState({
-    required String rideId,
-    double? lat,
-    double? lng,
-    double? speedKmh,
-    double? heading,
-    bool? isSpeaking,
-    bool? isMuted,
-    String? intercomBrand,
-    RiderRole? role,
-  }) async {
-    final uid = await _ensureSignedIn();
-    // Cost & privacy rule: keep live GPS coordinates OUT of Firestore.
-    // Only non-location voice/role metadata is persisted here.
-    final updates = <String, dynamic>{
-      'updatedAt': DateTime.now().toIso8601String(),
-    };
-    if (isSpeaking != null) updates['isSpeaking'] = isSpeaking;
-    if (isMuted != null) updates['isMuted'] = isMuted;
-    if (intercomBrand != null) updates['intercomBrand'] = intercomBrand;
-    if (role != null) updates['role'] = role.name;
-
-    await _firestore
-        .collection('rides')
-        .doc(rideId)
-        .collection('members')
-        .doc(uid)
-        .set(updates, SetOptions(merge: true));
-  }
-
-  @override
-  Future<void> addMemberManually({
-    required String rideId,
-    required String name,
-    required String bikeName,
-    required String intercomBrand,
-    RiderRole role = RiderRole.member,
-  }) async {
-    final uid = _uuid.v4();
-    await _firestore
-        .collection('rides')
-        .doc(rideId)
-        .collection('members')
-        .doc(uid)
-        .set(
-          Rider(
-            uid: uid,
-            displayName: name,
-            bikeName: bikeName,
-            intercomBrand: intercomBrand,
-            lat: 12.9716,
-            lng: 77.5946,
-            role: role,
-            updatedAt: DateTime.now(),
-          ).toMap(),
-        );
-  }
-
-  @override
-  Future<void> addPin(String rideId, RidePin pin) async {
-    await _firestore
-        .collection('rides')
-        .doc(rideId)
-        .collection('pins')
-        .doc(pin.id)
-        .set(pin.toMap());
-  }
-
-  @override
-  Future<void> addExpense(String rideId, Expense expense) async {
-    await _firestore
-        .collection('rides')
-        .doc(rideId)
-        .collection('expenses')
-        .doc(expense.id)
-        .set(expense.toMap());
-  }
-
-  @override
-  Future<void> settleDebt({
-    required String rideId,
-    required String fromUid,
-    required String toUid,
-    required double amount,
-    required String fromName,
-    required String toName,
-  }) async {
-    final id = _uuid.v4();
-    await addExpense(
-      rideId,
-      Expense(
-        id: id,
-        title: '$fromName settled with $toName',
-        category: ExpenseCategory.settlement,
-        amount: amount,
-        paidBy: fromUid,
-        splitAmong: [toUid],
-        isSettlement: true,
-        createdBy: currentUserId,
-        createdAt: DateTime.now(),
-      ),
-    );
-  }
-}
-
 /// Clean local repository with NO fake demo riders/data.
-/// Used when Firebase is not configured or while offline: starts empty until
+/// Used when the API server is not configured or while offline: starts empty until
 /// the rider creates or joins a room.
 class LocalRideRepository implements RideRepository {
   final _uuid = const Uuid();
@@ -348,7 +78,7 @@ class LocalRideRepository implements RideRepository {
   final List<Expense> _expenses = [];
 
   @override
-  bool get isFirebaseBacked => false;
+  bool get isServerBacked => false;
 
   @override
   String get currentUserId => 'rider_self';
@@ -597,7 +327,7 @@ class LocalDemoRideRepository implements RideRepository {
   final List<Expense> _expenses = [];
 
   @override
-  bool get isFirebaseBacked => false;
+  bool get isServerBacked => false;
 
   @override
   String get currentUserId => 'rider_you';

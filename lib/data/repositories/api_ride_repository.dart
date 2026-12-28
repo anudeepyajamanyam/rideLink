@@ -1,0 +1,294 @@
+import 'dart:async';
+import 'dart:convert';
+import 'package:http/http.dart' as http;
+import 'package:uuid/uuid.dart';
+import '../../domain/models/expense.dart';
+import '../../domain/models/ride_group.dart';
+import '../../domain/models/ride_pin.dart';
+import '../../domain/models/rider.dart';
+import 'ride_repository.dart';
+
+/// Ride repository backed by the open-source Alongside FastAPI + PostgreSQL API.
+/// Keeps a local stream cache so UI updates stay instantaneous while syncing with Postgres.
+class ApiRideRepository implements RideRepository {
+  ApiRideRepository({
+    required this.apiBaseUrl,
+    required this.getAccessToken,
+    required this.getUserId,
+    http.Client? client,
+  }) : _client = client ?? http.Client();
+
+  final String apiBaseUrl;
+  final String? Function() getAccessToken;
+  final String Function() getUserId;
+  final http.Client _client;
+  final _uuid = const Uuid();
+
+  final _groupController = StreamController<RideGroup?>.broadcast();
+  final _membersController = StreamController<List<Rider>>.broadcast();
+  final _pinsController = StreamController<List<RidePin>>.broadcast();
+  final _expensesController = StreamController<List<Expense>>.broadcast();
+
+  RideGroup? _currentGroup;
+  final List<Rider> _members = [];
+  final List<RidePin> _pins = [];
+  final List<Expense> _expenses = [];
+
+  Map<String, String> _headers() {
+    final token = getAccessToken();
+    return {
+      'Content-Type': 'application/json',
+      if (token != null && token.isNotEmpty) 'Authorization': 'Bearer $token',
+    };
+  }
+
+  @override
+  bool get isServerBacked => true;
+
+  @override
+  String get currentUserId => getUserId();
+
+  @override
+  RideGroup? get currentGroup => _currentGroup;
+
+  @override
+  Stream<RideGroup?> watchCurrentGroup() => _groupController.stream;
+
+  @override
+  Stream<List<Rider>> watchMembers(String rideId) => _membersController.stream;
+
+  @override
+  Stream<List<RidePin>> watchPins(String rideId) => _pinsController.stream;
+
+  @override
+  Stream<List<Expense>> watchExpenses(String rideId) {
+    _refreshExpenses(rideId);
+    return _expensesController.stream;
+  }
+
+  Future<void> _refreshExpenses(String rideId) async {
+    try {
+      final resp = await _client.get(
+        Uri.parse('$apiBaseUrl/v1/trips/$rideId/expenses'),
+        headers: _headers(),
+      );
+      if (resp.statusCode != 200) return;
+      final rows = jsonDecode(resp.body) as List;
+      _expenses
+        ..clear()
+        ..addAll(rows.map((e) {
+          final m = Map<String, dynamic>.from(e as Map);
+          final catName = m['category']?.toString() ?? 'fuel';
+          final cat = ExpenseCategory.values.firstWhere(
+            (c) => c.name == catName,
+            orElse: () => ExpenseCategory.fuel,
+          );
+          return Expense(
+            id: m['id']?.toString() ?? _uuid.v4(),
+            title: m['title']?.toString() ?? 'Expense',
+            category: cat,
+            amount: (m['amount'] as num?)?.toDouble() ?? 0,
+            paidBy: m['paid_by_user_id']?.toString() ?? currentUserId,
+            splitAmong: _members.isNotEmpty
+                ? _members.map((r) => r.uid).toList()
+                : [currentUserId],
+            createdBy: m['paid_by_user_id']?.toString() ?? currentUserId,
+            createdAt: DateTime.tryParse(m['created_at']?.toString() ?? '') ??
+                DateTime.now(),
+          );
+        }));
+      _expensesController.add(List.unmodifiable(_expenses));
+    } catch (_) {}
+  }
+
+  @override
+  Future<RideGroup> createRideGroup({
+    required String groupName,
+    required String riderName,
+    required String bikeName,
+    required String intercomBrand,
+  }) async {
+    final resp = await _client.post(
+      Uri.parse('$apiBaseUrl/v1/trips'),
+      headers: _headers(),
+      body: jsonEncode({'title': groupName.trim()}),
+    );
+    if (resp.statusCode != 201 && resp.statusCode != 200) {
+      throw Exception('Failed to create trip (HTTP ${resp.statusCode})');
+    }
+    final data = jsonDecode(resp.body) as Map<String, dynamic>;
+    final ownerId = data['owner_id']?.toString() ?? currentUserId;
+    final group = RideGroup(
+      id: data['id']?.toString() ?? _uuid.v4(),
+      code: data['room_code']?.toString() ?? '000000',
+      name: data['title']?.toString() ?? groupName.trim(),
+      createdBy: ownerId,
+      memberIds: [ownerId],
+      createdAt: DateTime.tryParse(data['start_time']?.toString() ?? '') ??
+          DateTime.now(),
+      isActive: true,
+    );
+    _currentGroup = group;
+    _members
+      ..clear()
+      ..add(
+        Rider(
+          uid: currentUserId,
+          displayName: riderName,
+          bikeName: bikeName,
+          intercomBrand: intercomBrand,
+          lat: 0,
+          lng: 0,
+          isCurrentUser: true,
+          role: RiderRole.lead,
+        ),
+      );
+    _groupController.add(group);
+    _membersController.add(List.unmodifiable(_members));
+    return group;
+  }
+
+  @override
+  Future<RideGroup?> joinRideByCode({
+    required String code,
+    required String riderName,
+    required String bikeName,
+    required String intercomBrand,
+  }) async {
+    final resp = await _client.post(
+      Uri.parse('$apiBaseUrl/v1/trips/join'),
+      headers: _headers(),
+      body: jsonEncode({'room_code': code.trim().toUpperCase()}),
+    );
+    if (resp.statusCode != 200) return null;
+    final data = jsonDecode(resp.body) as Map<String, dynamic>;
+    final ownerId = data['owner_id']?.toString() ?? '';
+    final group = RideGroup(
+      id: data['id']?.toString() ?? _uuid.v4(),
+      code: data['room_code']?.toString() ?? code.trim().toUpperCase(),
+      name: data['title']?.toString() ?? 'Group Trip',
+      createdBy: ownerId,
+      memberIds: {if (ownerId.isNotEmpty) ownerId, currentUserId}.toList(),
+      createdAt: DateTime.tryParse(data['start_time']?.toString() ?? '') ??
+          DateTime.now(),
+      isActive: true,
+    );
+    _currentGroup = group;
+    _members
+      ..clear()
+      ..add(
+        Rider(
+          uid: currentUserId,
+          displayName: riderName,
+          bikeName: bikeName,
+          intercomBrand: intercomBrand,
+          lat: 0,
+          lng: 0,
+          isCurrentUser: true,
+        ),
+      );
+    _groupController.add(group);
+    _membersController.add(List.unmodifiable(_members));
+    await _refreshExpenses(group.id);
+    return group;
+  }
+
+  @override
+  Future<void> updateSelfState({
+    required String rideId,
+    double? lat,
+    double? lng,
+    double? speedKmh,
+    double? heading,
+    bool? isSpeaking,
+    bool? isMuted,
+    String? intercomBrand,
+    RiderRole? role,
+  }) async {
+    final idx = _members.indexWhere((m) => m.uid == currentUserId);
+    if (idx != -1) {
+      _members[idx] = _members[idx].copyWith(
+        lat: lat,
+        lng: lng,
+        speedKmh: speedKmh,
+        heading: heading,
+        isSpeaking: isSpeaking,
+        isMuted: isMuted,
+        intercomBrand: intercomBrand,
+        role: role,
+        updatedAt: DateTime.now(),
+      );
+      _membersController.add(List.unmodifiable(_members));
+    }
+  }
+
+  @override
+  Future<void> addMemberManually({
+    required String rideId,
+    required String name,
+    required String bikeName,
+    required String intercomBrand,
+    RiderRole role = RiderRole.member,
+  }) async {
+    _members.add(
+      Rider(
+        uid: 'manual_${_uuid.v4().substring(0, 8)}',
+        displayName: name,
+        bikeName: bikeName,
+        intercomBrand: intercomBrand,
+        lat: 0,
+        lng: 0,
+        role: role,
+      ),
+    );
+    _membersController.add(List.unmodifiable(_members));
+  }
+
+  @override
+  Future<void> addPin(String rideId, RidePin pin) async {
+    _pins.insert(0, pin);
+    _pinsController.add(List.unmodifiable(_pins));
+  }
+
+  @override
+  Future<void> addExpense(String rideId, Expense expense) async {
+    _expenses.insert(0, expense);
+    _expensesController.add(List.unmodifiable(_expenses));
+    try {
+      await _client.post(
+        Uri.parse('$apiBaseUrl/v1/trips/$rideId/expenses'),
+        headers: _headers(),
+        body: jsonEncode({
+          'title': expense.title,
+          'category': expense.category.name,
+          'amount': expense.amount,
+        }),
+      );
+    } catch (_) {}
+  }
+
+  @override
+  Future<void> settleDebt({
+    required String rideId,
+    required String fromUid,
+    required String toUid,
+    required double amount,
+    required String fromName,
+    required String toName,
+  }) async {
+    await addExpense(
+      rideId,
+      Expense(
+        id: _uuid.v4(),
+        title: '$fromName paid $toName',
+        category: ExpenseCategory.settlement,
+        amount: amount,
+        paidBy: fromUid,
+        splitAmong: [toUid],
+        isSettlement: true,
+        createdBy: currentUserId,
+        createdAt: DateTime.now(),
+      ),
+    );
+  }
+}

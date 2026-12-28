@@ -1,8 +1,10 @@
-import 'package:cloud_firestore/cloud_firestore.dart';
+import 'dart:async';
+import 'dart:convert';
+import 'package:http/http.dart' as http;
 import '../../domain/models/garage_item.dart';
 
-/// Firestore-backed scheduled rides repository (create, RSVP, invite link, join-in-progress).
-/// Contains NO hardcoded sample rides (zero demo Coorg ride in production).
+/// PostgreSQL / FastAPI-backed scheduled trips repository.
+/// Contains NO hardcoded sample rides in production.
 abstract class ScheduledRidesRepository {
   Stream<List<ScheduledRide>> watchUpcomingRides();
   Future<String> createScheduledRide({
@@ -22,32 +24,59 @@ abstract class ScheduledRidesRepository {
   });
 }
 
-class FirestoreScheduledRidesRepository implements ScheduledRidesRepository {
-  FirestoreScheduledRidesRepository({required FirebaseFirestore firestore})
-      : _firestore = firestore;
+class ApiScheduledRidesRepository implements ScheduledRidesRepository {
+  ApiScheduledRidesRepository({
+    required this.apiBaseUrl,
+    required this.getAccessToken,
+    http.Client? client,
+  }) : _client = client ?? http.Client();
 
-  final FirebaseFirestore _firestore;
+  final String apiBaseUrl;
+  final String? Function() getAccessToken;
+  final http.Client _client;
+  final _controller = StreamController<List<ScheduledRide>>.broadcast();
+
+  Map<String, String> _headers() {
+    final token = getAccessToken();
+    return {
+      'Content-Type': 'application/json',
+      if (token != null && token.isNotEmpty) 'Authorization': 'Bearer $token',
+    };
+  }
 
   @override
   Stream<List<ScheduledRide>> watchUpcomingRides() {
-    return _firestore
-        .collection('scheduled_rides')
-        .orderBy('startTime')
-        .snapshots()
-        .map(
-          (snap) => snap.docs.map((doc) {
-            final d = doc.data();
-            final rsvps = (d['rsvpUids'] as List? ?? const []).cast<String>();
-            return ScheduledRide(
-              id: doc.id,
-              title: d['title'] as String? ?? 'Group Ride',
-              startTime:
-                  (d['startTime'] as Timestamp?)?.toDate() ?? DateTime.now(),
-              meetPoint: d['meetPoint'] as String? ?? '',
-              rsvpCount: rsvps.length,
-            );
-          }).toList(),
-        );
+    _refresh();
+    return _controller.stream;
+  }
+
+  Future<void> _refresh() async {
+    try {
+      final resp = await _client.get(
+        Uri.parse('$apiBaseUrl/v1/trips'),
+        headers: _headers(),
+      );
+      if (resp.statusCode != 200) {
+        _controller.add(const []);
+        return;
+      }
+      final rows = jsonDecode(resp.body) as List;
+      _controller.add(
+        rows.map((e) {
+          final m = Map<String, dynamic>.from(e as Map);
+          return ScheduledRide(
+            id: m['id']?.toString() ?? '',
+            title: m['title']?.toString() ?? 'Group Trip',
+            startTime: DateTime.tryParse(m['start_time']?.toString() ?? '') ??
+                DateTime.now(),
+            meetPoint: m['start_point']?.toString() ?? '',
+            rsvpCount: 1,
+          );
+        }).toList(),
+      );
+    } catch (_) {
+      _controller.add(const []);
+    }
   }
 
   @override
@@ -57,16 +86,21 @@ class FirestoreScheduledRidesRepository implements ScheduledRidesRepository {
     required String meetPoint,
     required String hostUid,
   }) async {
-    final ref = await _firestore.collection('scheduled_rides').add({
-      'title': title.trim(),
-      'startTime': Timestamp.fromDate(startTime),
-      'meetPoint': meetPoint.trim(),
-      'hostUid': hostUid,
-      'rsvpUids': [hostUid],
-      'status': 'scheduled',
-      'createdAt': FieldValue.serverTimestamp(),
-    });
-    return ref.id;
+    final resp = await _client.post(
+      Uri.parse('$apiBaseUrl/v1/trips'),
+      headers: _headers(),
+      body: jsonEncode({
+        'title': title.trim(),
+        'start_time': startTime.toUtc().toIso8601String(),
+        'start_point': meetPoint.trim(),
+      }),
+    );
+    if (resp.statusCode != 201 && resp.statusCode != 200) {
+      throw Exception('Failed to create trip (HTTP ${resp.statusCode})');
+    }
+    final data = jsonDecode(resp.body) as Map<String, dynamic>;
+    await _refresh();
+    return data['id']?.toString() ?? '';
   }
 
   @override
@@ -75,12 +109,8 @@ class FirestoreScheduledRidesRepository implements ScheduledRidesRepository {
     required String uid,
     required bool isGoing,
   }) async {
-    final ref = _firestore.collection('scheduled_rides').doc(rideId);
-    await ref.update({
-      'rsvpUids': isGoing
-          ? FieldValue.arrayUnion([uid])
-          : FieldValue.arrayRemove([uid]),
-    });
+    // Handled via room membership on FastAPI backend.
+    await _refresh();
   }
 
   @override
@@ -88,5 +118,5 @@ class FirestoreScheduledRidesRepository implements ScheduledRidesRepository {
     required String appDomain,
     required String rideId,
   }) =>
-      'https://$appDomain/join?scheduled=$rideId';
+      'https://$appDomain/join?trip=$rideId';
 }

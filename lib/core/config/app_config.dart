@@ -27,7 +27,7 @@ class AppConfig {
     required this.liveKitUrl,
     required this.tokenWorkerBaseUrl,
     required this.openRouteServiceApiKey,
-    required this.rtdbDatabaseUrl,
+    this.apiBaseUrl = '',
     this.enableLiveKit = false,
     this.overpassEndpoint = 'https://overpass-api.de/api/interpreter',
     this.weatherEndpoint = 'https://api.open-meteo.com/v1/forecast',
@@ -42,7 +42,7 @@ class AppConfig {
   final String liveKitUrl;
   final String tokenWorkerBaseUrl;
   final String openRouteServiceApiKey;
-  final String rtdbDatabaseUrl;
+  final String apiBaseUrl;
   final bool enableLiveKit;
   final String overpassEndpoint;
   final String weatherEndpoint;
@@ -61,7 +61,7 @@ class AppConfig {
   bool get hasTripShare => tripShareBaseUrl.trim().isNotEmpty;
   bool get hasOfflineMapsHost => offlineMapsBaseUrl.trim().isNotEmpty;
   bool get hasOrsApiKey => openRouteServiceApiKey.trim().isNotEmpty;
-  bool get hasRtdbUrl => rtdbDatabaseUrl.trim().isNotEmpty;
+  bool get hasApiBaseUrl => apiBaseUrl.trim().isNotEmpty;
 
   factory AppConfig.fromEnvironment() {
     const rawFlavor = String.fromEnvironment('APP_FLAVOR', defaultValue: 'prod');
@@ -76,7 +76,7 @@ class AppConfig {
       liveKitUrl: const String.fromEnvironment('LIVEKIT_URL'),
       tokenWorkerBaseUrl: const String.fromEnvironment('TOKEN_WORKER_URL'),
       openRouteServiceApiKey: const String.fromEnvironment('ORS_API_KEY'),
-      rtdbDatabaseUrl: const String.fromEnvironment('FIREBASE_RTDB_URL'),
+      apiBaseUrl: const String.fromEnvironment('API_BASE_URL'),
       enableLiveKit: const bool.fromEnvironment('ENABLE_LIVEKIT', defaultValue: false),
       overpassEndpoint: const String.fromEnvironment(
         'OVERPASS_ENDPOINT',
@@ -102,7 +102,7 @@ class AppConfig {
         liveKitUrl: '',
         tokenWorkerBaseUrl: '',
         openRouteServiceApiKey: '',
-        rtdbDatabaseUrl: '',
+        apiBaseUrl: '',
       );
 
   static AppFlavor parseFlavor(String raw) {
@@ -125,7 +125,7 @@ class AppConfig {
         'livekit': hasLiveKit,
         'tokenWorker': hasTokenWorker,
         'locationWs': hasLocationWs,
-        'rtdb': hasRtdbUrl,
+        'api': hasApiBaseUrl,
         'tripShare': hasTripShare,
         'offlineMaps': hasOfflineMapsHost,
         'ors': hasOrsApiKey,

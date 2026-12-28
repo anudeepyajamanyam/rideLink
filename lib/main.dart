@@ -1,10 +1,8 @@
 import 'dart:async';
-import 'package:cloud_firestore/cloud_firestore.dart';
-import 'package:firebase_auth/firebase_auth.dart';
-import 'package:firebase_core/firebase_core.dart';
 import 'package:flutter/material.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'core/config/app_config.dart';
+import 'data/repositories/api_ride_repository.dart';
 import 'data/repositories/ride_repository.dart';
 import 'data/services/background_ride_service.dart';
 import 'data/services/bluetooth_audio_service.dart';
@@ -48,25 +46,21 @@ Future<void> main() async {
 
   final config = AppConfig.fromEnvironment();
 
-  var firebaseReady = false;
-  if (!config.useDemo) {
-    try {
-      await Firebase.initializeApp();
-      firebaseReady = Firebase.apps.isNotEmpty;
-    } catch (_) {
-      firebaseReady = false;
-    }
-  }
+  final serverReady = !config.useDemo && config.hasApiBaseUrl;
+  final authService = AppRiderAuthService(
+    apiBaseUrl: serverReady ? config.apiBaseUrl : '',
+  );
+  await authService.initialize();
 
-  final RideRepository rideRepository = firebaseReady
-      ? FirebaseRideRepository(
-          firestore: FirebaseFirestore.instance,
-          auth: FirebaseAuth.instance,
+  final RideRepository rideRepository = serverReady
+      ? ApiRideRepository(
+          apiBaseUrl: config.apiBaseUrl,
+          getAccessToken: () => authService.account.accessToken,
+          getUserId: () => authService.account.uid,
         )
       : LocalRideRepository();
 
   final webrtcService = WebRtcIntercomService(
-    firestore: firebaseReady ? FirebaseFirestore.instance : null,
     turnServerUrl: config.turnServerUrl,
     turnCredentialClient: config.hasTokenWorker
         ? TurnCredentialClient(tokenWorkerBaseUrl: config.tokenWorkerBaseUrl)
@@ -82,7 +76,8 @@ Future<void> main() async {
   runApp(
     AlongsideApp(
       config: config,
-      firebaseReady: firebaseReady,
+      serverReady: serverReady,
+      authService: authService,
       rideRepository: rideRepository,
       webrtcService: webrtcService,
       showOnboarding: showOnboarding,
@@ -97,13 +92,15 @@ class AlongsideApp extends StatefulWidget {
     required this.rideRepository,
     required this.webrtcService,
     this.config,
-    this.firebaseReady = false,
+    this.serverReady = false,
+    this.authService,
     this.showOnboarding = false,
     this.showSplash = false,
   });
 
   final AppConfig? config;
-  final bool firebaseReady;
+  final bool serverReady;
+  final RiderAuthService? authService;
   final RideRepository rideRepository;
   final WebRtcIntercomService webrtcService;
   final bool showOnboarding;
@@ -123,11 +120,12 @@ class _AlongsideAppState extends State<AlongsideApp> {
           ? _AppEntryStage.welcome
           : _AppEntryStage.shell);
   bool _authSignUpMode = false;
-  late final RiderAuthService _authService = AppRiderAuthService(
-    firebaseAuth: widget.rideRepository.isFirebaseBacked
-        ? FirebaseAuth.instance
-        : null,
-  )..initialize();
+  late final RiderAuthService _authService = widget.authService ??
+      (AppRiderAuthService(
+        apiBaseUrl: widget.serverReady
+            ? (widget.config?.apiBaseUrl ?? '')
+            : '',
+      )..initialize());
 
   Future<void> _completeOnboarding() async {
     setState(() => _stage = _AppEntryStage.auth);
@@ -155,7 +153,9 @@ class _AlongsideAppState extends State<AlongsideApp> {
 
   @override
   void dispose() {
-    _authService.dispose();
+    if (widget.authService == null) {
+      _authService.dispose();
+    }
     super.dispose();
   }
 
@@ -219,7 +219,7 @@ class _AlongsideAppState extends State<AlongsideApp> {
         ),
       _AppEntryStage.shell => AlongsideShell(
           config: widget.config ?? AppConfig.fromEnvironment(),
-          firebaseReady: widget.firebaseReady,
+          serverReady: widget.serverReady,
           rideRepository: widget.rideRepository,
           webrtcService: widget.webrtcService,
           authService: _authService,
@@ -244,13 +244,13 @@ class AlongsideShell extends StatefulWidget {
     required this.rideRepository,
     required this.webrtcService,
     this.config,
-    this.firebaseReady = false,
+    this.serverReady = false,
     this.authService,
     this.onToggleTheme,
   });
 
   final AppConfig? config;
-  final bool firebaseReady;
+  final bool serverReady;
   final RideRepository rideRepository;
   final WebRtcIntercomService webrtcService;
   final RiderAuthService? authService;
@@ -297,11 +297,9 @@ class _AlongsideShellState extends State<AlongsideShell> {
       networkService: _networkService,
       deepLinkService: _deepLinkService,
     );
-    final LocationTransport? locationTransport = cfg.hasRtdbUrl
-        ? FirebaseRtdbLocationTransport(databaseUrl: cfg.rtdbDatabaseUrl)
-        : (cfg.hasLocationWs
-            ? WebSocketLocationTransport(wsBaseUrl: cfg.locationWsUrl)
-            : null);
+    final LocationTransport? locationTransport = cfg.hasLocationWs
+        ? WebSocketLocationTransport(wsBaseUrl: cfg.locationWsUrl)
+        : null;
 
     _trackingVm = TrackingViewModel(
       rideRepository: widget.rideRepository,
@@ -331,9 +329,7 @@ class _AlongsideShellState extends State<AlongsideShell> {
     );
     _authService = widget.authService ??
         (AppRiderAuthService(
-          firebaseAuth: widget.rideRepository.isFirebaseBacked
-              ? FirebaseAuth.instance
-              : null,
+          apiBaseUrl: widget.serverReady ? cfg.apiBaseUrl : '',
         )..initialize());
 
     _deepLinkSub = _deepLinkService.incomingRoomCodes.listen((code) {
@@ -493,7 +489,7 @@ class _AlongsideShellState extends State<AlongsideShell> {
       extendBody: false,
       body: Column(
         children: [
-          if (!(widget.config?.useDemo ?? false) && !widget.firebaseReady)
+          if (!(widget.config?.useDemo ?? false) && !widget.serverReady)
             Material(
               color: Colors.amber.shade800,
               child: const SafeArea(
