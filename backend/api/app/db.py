@@ -1,5 +1,6 @@
 from collections.abc import AsyncGenerator
 
+from sqlalchemy import text
 from sqlalchemy.ext.asyncio import (
     AsyncSession,
     async_sessionmaker,
@@ -38,6 +39,18 @@ async def init_db() -> None:
     assert _engine is not None
     async with _engine.begin() as conn:
         await conn.run_sync(Base.metadata.create_all)
+        await conn.execute(
+            text(
+                "ALTER TABLE expenses "
+                "ADD COLUMN IF NOT EXISTS split_among TEXT DEFAULT '[]'"
+            )
+        )
+        await conn.execute(
+            text(
+                "ALTER TABLE expenses "
+                "ADD COLUMN IF NOT EXISTS is_settlement BOOLEAN DEFAULT FALSE"
+            )
+        )
 
 
 async def get_db() -> AsyncGenerator[AsyncSession, None]:

@@ -21,11 +21,11 @@ from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import HTMLResponse
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 from pydantic import BaseModel, EmailStr, Field
-from sqlalchemy import func, select, text
+from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from .config import Settings, get_settings
-from .db import engine, get_db, init_db
+from .db import get_db, init_db
 from .models import Expense, Trip, TripMember, User
 from .security import (
     create_access_token,
@@ -55,19 +55,6 @@ async def lifespan(app: FastAPI):
     )
     try:
         await init_db()
-        async with engine.begin() as conn:
-            await conn.execute(
-                text(
-                    "ALTER TABLE expenses "
-                    "ADD COLUMN IF NOT EXISTS split_among TEXT DEFAULT '[]'"
-                )
-            )
-            await conn.execute(
-                text(
-                    "ALTER TABLE expenses "
-                    "ADD COLUMN IF NOT EXISTS is_settlement BOOLEAN DEFAULT FALSE"
-                )
-            )
     except Exception:
         # Allow /health to respond even if DB is still starting up.
         pass
