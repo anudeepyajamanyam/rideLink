@@ -1,3 +1,4 @@
+import 'package:alongside/core/security/secure_kv_store.dart';
 import 'package:alongside/data/repositories/ride_repository.dart';
 import 'package:alongside/data/services/bluetooth_audio_service.dart';
 import 'package:alongside/data/services/network_resilience_service.dart';
@@ -43,7 +44,10 @@ void main() {
   });
 
   testWidgets('AuthScreen Terms checkbox defaults to unchecked', (tester) async {
-    final auth = AppRiderAuthService(apiBaseUrl: '');
+    final auth = AppRiderAuthService(
+      apiBaseUrl: '',
+      secureStore: InMemorySecureKvStore(),
+    );
     addTearDown(auth.dispose);
 
     await tester.pumpWidget(

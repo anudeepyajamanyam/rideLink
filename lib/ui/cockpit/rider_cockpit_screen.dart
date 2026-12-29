@@ -521,9 +521,9 @@ class _RiderCockpitScreenState extends State<RiderCockpitScreen> {
                             FilledButton.icon(
                               style: FilledButton.styleFrom(
                                 backgroundColor: const Color(0xFFB91C1C),
-                                minimumSize: const Size(0, 40),
+                                minimumSize: const Size(56, 48),
                                 padding:
-                                    const EdgeInsets.symmetric(horizontal: 12),
+                                    const EdgeInsets.symmetric(horizontal: 14),
                               ),
                               onPressed: _confirmAndTriggerSos,
                               icon: const Icon(Icons.sos_rounded, size: 16),
@@ -562,7 +562,7 @@ class _RiderCockpitScreenState extends State<RiderCockpitScreen> {
                         Expanded(
                           flex: 3,
                           child: SizedBox(
-                            height: 54,
+                            height: 56,
                             child: FilledButton.icon(
                               onPressed: () {
                                 HapticFeedback.mediumImpact();
@@ -598,7 +598,7 @@ class _RiderCockpitScreenState extends State<RiderCockpitScreen> {
                         ),
                         const SizedBox(width: 8),
                         SizedBox(
-                          height: 54,
+                          height: 56,
                           child: Semantics(
                             button: true,
                             label: isSpeakerMode
@@ -638,7 +638,7 @@ class _RiderCockpitScreenState extends State<RiderCockpitScreen> {
                         Expanded(
                           flex: 2,
                           child: SizedBox(
-                            height: 54,
+                            height: 56,
                             child: FilledButton.tonalIcon(
                               onPressed: _openAlertsSheet,
                               style: FilledButton.styleFrom(

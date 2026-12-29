@@ -4,6 +4,7 @@ import '../../../data/services/emergency_card_repository.dart';
 import '../../../domain/models/emergency_card.dart';
 import '../../../domain/models/rider_profile.dart';
 import '../../core/theme.dart';
+import '../../core/vehicle_artwork.dart';
 import '../safety/emergency_card_sheet.dart';
 import 'rider_profile_sheet.dart';
 
@@ -173,31 +174,14 @@ class _RiderSetupScreenState extends State<RiderSetupScreen> {
                     Card(
                       child: ListTile(
                         contentPadding: const EdgeInsets.all(14),
-                        leading: Container(
+                        leading: SizedBox(
                           width: 56,
                           height: 44,
-                          decoration: BoxDecoration(
-                            color: AlongsideTheme.accentSoft,
-                            borderRadius: BorderRadius.circular(12),
+                          child: VehicleArtwork(
+                            vehicleLabel: _profile.fullBikeName,
+                            isPillion: isPillion,
+                            compact: true,
                           ),
-                          child: (!isPillion && (_profile.bikeImageUrl ?? '').isNotEmpty)
-                              ? ClipRRect(
-                                  borderRadius: BorderRadius.circular(12),
-                                  child: Image.network(
-                                    _profile.bikeImageUrl!,
-                                    fit: BoxFit.cover,
-                                    errorBuilder: (_, _, _) => const Icon(
-                                      Icons.two_wheeler_rounded,
-                                      color: AlongsideTheme.brandOrange,
-                                    ),
-                                  ),
-                                )
-                              : Icon(
-                                  isPillion
-                                      ? Icons.airline_seat_recline_normal_rounded
-                                      : Icons.two_wheeler_rounded,
-                                  color: AlongsideTheme.brandOrange,
-                                ),
                         ),
                         title: Text(
                           isPillion ? 'Pillion / Passenger' : _profile.fullBikeName,

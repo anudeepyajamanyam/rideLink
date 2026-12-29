@@ -155,6 +155,8 @@ class OpenSourceBikeCatalogService implements BikeCatalogService {
     }
     return null;
   }
+
+  void close() => _client.close();
 }
 
 class DemoBikeCatalogService implements BikeCatalogService {

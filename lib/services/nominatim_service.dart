@@ -31,10 +31,12 @@ class NominatimService {
         'limit': '$limit',
         'addressdetails': '0',
       });
-      final resp = await _client.get(
-        uri,
-        headers: const {'User-Agent': 'Alongside/1.0 (https://alongside.app)'},
-      );
+      final resp = await _client
+          .get(
+            uri,
+            headers: const {'User-Agent': 'Alongside/1.0 (https://alongside.app)'},
+          )
+          .timeout(const Duration(seconds: 6));
       if (resp.statusCode != 200) return const [];
       final raw = jsonDecode(resp.body) as List;
       return raw.map((item) {

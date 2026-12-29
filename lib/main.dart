@@ -98,9 +98,17 @@ Future<void> main() async {
   });
 
   bool showOnboarding = true;
+  ThemeMode initialThemeMode = ThemeMode.dark;
   try {
     final prefs = await SharedPreferences.getInstance();
     showOnboarding = !(prefs.getBool('alongside_onboarded_v1') ?? false);
+    final savedTheme = prefs.getString('alongside_theme_mode_v1');
+    initialThemeMode = switch (savedTheme) {
+      'light' => ThemeMode.light,
+      'dark' => ThemeMode.dark,
+      'system' => ThemeMode.system,
+      _ => ThemeMode.dark,
+    };
   } catch (_) {}
 
   runApp(
@@ -113,6 +121,7 @@ Future<void> main() async {
       locationTransport: sharedWsTransport,
       showOnboarding: showOnboarding,
       showSplash: true,
+      initialThemeMode: initialThemeMode,
     ),
   );
 }
@@ -128,6 +137,7 @@ class AlongsideApp extends StatefulWidget {
     this.authService,
     this.showOnboarding = false,
     this.showSplash = false,
+    this.initialThemeMode = ThemeMode.light,
   });
 
   final AppConfig? config;
@@ -138,6 +148,7 @@ class AlongsideApp extends StatefulWidget {
   final LocationTransport? locationTransport;
   final bool showOnboarding;
   final bool showSplash;
+  final ThemeMode initialThemeMode;
 
   @override
   State<AlongsideApp> createState() => _AlongsideAppState();
@@ -146,7 +157,7 @@ class AlongsideApp extends StatefulWidget {
 enum _AppEntryStage { splash, welcome, onboarding, auth, riderSetup, shell }
 
 class _AlongsideAppState extends State<AlongsideApp> {
-  ThemeMode _themeMode = ThemeMode.light;
+  late ThemeMode _themeMode = widget.initialThemeMode;
   late _AppEntryStage _stage = widget.showSplash
       ? _AppEntryStage.splash
       : (widget.showOnboarding
@@ -196,6 +207,10 @@ class _AlongsideAppState extends State<AlongsideApp> {
         ThemeMode.system => ThemeMode.light,
       };
     });
+    final name = _themeMode.name;
+    SharedPreferences.getInstance()
+        .then((prefs) => prefs.setString('alongside_theme_mode_v1', name))
+        .catchError((_) => false);
   }
 
   @override

@@ -189,13 +189,14 @@ class _BreathingVoiceRingState extends State<BreathingVoiceRing>
 
   @override
   Widget build(BuildContext context) {
+    final reduceMotion = MediaQuery.maybeDisableAnimationsOf(context) ?? false;
     return SizedBox(
       width: 224,
       height: 224,
       child: AnimatedBuilder(
         animation: _ctrl,
         builder: (context, child) {
-          final pulse = _ctrl.value;
+          final pulse = reduceMotion ? 0.0 : _ctrl.value;
           final haloSize = widget.isSpeaking
               ? 206 + (pulse * 18)
               : (widget.isActive ? 202 + (pulse * 10) : 204.0);
@@ -275,6 +276,7 @@ class _SpeakingBarsState extends State<SpeakingBars>
     if (!widget.isActive) {
       return const SizedBox(width: 20, height: 16);
     }
+    final reduceMotion = MediaQuery.maybeDisableAnimationsOf(context) ?? false;
     return AnimatedBuilder(
       animation: _ctrl,
       builder: (context, _) {
@@ -282,7 +284,8 @@ class _SpeakingBarsState extends State<SpeakingBars>
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.center,
           children: List.generate(5, (i) {
-            final wave = math.sin((_ctrl.value * math.pi * 2) + (i * 1.1));
+            final t = reduceMotion ? 0.25 : _ctrl.value;
+            final wave = math.sin((t * math.pi * 2) + (i * 1.1));
             final h = 6 + ((wave + 1) / 2) * 14;
             return Container(
               width: 3,
@@ -327,7 +330,7 @@ class SignalPill extends StatelessWidget {
           'Fair',
         ),
       SignalQuality.weak => (
-          AlongsideTheme.accentWarn,
+          const Color(0xFF92400E),
           const Color(0xFFFEF3C7),
           'Low-BW',
         ),
@@ -397,7 +400,7 @@ class FloatingPillNav extends StatelessWidget {
         padding: const EdgeInsets.fromLTRB(18, 4, 18, 14),
         child: Container(
           height: 64,
-          padding: const EdgeInsets.all(6),
+          padding: const EdgeInsets.all(4),
           decoration: BoxDecoration(
             color: Theme.of(context).colorScheme.surface,
             borderRadius: BorderRadius.circular(36),

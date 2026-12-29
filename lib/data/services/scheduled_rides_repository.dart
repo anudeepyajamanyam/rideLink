@@ -118,5 +118,10 @@ class ApiScheduledRidesRepository implements ScheduledRidesRepository {
     required String appDomain,
     required String rideId,
   }) =>
-      'https://$appDomain/join?trip=$rideId';
+      'https://$appDomain/join/$rideId';
+
+  void dispose() {
+    _controller.close();
+    _client.close();
+  }
 }

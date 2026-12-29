@@ -177,6 +177,10 @@ class ApiRideRepository implements RideRepository {
         Uri.parse('$apiBaseUrl/v1/trips'),
         headers: _headers(),
       );
+      if (resp.statusCode == 401) {
+        onUnauthorized?.call();
+        return const [];
+      }
       if (resp.statusCode != 200) return const [];
       final rows = jsonDecode(resp.body) as List;
       return rows.map((e) => Map<String, dynamic>.from(e as Map)).toList();
@@ -193,6 +197,10 @@ class ApiRideRepository implements RideRepository {
         Uri.parse('$apiBaseUrl/v1/trips/$rideId/members'),
         headers: _headers(),
       );
+      if (resp.statusCode == 401) {
+        onUnauthorized?.call();
+        return const [];
+      }
       if (resp.statusCode != 200) return const [];
       final rows = jsonDecode(resp.body) as List;
       return rows.map((e) {
@@ -226,6 +234,10 @@ class ApiRideRepository implements RideRepository {
         Uri.parse('$apiBaseUrl/v1/trips/$rideId/leave'),
         headers: _headers(),
       );
+      if (resp.statusCode == 401) {
+        onUnauthorized?.call();
+        return false;
+      }
       if (_currentGroup?.id == rideId) {
         resetLocalState();
       }

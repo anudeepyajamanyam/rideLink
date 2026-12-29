@@ -8,8 +8,10 @@ import '../../../services/audio_router_service.dart';
 import '../../../services/auth_service.dart';
 import '../../cockpit/intercom_pairing_sheet.dart';
 import '../../core/theme.dart';
+import '../../core/vehicle_artwork.dart';
 import '../onboarding/rider_profile_sheet.dart';
 import '../safety/emergency_card_sheet.dart';
+import 'garage_documents_sheet.dart';
 
 class ProfileView extends StatefulWidget {
   const ProfileView({
@@ -427,19 +429,12 @@ class _ProfileViewState extends State<ProfileView> {
                           ],
                         ),
                         const SizedBox(height: 8),
-                        if ((profile.bikeImageUrl ?? '').isNotEmpty) ...[
-                          ClipRRect(
-                            borderRadius: BorderRadius.circular(14),
-                            child: Image.network(
-                              profile.bikeImageUrl!,
-                              height: 130,
-                              width: double.infinity,
-                              fit: BoxFit.cover,
-                              errorBuilder: (_, _, _) => const SizedBox.shrink(),
-                            ),
-                          ),
-                          const SizedBox(height: 10),
-                        ],
+                        VehicleArtwork(
+                          vehicleLabel: profile.fullBikeName,
+                          isPillion: profile.riderType.isPillion,
+                          height: 128,
+                        ),
+                        const SizedBox(height: 10),
                         _InfoRow(label: 'Rider Name', value: profile.name),
                         _InfoRow(label: 'Rider Type', value: profile.riderType.label),
                         _InfoRow(
@@ -511,40 +506,81 @@ class _ProfileViewState extends State<ProfileView> {
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        const Row(
+                        Row(
                           children: [
-                            Icon(Icons.folder_shared_rounded,
+                            const Icon(Icons.folder_shared_rounded,
                                 color: AlongsideTheme.accentAmber),
-                            SizedBox(width: 8),
-                            Text(
-                              'Bike Documents & Service',
-                              style: TextStyle(
-                                fontSize: 16,
-                                fontWeight: FontWeight.w800,
+                            const SizedBox(width: 8),
+                            const Expanded(
+                              child: Text(
+                                'Bike Documents & Service',
+                                style: TextStyle(
+                                  fontSize: 16,
+                                  fontWeight: FontWeight.w800,
+                                ),
                               ),
+                            ),
+                            FilledButton.tonal(
+                              onPressed: () => showModalBottomSheet<void>(
+                                context: context,
+                                isScrollControlled: true,
+                                shape: const RoundedRectangleBorder(
+                                  borderRadius: BorderRadius.vertical(
+                                    top: Radius.circular(24),
+                                  ),
+                                ),
+                                builder: (_) => GarageDocumentsSheet(
+                                  repository: _garageRepo,
+                                ),
+                              ),
+                              child: const Text('Manage'),
                             ),
                           ],
                         ),
                         const SizedBox(height: 10),
-                        ..._garageRepo.documents.map(
-                          (doc) => _InfoRow(
-                            label: doc.kind.label,
-                            value: doc.isExpiringSoon()
-                                ? '${doc.referenceNumber} (Expiring soon)'
-                                : doc.referenceNumber,
+                        if (_garageRepo.documents.isEmpty)
+                          const Padding(
+                            padding: EdgeInsets.symmetric(vertical: 6),
+                            child: Text(
+                              'No documents saved yet. Tap Manage to add RC, Insurance, PUC, or DL.',
+                              style: TextStyle(
+                                fontSize: 12.5,
+                                color: AlongsideTheme.textSecondary,
+                              ),
+                            ),
+                          )
+                        else
+                          ..._garageRepo.documents.map(
+                            (doc) => _InfoRow(
+                              label: doc.kind.label,
+                              value: doc.isExpiringSoon()
+                                  ? '${doc.referenceNumber} (Expiring soon)'
+                                  : doc.referenceNumber,
+                            ),
                           ),
-                        ),
                         const Divider(height: 18),
-                        ..._garageRepo.reminders.map(
-                          (rem) => CheckboxListTile(
-                            dense: true,
-                            contentPadding: EdgeInsets.zero,
-                            value: rem.completed,
-                            onChanged: (_) => _garageRepo.toggleReminder(rem.id),
-                            title: Text(rem.title),
-                            subtitle: Text('Due at ${rem.dueKm} km'),
+                        if (_garageRepo.reminders.isEmpty)
+                          const Padding(
+                            padding: EdgeInsets.symmetric(vertical: 4),
+                            child: Text(
+                              'No service reminders yet.',
+                              style: TextStyle(
+                                fontSize: 12.5,
+                                color: AlongsideTheme.textSecondary,
+                              ),
+                            ),
+                          )
+                        else
+                          ..._garageRepo.reminders.map(
+                            (rem) => CheckboxListTile(
+                              dense: true,
+                              contentPadding: EdgeInsets.zero,
+                              value: rem.completed,
+                              onChanged: (_) => _garageRepo.toggleReminder(rem.id),
+                              title: Text(rem.title),
+                              subtitle: Text('Due at ${rem.dueKm} km'),
+                            ),
                           ),
-                        ),
                       ],
                     ),
                   ),

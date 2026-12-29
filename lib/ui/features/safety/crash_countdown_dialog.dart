@@ -50,20 +50,25 @@ class _CrashCountdownDialogState extends State<CrashCountdownDialog> {
 
   @override
   Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
     final progress = _secondsLeft / widget.initialSeconds;
     return PopScope(
       canPop: false,
       child: AlertDialog(
-        backgroundColor: AlongsideTheme.cardDark,
+        backgroundColor: scheme.surface,
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(26)),
-        title: const Row(
+        title: Row(
           children: [
-            Icon(Icons.warning_rounded, color: AlongsideTheme.accentRed, size: 28),
-            SizedBox(width: 10),
+            const Icon(Icons.warning_rounded, color: AlongsideTheme.accentRed, size: 28),
+            const SizedBox(width: 10),
             Expanded(
               child: Text(
                 'Impact detected — Are you OK?',
-                style: TextStyle(fontSize: 18, fontWeight: FontWeight.w800),
+                style: TextStyle(
+                  fontSize: 18,
+                  fontWeight: FontWeight.w800,
+                  color: scheme.onSurface,
+                ),
               ),
             ),
           ],
@@ -71,11 +76,11 @@ class _CrashCountdownDialogState extends State<CrashCountdownDialog> {
         content: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
-            const Text(
+            Text(
               'Sending SOS with your live location and Emergency Card to your group & contacts in:',
               style: TextStyle(
                 fontSize: 13,
-                color: AlongsideTheme.textSecondary,
+                color: scheme.onSurfaceVariant,
               ),
             ),
             const SizedBox(height: 18),
@@ -88,7 +93,7 @@ class _CrashCountdownDialogState extends State<CrashCountdownDialog> {
                   child: CircularProgressIndicator(
                     value: progress,
                     strokeWidth: 7,
-                    backgroundColor: AlongsideTheme.surfaceElevated,
+                    backgroundColor: scheme.surfaceContainerHighest,
                     color: AlongsideTheme.accentRed,
                   ),
                 ),

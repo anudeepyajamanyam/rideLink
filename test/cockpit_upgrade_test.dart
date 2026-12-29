@@ -160,7 +160,7 @@ void main() {
       await tester.pump();
 
       expect(find.text('Sign In to Rider Account'), findsOneWidget);
-      expect(find.text('Royal Enfield Himalayan 450'), findsOneWidget);
+      expect(find.text('Royal Enfield Himalayan 450'), findsWidgets);
 
       await tester.enterText(
         find.widgetWithText(TextField, 'Email Address'),

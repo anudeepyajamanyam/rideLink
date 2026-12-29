@@ -215,10 +215,10 @@ class _RiderMapWidgetState extends State<RiderMapWidget> {
             ),
           ),
 
-        // OSM Attribution
+        // OSM Attribution (lifted above floating cockpit dock)
         Positioned(
           left: 12,
-          bottom: 12,
+          bottom: 96,
           child: Container(
             padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
             decoration: BoxDecoration(
@@ -232,16 +232,20 @@ class _RiderMapWidgetState extends State<RiderMapWidget> {
           ),
         ),
 
-        // Floating Locate Me FAB
+        // Floating Locate Me FAB (lifted above floating cockpit dock, >=56dp)
         Positioned(
           right: 16,
-          bottom: 16,
-          child: FloatingActionButton(
-            heroTag: 'cockpit_locate_me_fab',
-            backgroundColor: const Color(0xFF1E293B),
-            foregroundColor: const Color(0xFF38BDF8),
-            onPressed: _handleLocateMe,
-            child: const Icon(Icons.my_location),
+          bottom: 96,
+          child: SizedBox(
+            width: 56,
+            height: 56,
+            child: FloatingActionButton(
+              heroTag: 'cockpit_locate_me_fab',
+              backgroundColor: const Color(0xFF1E293B),
+              foregroundColor: const Color(0xFF38BDF8),
+              onPressed: _handleLocateMe,
+              child: const Icon(Icons.my_location),
+            ),
           ),
         ),
       ],

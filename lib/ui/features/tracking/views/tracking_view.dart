@@ -293,10 +293,15 @@ class _TrackingViewState extends State<TrackingView> {
         ),
       );
 
-      await ctrl.addGeoJsonSource(
+      await ctrl.addSource(
         _poisSourceId,
-        _buildPoisGeoJson(vm),
-        promoteId: 'id',
+        ml.GeojsonSourceProperties(
+          data: _buildPoisGeoJson(vm),
+          cluster: true,
+          clusterRadius: 48,
+          clusterMaxZoom: 13,
+          promoteId: 'id',
+        ),
       );
       await ctrl.addCircleLayer(
         _poisSourceId,
@@ -1091,8 +1096,8 @@ class _TrackingViewState extends State<TrackingView> {
                     TactileScale(
                       onTap: vm.call112,
                       child: Container(
-                        width: 48,
-                        height: 48,
+                        width: 56,
+                        height: 56,
                         decoration: BoxDecoration(
                           color: AlongsideTheme.cardDark,
                           shape: BoxShape.circle,
@@ -1102,7 +1107,7 @@ class _TrackingViewState extends State<TrackingView> {
                           child: Text(
                             '112',
                             style: TextStyle(
-                              fontSize: 12.5,
+                              fontSize: 13.5,
                               fontWeight: FontWeight.w800,
                               color: AlongsideTheme.accentRed,
                             ),

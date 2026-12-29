@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import '../../../data/services/bike_catalog_service.dart';
 import '../../../domain/models/rider_profile.dart';
 import '../../core/theme.dart';
+import '../../core/vehicle_artwork.dart';
 
 class RiderProfileSheet extends StatefulWidget {
   const RiderProfileSheet({
@@ -27,7 +28,7 @@ class _RiderProfileSheetState extends State<RiderProfileSheet> {
   List<String> _models = const [];
   String? _bikeImageUrl;
   bool _loadingModels = false;
-  bool _loadingImage = false;
+  int _modelRequestSeq = 0;
 
   @override
   void initState() {
@@ -48,9 +49,10 @@ class _RiderProfileSheetState extends State<RiderProfileSheet> {
     String make, {
     bool pickFirstIfMissing = false,
   }) async {
+    final reqSeq = ++_modelRequestSeq;
     setState(() => _loadingModels = true);
     final list = await widget.bikeCatalogService.fetchModelsForMake(make);
-    if (!mounted) return;
+    if (!mounted || reqSeq != _modelRequestSeq) return;
     setState(() {
       _models = list;
       _loadingModels = false;
@@ -59,17 +61,6 @@ class _RiderProfileSheetState extends State<RiderProfileSheet> {
           !list.contains(_selectedModel)) {
         _selectedModel = list.first;
       }
-    });
-    _loadBikeImage(make, _selectedModel);
-  }
-
-  Future<void> _loadBikeImage(String make, String model) async {
-    setState(() => _loadingImage = true);
-    final url = await widget.bikeCatalogService.fetchBikeImageUrl(make, model);
-    if (!mounted) return;
-    setState(() {
-      _bikeImageUrl = url;
-      _loadingImage = false;
     });
   }
 
@@ -113,7 +104,7 @@ class _RiderProfileSheetState extends State<RiderProfileSheet> {
               ),
               const SizedBox(height: 4),
               const Text(
-                'Auto-selects models via NHTSA vPIC & loads bike photos via Wikipedia.',
+                'Auto-populates models via NHTSA vPIC with clean offline vector artwork.',
                 style: TextStyle(
                   fontSize: 12.5,
                   color: AlongsideTheme.textSecondary,
@@ -121,24 +112,11 @@ class _RiderProfileSheetState extends State<RiderProfileSheet> {
               ),
               const SizedBox(height: 14),
 
-              // Bike Photo Preview
-              Container(
+              // Offline Vehicle Vector Preview
+              VehicleArtwork(
+                vehicleLabel: '$_selectedMake $_selectedModel',
+                isPillion: _riderType.isPillion,
                 height: 136,
-                width: double.infinity,
-                decoration: BoxDecoration(
-                  color: AlongsideTheme.bgDark,
-                  borderRadius: BorderRadius.circular(20),
-                ),
-                clipBehavior: Clip.antiAlias,
-                child: _loadingImage
-                    ? const Center(child: CircularProgressIndicator())
-                    : (_bikeImageUrl != null
-                        ? Image.network(
-                            _bikeImageUrl!,
-                            fit: BoxFit.cover,
-                            errorBuilder: (_, _, _) => _bikePlaceholder(),
-                          )
-                        : _bikePlaceholder()),
               ),
               const SizedBox(height: 14),
 
@@ -175,6 +153,7 @@ class _RiderProfileSheetState extends State<RiderProfileSheet> {
 
               // Make dropdown
               DropdownButtonFormField<String>(
+                key: ValueKey('make-$_selectedMake'),
                 initialValue:
                     makes.contains(_selectedMake) ? _selectedMake : makes.first,
                 decoration: const InputDecoration(labelText: 'Bike Brand'),
@@ -183,7 +162,10 @@ class _RiderProfileSheetState extends State<RiderProfileSheet> {
                     .toList(),
                 onChanged: (val) {
                   if (val == null) return;
-                  setState(() => _selectedMake = val);
+                  setState(() {
+                    _selectedMake = val;
+                    _models = const [];
+                  });
                   _loadModels(val, pickFirstIfMissing: true);
                 },
               ),
@@ -191,6 +173,7 @@ class _RiderProfileSheetState extends State<RiderProfileSheet> {
 
               // Model dropdown (auto-populated)
               DropdownButtonFormField<String>(
+                key: ValueKey('model-$_selectedMake-${_models.length}-$_selectedModel'),
                 initialValue: _models.contains(_selectedModel)
                     ? _selectedModel
                     : (_models.isNotEmpty ? _models.first : null),
@@ -204,7 +187,6 @@ class _RiderProfileSheetState extends State<RiderProfileSheet> {
                 onChanged: (val) {
                   if (val == null) return;
                   setState(() => _selectedModel = val);
-                  _loadBikeImage(_selectedMake, val);
                 },
               ),
               const SizedBox(height: 18),
@@ -232,29 +214,6 @@ class _RiderProfileSheetState extends State<RiderProfileSheet> {
             ],
           ),
         ),
-      ),
-    );
-  }
-
-  Widget _bikePlaceholder() {
-    return Center(
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          const Icon(
-            Icons.two_wheeler_rounded,
-            size: 42,
-            color: AlongsideTheme.accentAmber,
-          ),
-          const SizedBox(height: 4),
-          Text(
-            '$_selectedMake $_selectedModel',
-            style: const TextStyle(
-              fontWeight: FontWeight.w700,
-              color: AlongsideTheme.textSecondary,
-            ),
-          ),
-        ],
       ),
     );
   }

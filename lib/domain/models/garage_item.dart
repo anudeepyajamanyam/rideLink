@@ -89,4 +89,23 @@ class ScheduledRide {
       isGoing: isGoing ?? this.isGoing,
     );
   }
+
+  Map<String, dynamic> toMap() => {
+        'id': id,
+        'title': title,
+        'startTime': startTime.toIso8601String(),
+        'meetPoint': meetPoint,
+        'rsvpCount': rsvpCount,
+        'isGoing': isGoing,
+      };
+
+  factory ScheduledRide.fromMap(Map<String, dynamic> map) => ScheduledRide(
+        id: map['id']?.toString() ?? '',
+        title: map['title']?.toString() ?? '',
+        startTime: DateTime.tryParse(map['startTime']?.toString() ?? '') ??
+            DateTime.now(),
+        meetPoint: map['meetPoint']?.toString() ?? '',
+        rsvpCount: (map['rsvpCount'] as num?)?.toInt() ?? 1,
+        isGoing: map['isGoing'] as bool? ?? false,
+      );
 }

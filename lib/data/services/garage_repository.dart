@@ -135,6 +135,12 @@ class EncryptedGarageRepository extends GarageRepository {
           (map['fuelLogs'] as List? ?? const [])
               .map((e) => FuelLogEntry.fromMap(Map<String, dynamic>.from(e as Map))),
         );
+      _scheduledRides
+        ..clear()
+        ..addAll(
+          (map['scheduledRides'] as List? ?? const [])
+              .map((e) => ScheduledRide.fromMap(Map<String, dynamic>.from(e as Map))),
+        );
       notifyListeners();
     } catch (_) {}
   }
@@ -151,8 +157,27 @@ class EncryptedGarageRepository extends GarageRepository {
               })
           .toList(),
       'fuelLogs': _fuelLogs.map((f) => f.toMap()).toList(),
+      'scheduledRides': _scheduledRides.map((r) => r.toMap()).toList(),
     });
     await _store.write(_storageKey, payload);
+  }
+
+  void deleteDocument(String id) {
+    _documents.removeWhere((d) => d.id == id);
+    notifyListeners();
+    _persist();
+  }
+
+  void deleteReminder(String id) {
+    _reminders.removeWhere((r) => r.id == id);
+    notifyListeners();
+    _persist();
+  }
+
+  void deleteFuelLog(String id) {
+    _fuelLogs.removeWhere((f) => f.id == id);
+    notifyListeners();
+    _persist();
   }
 
   @override
@@ -200,6 +225,7 @@ class EncryptedGarageRepository extends GarageRepository {
       rsvpCount: cur.rsvpCount + (nextGoing ? 1 : -1),
     );
     notifyListeners();
+    _persist();
   }
 
   @override
@@ -211,12 +237,14 @@ class EncryptedGarageRepository extends GarageRepository {
       _scheduledRides.insert(0, ride);
     }
     notifyListeners();
+    _persist();
   }
 
   @override
   void deleteScheduledRide(String rideId) {
     _scheduledRides.removeWhere((r) => r.id == rideId);
     notifyListeners();
+    _persist();
   }
 }
 

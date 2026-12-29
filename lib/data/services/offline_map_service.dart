@@ -119,10 +119,19 @@ class R2OfflineMapService implements OfflineMapService {
     await f.parent.create(recursive: true);
 
     final req = http.Request('GET', Uri.parse(region.pmtilesUrl));
-    final resp = await _client.send(req);
-    final total = resp.contentLength ?? (region.sizeMb * 1024 * 1024).round();
+    final resp = await _client.send(req).timeout(const Duration(seconds: 30));
+    if (resp.statusCode != 200) {
+      throw HttpException(
+        'Offline map download failed (HTTP ${resp.statusCode}).',
+        uri: Uri.parse(region.pmtilesUrl),
+      );
+    }
+    final rawTotal = resp.contentLength ?? (region.sizeMb * 1024 * 1024).round();
+    final total = rawTotal > 0 ? rawTotal : 1;
     var received = 0;
-    final sink = f.openWrite();
+    final tmpFile = File('${f.path}.tmp');
+    final sink = tmpFile.openWrite();
+    var completed = false;
     try {
       await for (final chunk in resp.stream) {
         sink.add(chunk);
@@ -130,9 +139,22 @@ class R2OfflineMapService implements OfflineMapService {
         yield (received / total).clamp(0.0, 0.99);
       }
       await sink.flush();
+      await sink.close();
+      if (received == 0) {
+        throw const HttpException('Downloaded offline map file was empty.');
+      }
+      await tmpFile.rename(f.path);
+      completed = true;
       yield 1.0;
     } finally {
-      await sink.close();
+      if (!completed) {
+        try {
+          await sink.close();
+        } catch (_) {}
+        try {
+          if (await tmpFile.exists()) await tmpFile.delete();
+        } catch (_) {}
+      }
     }
   }
 

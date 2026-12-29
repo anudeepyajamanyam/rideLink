@@ -2,7 +2,6 @@ import asyncio
 import hashlib
 import json
 import math
-import random
 import secrets
 import string
 import time
@@ -50,11 +49,38 @@ from .sos_relay import (
 bearer = HTTPBearer(auto_error=False)
 _in_memory_rooms: dict[str, set[WebSocket]] = {}
 _reset_rate_limit: dict[str, list[float]] = {}
+_join_rate_limit: dict[str, list[float]] = {}
+_pois_rate_limit: dict[str, list[float]] = {}
+
+
+def _check_rate_limit(
+    bucket: dict[str, list[float]],
+    key: str,
+    max_requests: int,
+    window_seconds: float,
+) -> bool:
+    """Returns True if allowed, False if rate limit exceeded."""
+    now = time.monotonic()
+    hits = [t for t in bucket.get(key, []) if now - t < window_seconds]
+    if len(hits) >= max_requests:
+        bucket[key] = hits
+        return False
+    hits.append(now)
+    bucket[key] = hits
+    return True
 
 
 def _room_code() -> str:
     chars = string.ascii_uppercase + string.digits
-    return "".join(random.choices(chars, k=6))
+    return "".join(secrets.choice(chars) for _ in range(6))
+
+
+def _parse_cors_config(raw: str) -> tuple[list[str], bool]:
+    origins = [o.strip() for o in (raw or "").split(",") if o.strip()]
+    if not origins:
+        origins = ["https://alongside.app"]
+    allow_credentials = "*" not in origins
+    return origins, allow_credentials
 
 
 @asynccontextmanager
@@ -78,12 +104,13 @@ async def lifespan(app: FastAPI):
 
 app = FastAPI(title="Alongside API", version="1.0.0", lifespan=lifespan)
 
+_cors_origins, _cors_allow_credentials = _parse_cors_config(get_settings().cors_origins)
 app.add_middleware(
     CORSMiddleware,
-    allow_origins=["*"],  # Tighten to CORS_ORIGINS env in production behind Caddy/CF.
-    allow_credentials=True,
-    allow_methods=["*"],
-    allow_headers=["*"],
+    allow_origins=_cors_origins,
+    allow_credentials=_cors_allow_credentials,
+    allow_methods=["GET", "POST", "PUT", "DELETE", "OPTIONS"],
+    allow_headers=["Authorization", "Content-Type"],
 )
 
 
@@ -568,6 +595,8 @@ async def join_trip(
     user: User = Depends(get_current_user),
     db: AsyncSession = Depends(get_db),
 ) -> dict[str, Any]:
+    if not _check_rate_limit(_join_rate_limit, user.id, max_requests=15, window_seconds=60.0):
+        raise HTTPException(status_code=429, detail="Too many join attempts. Please wait a minute.")
     trip = await db.scalar(
         select(Trip).where(Trip.room_code == body.room_code.upper())
     )
@@ -1026,11 +1055,15 @@ async def turn_credentials(
 # --- Cached Overpass POIs (30-min rounded-grid cache in Valkey) ---
 @app.get("/v1/pois")
 async def get_pois(
+    request: Request,
     lat: float = Query(..., ge=-90, le=90),
     lng: float = Query(..., ge=-180, le=180),
     radius_km: float = Query(5.0, gt=0, le=25),
     settings: Settings = Depends(get_settings),
 ) -> list[dict[str, Any]]:
+    client_ip = request.client.host if request.client else "unknown"
+    if not _check_rate_limit(_pois_rate_limit, client_ip, max_requests=30, window_seconds=60.0):
+        raise HTTPException(status_code=429, detail="Rate limit exceeded for POI lookups.")
     vk: redis.Redis | None = app.state.valkey
     cache_key = f"pois:{lat:.2f}:{lng:.2f}:{int(radius_km)}"
     if vk is not None:

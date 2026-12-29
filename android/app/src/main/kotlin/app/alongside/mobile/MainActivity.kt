@@ -136,6 +136,10 @@ class MainActivity : FlutterActivity() {
                     result.success(cancelCheckInAlarm())
                 }
                 "pickDocumentBytes" -> {
+                    if (pendingDocResult != null) {
+                        result.error("DOC_BUSY", "A document picker request is already active.", null)
+                        return@MethodCallHandler
+                    }
                     pendingDocResult = result
                     openSystemDocumentPicker()
                 }
@@ -635,7 +639,29 @@ class MainActivity : FlutterActivity() {
             type = "*/*"
             putExtra(Intent.EXTRA_MIME_TYPES, arrayOf("application/pdf", "image/*"))
         }
-        startActivityForResult(intent, pickDocRequestCode)
+        try {
+            startActivityForResult(intent, pickDocRequestCode)
+        } catch (e: Exception) {
+            pendingDocResult?.error("DOC_ERR", e.message ?: "Unable to open document picker.", null)
+            pendingDocResult = null
+        }
+    }
+
+    override fun onDestroy() {
+        try {
+            stopSilentAudioRecording()
+        } catch (_: Exception) {}
+        try {
+            setMusicDucking(false, 25)
+        } catch (_: Exception) {}
+        try {
+            setAudioMultitasking(false)
+        } catch (_: Exception) {}
+        try {
+            setBluetoothAudioRouting(false)
+        } catch (_: Exception) {}
+        pendingDocResult = null
+        super.onDestroy()
     }
 
     @Suppress("DEPRECATION")
