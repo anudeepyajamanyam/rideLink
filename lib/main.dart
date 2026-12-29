@@ -60,6 +60,9 @@ Future<void> main() async {
           apiBaseUrl: config.apiBaseUrl,
           getAccessToken: () => authService.account.accessToken,
           getUserId: () => authService.account.uid,
+          onUnauthorized: () {
+            authService.signOut();
+          },
         )
       : LocalRideRepository();
 

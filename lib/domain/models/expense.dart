@@ -35,21 +35,35 @@ class Expense {
   final String createdBy;
   final DateTime createdAt;
 
-  /// Returns how much [uid] owes for this expense.
-  double shareFor(String uid) {
+  double get amountPaiseExact => amount * 100;
+  int get amountPaise => amount.isFinite && amount > 0 ? (amount * 100).round() : 0;
+
+  /// Returns exact integer paise share for [uid] so splits always sum to [amountPaise].
+  int sharePaiseFor(String uid) {
+    final total = amountPaise;
+    if (total <= 0) return 0;
     if (customShares.isNotEmpty) {
-      return customShares[uid] ?? 0.0;
+      final raw = customShares[uid] ?? 0.0;
+      return raw.isFinite && raw > 0 ? (raw * 100).round() : 0;
     }
-    if (splitAmong.isEmpty || !splitAmong.contains(uid)) return 0.0;
-    return amount / splitAmong.length;
+    final unique = splitAmong.toSet().toList();
+    final idx = unique.indexOf(uid);
+    if (idx == -1 || unique.isEmpty) return 0;
+    final base = total ~/ unique.length;
+    final rem = total % unique.length;
+    return base + (idx < rem ? 1 : 0);
   }
+
+  /// Returns how much [uid] owes for this expense.
+  double shareFor(String uid) => sharePaiseFor(uid) / 100.0;
 
   Map<String, dynamic> toMap() {
     return {
       'id': id,
       'title': title,
       'category': category.name,
-      'amount': amount,
+      'amount': amountPaise / 100.0,
+      'amountPaise': amountPaise,
       'paidBy': paidBy,
       'splitAmong': splitAmong,
       'customShares': customShares,
@@ -70,11 +84,15 @@ class Expense {
       for (final entry in rawCustom.entries)
         entry.key.toString(): (entry.value as num).toDouble(),
     };
+    final rawPaise = map['amountPaise'] as num?;
+    final amount = rawPaise != null
+        ? rawPaise.toInt() / 100.0
+        : (map['amount'] as num?)?.toDouble() ?? 0.0;
     return Expense(
       id: map['id'] as String? ?? '',
       title: map['title'] as String? ?? 'Ride Expense',
       category: category,
-      amount: (map['amount'] as num?)?.toDouble() ?? 0.0,
+      amount: amount.isFinite ? amount : 0.0,
       paidBy: map['paidBy'] as String? ?? '',
       splitAmong: List<String>.from(map['splitAmong'] as List? ?? const []),
       customShares: customShares,

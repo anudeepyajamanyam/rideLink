@@ -64,12 +64,17 @@ android {
 
     buildTypes {
         release {
-            // Uses env/GitHub Secrets release signing when configured; falls back to
-            // debug signing only for local/CI verification without secrets.
-            signingConfig = if (hasReleaseSigning) {
-                signingConfigs.getByName("release")
+            val allowDebugSigning =
+                (project.findProperty("allowDebugSigning") as? String)?.toBoolean() == true
+            if (hasReleaseSigning) {
+                signingConfig = signingConfigs.getByName("release")
+            } else if (allowDebugSigning) {
+                signingConfig = signingConfigs.getByName("debug")
             } else {
-                signingConfigs.getByName("debug")
+                throw GradleException(
+                    "Release signing config missing! Provide android/key.properties or " +
+                        "ALONGSIDE_KEYSTORE_* env vars (or pass -PallowDebugSigning=true for CI smoke tests only)."
+                )
             }
             isMinifyEnabled = true
             isShrinkResources = true

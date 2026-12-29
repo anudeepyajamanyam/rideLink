@@ -6,6 +6,7 @@ from sqlalchemy import (
     DateTime,
     Float,
     ForeignKey,
+    Integer,
     Numeric,
     String,
     Text,
@@ -95,11 +96,32 @@ class Expense(Base):
     title: Mapped[str] = mapped_column(String(160))
     category: Mapped[str] = mapped_column(String(32), default="fuel")
     amount: Mapped[float] = mapped_column(Numeric(12, 2))
-    paid_by_user_id: Mapped[str] = mapped_column(ForeignKey("users.id"))
+    amount_paise: Mapped[int] = mapped_column(Integer, default=0)
+    paid_by_user_id: Mapped[str | None] = mapped_column(
+        ForeignKey("users.id", ondelete="SET NULL"), nullable=True
+    )
     split_among: Mapped[str] = mapped_column(Text, default="[]")
+    custom_shares: Mapped[str] = mapped_column(Text, default="{}")
     is_settlement: Mapped[bool] = mapped_column(Boolean, default=False)
     created_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), default=_utcnow
     )
 
     trip: Mapped[Trip] = relationship(back_populates="expenses")
+
+
+class PasswordResetToken(Base):
+    __tablename__ = "password_reset_tokens"
+
+    id: Mapped[str] = mapped_column(
+        String(36), primary_key=True, default=lambda: str(uuid.uuid4())
+    )
+    user_id: Mapped[str] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"))
+    token_hash: Mapped[str] = mapped_column(String(64), unique=True, index=True)
+    expires_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+    used_at: Mapped[datetime | None] = mapped_column(
+        DateTime(timezone=True), nullable=True
+    )
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), default=_utcnow
+    )

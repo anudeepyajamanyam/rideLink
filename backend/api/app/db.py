@@ -51,6 +51,47 @@ async def init_db() -> None:
                 "ADD COLUMN IF NOT EXISTS is_settlement BOOLEAN DEFAULT FALSE"
             )
         )
+        await conn.execute(
+            text(
+                "ALTER TABLE expenses "
+                "ADD COLUMN IF NOT EXISTS amount_paise INTEGER DEFAULT 0"
+            )
+        )
+        await conn.execute(
+            text(
+                "ALTER TABLE expenses "
+                "ADD COLUMN IF NOT EXISTS custom_shares TEXT DEFAULT '{}'"
+            )
+        )
+        await conn.execute(
+            text(
+                "UPDATE expenses SET amount_paise = ROUND(amount * 100)::int "
+                "WHERE amount_paise IS NULL OR amount_paise = 0"
+            )
+        )
+        try:
+            await conn.execute(
+                text(
+                    "ALTER TABLE expenses "
+                    "ALTER COLUMN paid_by_user_id DROP NOT NULL"
+                )
+            )
+            await conn.execute(
+                text(
+                    "ALTER TABLE expenses "
+                    "DROP CONSTRAINT IF EXISTS expenses_paid_by_user_id_fkey"
+                )
+            )
+            await conn.execute(
+                text(
+                    "ALTER TABLE expenses "
+                    "ADD CONSTRAINT expenses_paid_by_user_id_fkey "
+                    "FOREIGN KEY (paid_by_user_id) REFERENCES users(id) "
+                    "ON DELETE SET NULL"
+                )
+            )
+        except Exception:
+            pass
 
 
 async def get_db() -> AsyncGenerator[AsyncSession, None]:

@@ -1,9 +1,13 @@
 import asyncio
+import hashlib
 import json
+import math
 import random
+import secrets
 import string
+import time
 from contextlib import asynccontextmanager
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 from typing import Any
 
 import httpx
@@ -13,6 +17,7 @@ from fastapi import (
     FastAPI,
     HTTPException,
     Query,
+    Request,
     WebSocket,
     WebSocketDisconnect,
     status,
@@ -26,7 +31,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from .config import Settings, get_settings
 from .db import get_db, init_db
-from .models import Expense, Trip, TripMember, User
+from .models import Expense, PasswordResetToken, Trip, TripMember, User
 from .security import (
     create_access_token,
     decode_access_token,
@@ -44,6 +49,7 @@ from .sos_relay import (
 
 bearer = HTTPBearer(auto_error=False)
 _in_memory_rooms: dict[str, set[WebSocket]] = {}
+_reset_rate_limit: dict[str, list[float]] = {}
 
 
 def _room_code() -> str:
@@ -135,9 +141,21 @@ class JoinTripIn(BaseModel):
 class ExpenseIn(BaseModel):
     title: str = Field(min_length=1, max_length=160)
     category: str = "fuel"
-    amount: float = Field(gt=0)
+    amount: float | None = Field(default=None, gt=0)
+    amount_paise: int | None = Field(default=None, gt=0)
+    paid_by_user_id: str | None = Field(default=None, max_length=64)
     split_among: list[str] = Field(default_factory=list)
+    custom_shares_paise: dict[str, int] = Field(default_factory=dict)
     is_settlement: bool = False
+
+
+class ForgotPasswordIn(BaseModel):
+    email: EmailStr
+
+
+class ResetPasswordIn(BaseModel):
+    token: str = Field(min_length=16, max_length=256)
+    new_password: str = Field(min_length=6, max_length=128)
 
 
 class SosContactIn(BaseModel):
@@ -241,6 +259,159 @@ async def delete_me(
 ) -> None:
     await db.delete(user)
     await db.commit()
+
+
+def _check_reset_rate_limit(key: str, max_hits: int = 5, window_sec: int = 900) -> bool:
+    now = time.time()
+    hits = [t for t in _reset_rate_limit.get(key, []) if now - t < window_sec]
+    if len(hits) >= max_hits:
+        _reset_rate_limit[key] = hits
+        return False
+    hits.append(now)
+    _reset_rate_limit[key] = hits
+    return True
+
+
+@app.post("/v1/auth/forgot-password")
+async def forgot_password(
+    body: ForgotPasswordIn,
+    request: Request,
+    db: AsyncSession = Depends(get_db),
+    settings: Settings = Depends(get_settings),
+) -> dict[str, Any]:
+    client_ip = request.client.host if request.client else "unknown"
+    email_norm = body.email.lower().strip()
+    if not _check_reset_rate_limit(f"ip:{client_ip}", max_hits=10) or not _check_reset_rate_limit(f"em:{email_norm}", max_hits=5):
+        raise HTTPException(
+            status_code=status.HTTP_429_TOO_MANY_REQUESTS,
+            detail="Too many password reset requests. Please try again later.",
+        )
+
+    if not settings.smtp_host.strip() or not (settings.smtp_from.strip() or settings.smtp_user.strip()):
+        raise HTTPException(
+            status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+            detail="Password reset email is not configured on this server.",
+        )
+
+    user = await db.scalar(select(User).where(User.email == email_norm))
+    if user is not None:
+        raw_token = secrets.token_urlsafe(32)
+        token_hash = hashlib.sha256(raw_token.encode("utf-8")).hexdigest()
+        expires = datetime.now(timezone.utc) + timedelta(minutes=30)
+        db.add(
+            PasswordResetToken(
+                user_id=user.id,
+                token_hash=token_hash,
+                expires_at=expires,
+            )
+        )
+        await db.commit()
+
+        base = str(request.base_url).rstrip("/")
+        reset_link = f"{base}/reset-password?token={raw_token}"
+        email_provider = SmtpEmailProvider(
+            host=settings.smtp_host,
+            port=settings.smtp_port,
+            username=settings.smtp_user,
+            password=settings.smtp_pass,
+            from_addr=settings.smtp_from,
+            use_tls=settings.smtp_use_tls,
+        )
+        await email_provider.send_sos_email(
+            [SosContactPayload(name=user.display_name, email=user.email)],
+            "Reset your Alongside password",
+            f"Hi {user.display_name},\n\n"
+            f"Use this link within 30 minutes to reset your Alongside password (single use):\n"
+            f"{reset_link}\n\n"
+            f"Or enter this reset token in the app:\n{raw_token}\n\n"
+            f"If you did not request this, you can safely ignore this email.",
+        )
+
+    # Always return identical response to avoid revealing whether the email exists.
+    return {
+        "ok": True,
+        "message": "If an account exists for that email, a password reset link has been sent.",
+    }
+
+
+@app.post("/v1/auth/reset-password")
+async def reset_password(
+    body: ResetPasswordIn,
+    db: AsyncSession = Depends(get_db),
+) -> dict[str, Any]:
+    token_hash = hashlib.sha256(body.token.strip().encode("utf-8")).hexdigest()
+    record = await db.scalar(
+        select(PasswordResetToken).where(PasswordResetToken.token_hash == token_hash)
+    )
+    now = datetime.now(timezone.utc)
+    if (
+        record is None
+        or record.used_at is not None
+        or record.expires_at < now
+    ):
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="Invalid or expired password reset token.",
+        )
+    user = await db.get(User, record.user_id)
+    if user is None:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="Invalid or expired password reset token.",
+        )
+    user.password_hash = hash_password(body.new_password)
+    record.used_at = now
+    await db.commit()
+    return {"ok": True, "message": "Password updated. You can now sign in."}
+
+
+@app.get("/reset-password", response_class=HTMLResponse)
+async def reset_password_page(token: str = Query(default="")) -> HTMLResponse:
+    import html as _html
+
+    safe_token = _html.escape(token.strip()[:256], quote=True)
+    page = f"""<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>Reset Password · Alongside</title>
+  <style>
+    body {{ font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif;background:#0F0E0C;color:#F3F1EA;display:flex;align-items:center;justify-content:center;min-height:100vh;margin:0;padding:24px; }}
+    .card {{ background:#1B1A17;border:1px solid #33312C;border-radius:20px;max-width:380px;width:100%;padding:28px; }}
+    h1 {{ margin:0 0 8px;font-size:22px; }} p {{ color:#A9A69D;font-size:14px; }}
+    input {{ width:100%;box-sizing:border-box;padding:12px;border-radius:10px;border:1px solid #3A3832;background:#0F0E0C;color:#F3F1EA;margin:8px 0 14px; }}
+    button {{ width:100%;padding:14px;border-radius:12px;border:none;background:#C2410C;color:#fff;font-weight:700;font-size:15px;cursor:pointer; }}
+    #msg {{ margin-top:12px;font-size:13px; }}
+  </style>
+</head>
+<body>
+  <div class="card">
+    <h1>Reset Password</h1>
+    <p>Choose a new password (at least 6 characters).</p>
+    <form id="f">
+      <input id="tok" type="hidden" value="{safe_token}" />
+      <input id="pw" type="password" minlength="6" required placeholder="New password" />
+      <button type="submit">Update Password</button>
+    </form>
+    <div id="msg"></div>
+  </div>
+  <script>
+    document.getElementById('f').addEventListener('submit', async (e) => {{
+      e.preventDefault();
+      const msg = document.getElementById('msg');
+      const r = await fetch('/v1/auth/reset-password', {{
+        method: 'POST',
+        headers: {{'Content-Type': 'application/json'}},
+        body: JSON.stringify({{ token: document.getElementById('tok').value, new_password: document.getElementById('pw').value }})
+      }});
+      const d = await r.json().catch(() => ({{}}));
+      msg.textContent = r.ok ? 'Password updated! You can return to the Alongside app and sign in.' : (d.detail || 'Could not reset password.');
+    }});
+  </script>
+</body>
+</html>"""
+    return HTMLResponse(content=page)
 
 
 # --- Trips & Rooms ---
@@ -430,14 +601,23 @@ def _expense_out(e: Expense) -> dict[str, Any]:
             split = []
     except Exception:
         split = []
+    try:
+        custom = json.loads(e.custom_shares) if e.custom_shares else {}
+        if not isinstance(custom, dict):
+            custom = {}
+    except Exception:
+        custom = {}
+    paise = int(e.amount_paise) if getattr(e, "amount_paise", None) else round(float(e.amount) * 100)
     return {
         "id": e.id,
         "trip_id": e.trip_id,
         "title": e.title,
         "category": e.category,
-        "amount": float(e.amount),
+        "amount_paise": paise,
+        "amount": paise / 100.0,
         "paid_by_user_id": e.paid_by_user_id,
         "split_among": [str(u) for u in split],
+        "custom_shares_paise": {str(k): int(v) for k, v in custom.items()},
         "is_settlement": bool(e.is_settlement),
         "created_at": e.created_at.isoformat(),
     }
@@ -518,13 +698,47 @@ async def add_expense(
     )
     if member is None:
         raise HTTPException(status_code=403, detail="Not a member of this trip")
+
+    if body.amount_paise is not None:
+        paise = int(body.amount_paise)
+    elif body.amount is not None and math.isfinite(body.amount):
+        paise = round(body.amount * 100)
+    else:
+        raise HTTPException(status_code=422, detail="Provide a finite positive amount or amount_paise.")
+    if paise <= 0:
+        raise HTTPException(status_code=422, detail="Amount must be greater than zero.")
+
+    paid_by = body.paid_by_user_id.strip() if body.paid_by_user_id else user.id
+    if paid_by != user.id:
+        payer_member = await db.scalar(
+            select(TripMember).where(
+                TripMember.trip_id == trip_id, TripMember.user_id == paid_by
+            )
+        )
+        if payer_member is None:
+            raise HTTPException(status_code=422, detail="paid_by_user_id must be a member of this trip.")
+
+    custom_shares = {str(k): int(v) for k, v in body.custom_shares_paise.items()}
+    if custom_shares:
+        if any(v < 0 for v in custom_shares.values()):
+            raise HTTPException(status_code=422, detail="Custom shares cannot be negative.")
+        if sum(custom_shares.values()) != paise:
+            raise HTTPException(
+                status_code=422,
+                detail="Custom shares must sum exactly to amount_paise.",
+            )
+
+    dedup_split = list(dict.fromkeys(str(u) for u in body.split_among))
+
     exp = Expense(
         trip_id=trip_id,
         title=body.title.strip(),
         category=body.category,
-        amount=body.amount,
-        paid_by_user_id=user.id,
-        split_among=json.dumps(body.split_among),
+        amount=paise / 100.0,
+        amount_paise=paise,
+        paid_by_user_id=paid_by,
+        split_among=json.dumps(dedup_split),
+        custom_shares=json.dumps(custom_shares),
         is_settlement=body.is_settlement,
     )
     db.add(exp)
@@ -739,12 +953,18 @@ async def get_pois(
         f'node["shop"="tea"](around:{radius_m},{lat},{lng});'
         f");out body;"
     )
-    async with httpx.AsyncClient(timeout=12.0) as client:
-        resp = await client.post(
-            settings.overpass_endpoint,
-            data={"data": query},
-            headers={"User-Agent": "Alongside/1.0 (https://alongside.app)"},
-        )
+    try:
+        async with httpx.AsyncClient(timeout=12.0) as client:
+            resp = await client.post(
+                settings.overpass_endpoint,
+                data={"data": query},
+                headers={"User-Agent": "Alongside/1.0 (https://alongside.app)"},
+            )
+    except httpx.HTTPError as exc:
+        raise HTTPException(
+            status_code=status.HTTP_502_BAD_GATEWAY,
+            detail=f"Upstream POI provider unreachable: {type(exc).__name__}",
+        ) from exc
     if resp.status_code != 200:
         return []
     elements = resp.json().get("elements", [])

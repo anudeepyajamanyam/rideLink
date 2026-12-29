@@ -341,8 +341,39 @@ class _SafetyPrivacySheetState extends State<SafetyPrivacySheet> {
                             ),
                           ),
                           onPressed: () async {
-                            await widget.onDeleteAllData();
-                            if (context.mounted) Navigator.pop(context);
+                            final confirm = await showDialog<bool>(
+                              context: context,
+                              builder: (ctx) => AlertDialog(
+                                title: const Text('Delete Account & Data?'),
+                                content: const Text(
+                                  'This permanently deletes your account on the server and wipes all local encrypted cards, garage records, and SOS audio clips.',
+                                ),
+                                actions: [
+                                  TextButton(
+                                    onPressed: () => Navigator.pop(ctx, false),
+                                    child: const Text('Cancel'),
+                                  ),
+                                  FilledButton(
+                                    style: FilledButton.styleFrom(
+                                      backgroundColor: const Color(0xFFB91C1C),
+                                    ),
+                                    onPressed: () => Navigator.pop(ctx, true),
+                                    child: const Text('Delete Permanently'),
+                                  ),
+                                ],
+                              ),
+                            );
+                            if (confirm != true) return;
+                            try {
+                              await widget.onDeleteAllData();
+                              if (context.mounted) Navigator.pop(context);
+                            } catch (e) {
+                              if (context.mounted) {
+                                ScaffoldMessenger.of(context).showSnackBar(
+                                  SnackBar(content: Text('$e')),
+                                );
+                              }
+                            }
                           },
                           child: const Text('Delete My Data'),
                         ),

@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:alongside/core/security/secure_kv_store.dart';
 import 'package:alongside/services/auth_service.dart';
 import 'package:alongside/ui/core/theme.dart';
 import 'package:alongside/ui/features/auth/auth_screen.dart';
@@ -40,7 +41,7 @@ void main() {
 
   testWidgets('AuthScreen validates password mismatch on Sign Up', (tester) async {
     SharedPreferences.setMockInitialValues({});
-    final auth = AppRiderAuthService();
+    final auth = AppRiderAuthService(secureStore: InMemorySecureKvStore());
     await auth.initialize();
 
     await tester.pumpWidget(

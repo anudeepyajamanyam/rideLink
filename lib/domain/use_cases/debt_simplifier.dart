@@ -1,53 +1,90 @@
 import '../models/expense.dart';
 
-/// Computes net balances and minimum-transfer debt settlements (Splitwise-style).
+/// Computes net balances and minimum-transfer debt settlements using exact
+/// integer paise so rounding never drops or invents money.
 class DebtSimplifier {
   const DebtSimplifier();
 
-  /// Returns net balance per rider UID:
+  /// Returns exact net balance in integer paise per member UID:
   /// positive = owed money by the group; negative = owes money to the group.
-  Map<String, double> computeNetBalances({
+  Map<String, int> computeNetBalancesPaise({
     required List<String> memberIds,
     required List<Expense> expenses,
   }) {
-    final balances = <String, double>{
-      for (final uid in memberIds) uid: 0.0,
+    final balances = <String, int>{
+      for (final uid in memberIds) uid: 0,
     };
 
     for (final expense in expenses) {
-      if (expense.amount <= 0) continue;
+      if (!expense.amount.isFinite || expense.amount <= 0) continue;
+      final totalPaise = expense.amountPaise;
+      if (totalPaise <= 0) continue;
 
-      balances[expense.paidBy] = (balances[expense.paidBy] ?? 0.0) + expense.amount;
+      if (expense.customShares.isNotEmpty) {
+        final sumCustom = expense.customShares.values.fold<int>(
+          0,
+          (sum, v) => sum + (v.isFinite && v > 0 ? (v * 100).round() : 0),
+        );
+        // Reject invalid custom shares rather than corrupting net balances.
+        if (expense.customShares.values.any((v) => !v.isFinite || v < 0) ||
+            sumCustom != totalPaise) {
+          continue;
+        }
+        balances[expense.paidBy] = (balances[expense.paidBy] ?? 0) + totalPaise;
+        for (final entry in expense.customShares.entries) {
+          final sharePaise = (entry.value * 100).round();
+          balances[entry.key] = (balances[entry.key] ?? 0) - sharePaise;
+        }
+        continue;
+      }
 
-      final participants = expense.customShares.isNotEmpty
-          ? expense.customShares.keys
-          : expense.splitAmong;
+      final uniqueParticipants = expense.splitAmong.toSet().toList();
+      if (uniqueParticipants.isEmpty) continue;
 
-      for (final uid in participants) {
-        final share = expense.shareFor(uid);
-        balances[uid] = (balances[uid] ?? 0.0) - share;
+      balances[expense.paidBy] = (balances[expense.paidBy] ?? 0) + totalPaise;
+
+      final base = totalPaise ~/ uniqueParticipants.length;
+      final rem = totalPaise % uniqueParticipants.length;
+      for (var i = 0; i < uniqueParticipants.length; i++) {
+        final uid = uniqueParticipants[i];
+        final sharePaise = base + (i < rem ? 1 : 0);
+        balances[uid] = (balances[uid] ?? 0) - sharePaise;
       }
     }
 
     return balances;
   }
 
-  /// Simplifies balances into the minimal list of [DebtTransfer]s.
+  /// Returns net balance in rupees (converted from exact integer paise).
+  Map<String, double> computeNetBalances({
+    required List<String> memberIds,
+    required List<Expense> expenses,
+  }) {
+    final paise = computeNetBalancesPaise(
+      memberIds: memberIds,
+      expenses: expenses,
+    );
+    return {for (final e in paise.entries) e.key: e.value / 100.0};
+  }
+
+  /// Simplifies balances into the minimal list of [DebtTransfer]s using exact paise.
   List<DebtTransfer> simplifyDebts({
     required List<String> memberIds,
     required List<Expense> expenses,
   }) {
-    final net = computeNetBalances(memberIds: memberIds, expenses: expenses);
+    final net = computeNetBalancesPaise(
+      memberIds: memberIds,
+      expenses: expenses,
+    );
 
-    final debtors = <MapEntry<String, double>>[];
-    final creditors = <MapEntry<String, double>>[];
+    final debtors = <MapEntry<String, int>>[];
+    final creditors = <MapEntry<String, int>>[];
 
     for (final entry in net.entries) {
-      final rounded = (entry.value * 100).round() / 100.0;
-      if (rounded < -0.01) {
-        debtors.add(MapEntry(entry.key, -rounded));
-      } else if (rounded > 0.01) {
-        creditors.add(MapEntry(entry.key, rounded));
+      if (entry.value < 0) {
+        debtors.add(MapEntry(entry.key, -entry.value));
+      } else if (entry.value > 0) {
+        creditors.add(MapEntry(entry.key, entry.value));
       }
     }
 
@@ -61,33 +98,32 @@ class DebtSimplifier {
     while (i < debtors.length && j < creditors.length) {
       final debtor = debtors[i];
       final creditor = creditors[j];
-      final settleAmount =
+      final settlePaise =
           debtor.value < creditor.value ? debtor.value : creditor.value;
 
-      final cleanAmount = (settleAmount * 100).round() / 100.0;
-      if (cleanAmount > 0.01) {
+      if (settlePaise > 0) {
         transfers.add(
           DebtTransfer(
             fromUid: debtor.key,
             toUid: creditor.key,
-            amount: cleanAmount,
+            amount: settlePaise / 100.0,
           ),
         );
       }
 
-      final remainingDebt = debtor.value - settleAmount;
-      final remainingCredit = creditor.value - settleAmount;
+      final remDebt = debtor.value - settlePaise;
+      final remCredit = creditor.value - settlePaise;
 
-      if (remainingDebt <= 0.01) {
+      if (remDebt == 0) {
         i++;
       } else {
-        debtors[i] = MapEntry(debtor.key, remainingDebt);
+        debtors[i] = MapEntry(debtor.key, remDebt);
       }
 
-      if (remainingCredit <= 0.01) {
+      if (remCredit == 0) {
         j++;
       } else {
-        creditors[j] = MapEntry(creditor.key, remainingCredit);
+        creditors[j] = MapEntry(creditor.key, remCredit);
       }
     }
 

@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
+import 'package:share_plus/share_plus.dart';
 import '../../../../domain/models/expense.dart';
 import '../../../../domain/models/rider.dart';
 import '../../../core/motion_widgets.dart';
@@ -235,7 +236,9 @@ class ExpensesView extends StatelessWidget {
                                     shape: BoxShape.circle,
                                   ),
                                   child: Text(
-                                    fromName.characters.first.toUpperCase(),
+                                    fromName.trim().isNotEmpty
+                                        ? fromName.trim().characters.first.toUpperCase()
+                                        : '?',
                                     style: const TextStyle(
                                       color: Colors.white,
                                       fontWeight: FontWeight.w800,
@@ -272,7 +275,35 @@ class ExpensesView extends StatelessWidget {
                                   ),
                                 ),
                                 TactileScale(
-                                  onTap: () => viewModel.settleTransfer(t),
+                                  onTap: () async {
+                                    if (involvesYou) {
+                                      try {
+                                        await viewModel.settleTransfer(t);
+                                      } catch (e) {
+                                        if (context.mounted) {
+                                          ScaffoldMessenger.of(context).showSnackBar(
+                                            SnackBar(content: Text('Could not settle: $e')),
+                                          );
+                                        }
+                                      }
+                                    } else {
+                                      final formatted =
+                                          NumberFormat.currency(symbol: '₹', decimalDigits: 2)
+                                              .format(t.amount);
+                                      try {
+                                        await Share.share(
+                                          'Friendly reminder from Alongside: $fromName owes $toName $formatted.',
+                                        );
+                                      } catch (_) {}
+                                      if (context.mounted) {
+                                        ScaffoldMessenger.of(context).showSnackBar(
+                                          SnackBar(
+                                            content: Text('Reminder ready for $fromName ($formatted).'),
+                                          ),
+                                        );
+                                      }
+                                    }
+                                  },
                                   child: Container(
                                     padding: const EdgeInsets.symmetric(
                                       horizontal: 18,
@@ -435,8 +466,10 @@ class ExpensesView extends StatelessWidget {
     var selectedCategory = ExpenseCategory.fuel;
     var paidBy = viewModel.currentUserId;
     final splitWith = members.map((m) => m.uid).toSet();
+    String? errorText;
 
-    await showModalBottomSheet<void>(
+    try {
+      await showModalBottomSheet<void>(
       context: context,
       isScrollControlled: true,
       backgroundColor: AlongsideTheme.cardDark,
@@ -549,6 +582,17 @@ class ExpensesView extends StatelessWidget {
                     );
                   }).toList(),
                 ),
+                if (errorText != null) ...[
+                  const SizedBox(height: 10),
+                  Text(
+                    errorText!,
+                    style: const TextStyle(
+                      color: Color(0xFFB91C1C),
+                      fontSize: 12.5,
+                      fontWeight: FontWeight.w600,
+                    ),
+                  ),
+                ],
                 const SizedBox(height: 18),
                 SizedBox(
                   width: double.infinity,
@@ -557,19 +601,32 @@ class ExpensesView extends StatelessWidget {
                       padding: const EdgeInsets.symmetric(vertical: 15),
                     ),
                     onPressed: () async {
-                      final amount =
-                          double.tryParse(amountCtrl.text.trim()) ?? 0;
+                      final amount = double.tryParse(amountCtrl.text.trim());
                       final title = titleCtrl.text.trim();
-                      if (title.isEmpty || amount <= 0) return;
-
-                      await viewModel.addExpense(
-                        title: title,
-                        category: selectedCategory,
-                        amount: amount,
-                        paidBy: paidBy,
-                        splitAmong: splitWith.toList(),
-                      );
-                      if (ctx.mounted) Navigator.pop(ctx);
+                      if (title.isEmpty) {
+                        setModalState(() => errorText = 'Enter a description.');
+                        return;
+                      }
+                      if (amount == null || !amount.isFinite || amount <= 0) {
+                        setModalState(() => errorText = 'Enter a valid positive amount.');
+                        return;
+                      }
+                      if (viewModel.group == null) {
+                        setModalState(() => errorText = 'Create or join a trip room first.');
+                        return;
+                      }
+                      try {
+                        await viewModel.addExpense(
+                          title: title,
+                          category: selectedCategory,
+                          amount: amount,
+                          paidBy: paidBy,
+                          splitAmong: splitWith.toSet().toList(),
+                        );
+                        if (ctx.mounted) Navigator.pop(ctx);
+                      } catch (e) {
+                        setModalState(() => errorText = 'Could not save expense: $e');
+                      }
                     },
                     child: const Text('Save expense'),
                   ),
@@ -580,5 +637,9 @@ class ExpensesView extends StatelessWidget {
         ),
       ),
     );
+    } finally {
+      titleCtrl.dispose();
+      amountCtrl.dispose();
+    }
   }
 }

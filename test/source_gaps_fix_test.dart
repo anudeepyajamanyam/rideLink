@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:alongside/core/security/secure_kv_store.dart';
 import 'package:alongside/data/services/emergency_card_repository.dart';
 import 'package:alongside/domain/models/rider_profile.dart';
 import 'package:alongside/services/audio_router_service.dart';
@@ -14,7 +15,10 @@ void main() {
   group('Real source gap fixes (no real emails or SOS sent)', () {
     test('AppRiderAuthService validates email and reports honest error offline',
         () async {
-      final auth = AppRiderAuthService(apiBaseUrl: '');
+      final auth = AppRiderAuthService(
+        apiBaseUrl: '',
+        secureStore: InMemorySecureKvStore(),
+      );
 
       expect(await auth.sendPasswordResetEmail(''), isFalse);
       expect(auth.lastError, contains('valid email'));
@@ -44,7 +48,10 @@ void main() {
 
     testWidgets('AuthScreen Forgot password shows honest API error offline',
         (tester) async {
-      final auth = AppRiderAuthService(apiBaseUrl: '');
+      final auth = AppRiderAuthService(
+        apiBaseUrl: '',
+        secureStore: InMemorySecureKvStore(),
+      );
       await tester.pumpWidget(
         MaterialApp(
           home: AuthScreen(
@@ -71,7 +78,10 @@ void main() {
 
     testWidgets('ProfileView in prod does not show demo Coorg ride or docs',
         (tester) async {
-      final auth = AppRiderAuthService(apiBaseUrl: '');
+      final auth = AppRiderAuthService(
+        apiBaseUrl: '',
+        secureStore: InMemorySecureKvStore(),
+      );
       await tester.pumpWidget(
         MaterialApp(
           home: Scaffold(

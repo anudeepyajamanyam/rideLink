@@ -1,5 +1,6 @@
 import 'dart:async';
 import 'dart:convert';
+import 'package:flutter/foundation.dart';
 import 'package:http/http.dart' as http;
 import 'package:uuid/uuid.dart';
 import '../../domain/models/expense.dart';
@@ -15,12 +16,14 @@ class ApiRideRepository implements RideRepository {
     required this.apiBaseUrl,
     required this.getAccessToken,
     required this.getUserId,
+    this.onUnauthorized,
     http.Client? client,
   }) : _client = client ?? http.Client();
 
   final String apiBaseUrl;
   final String? Function() getAccessToken;
   final String Function() getUserId;
+  final VoidCallback? onUnauthorized;
   final http.Client _client;
   final _uuid = const Uuid();
 
@@ -68,10 +71,16 @@ class ApiRideRepository implements RideRepository {
 
   Future<void> _refreshExpenses(String rideId) async {
     try {
-      final resp = await _client.get(
-        Uri.parse('$apiBaseUrl/v1/trips/$rideId/expenses'),
-        headers: _headers(),
-      );
+      final resp = await _client
+          .get(
+            Uri.parse('$apiBaseUrl/v1/trips/$rideId/expenses'),
+            headers: _headers(),
+          )
+          .timeout(const Duration(seconds: 15));
+      if (resp.statusCode == 401) {
+        onUnauthorized?.call();
+        return;
+      }
       if (resp.statusCode != 200) return;
       final rows = jsonDecode(resp.body) as List;
       _expenses
@@ -89,13 +98,24 @@ class ApiRideRepository implements RideRepository {
               : (_members.isNotEmpty
                   ? _members.map((r) => r.uid).toList()
                   : [currentUserId]);
+          final rawPaise = m['amount_paise'] as num?;
+          final amount = rawPaise != null
+              ? rawPaise.toInt() / 100.0
+              : (m['amount'] as num?)?.toDouble() ?? 0.0;
+          final rawCustom = m['custom_shares_paise'];
+          final customShares = <String, double>{
+            if (rawCustom is Map)
+              for (final entry in rawCustom.entries)
+                entry.key.toString(): (entry.value as num).toInt() / 100.0,
+          };
           return Expense(
             id: m['id']?.toString() ?? _uuid.v4(),
             title: m['title']?.toString() ?? 'Expense',
             category: cat,
-            amount: (m['amount'] as num?)?.toDouble() ?? 0,
+            amount: amount,
             paidBy: m['paid_by_user_id']?.toString() ?? currentUserId,
             splitAmong: splitAmong,
+            customShares: customShares,
             isSettlement: m['is_settlement'] == true ||
                 cat == ExpenseCategory.settlement,
             createdBy: m['paid_by_user_id']?.toString() ?? currentUserId,
@@ -362,17 +382,27 @@ class ApiRideRepository implements RideRepository {
     _expenses.insert(0, expense);
     _expensesController.add(List.unmodifiable(_expenses));
     try {
-      final resp = await _client.post(
-        Uri.parse('$apiBaseUrl/v1/trips/$rideId/expenses'),
-        headers: _headers(),
-        body: jsonEncode({
-          'title': expense.title,
-          'category': expense.category.name,
-          'amount': expense.amount,
-          'split_among': expense.splitAmong,
-          'is_settlement': expense.isSettlement,
-        }),
-      );
+      final resp = await _client
+          .post(
+            Uri.parse('$apiBaseUrl/v1/trips/$rideId/expenses'),
+            headers: _headers(),
+            body: jsonEncode({
+              'title': expense.title,
+              'category': expense.category.name,
+              'amount_paise': expense.amountPaise,
+              'paid_by_user_id': expense.paidBy,
+              'split_among': expense.splitAmong.toSet().toList(),
+              'custom_shares_paise': {
+                for (final e in expense.customShares.entries)
+                  e.key: (e.value * 100).round(),
+              },
+              'is_settlement': expense.isSettlement,
+            }),
+          )
+          .timeout(const Duration(seconds: 15));
+      if (resp.statusCode == 401) {
+        onUnauthorized?.call();
+      }
       if (resp.statusCode == 201 || resp.statusCode == 200) {
         final data = jsonDecode(resp.body) as Map<String, dynamic>;
         final serverId = data['id']?.toString();

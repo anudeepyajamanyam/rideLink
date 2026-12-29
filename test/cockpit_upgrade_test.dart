@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
+import 'package:alongside/core/security/secure_kv_store.dart';
 import 'package:alongside/data/repositories/ride_repository.dart';
 import 'package:alongside/data/services/emergency_card_repository.dart';
 import 'package:alongside/data/services/location_service.dart';
@@ -136,7 +137,7 @@ void main() {
       tester,
     ) async {
       SharedPreferences.setMockInitialValues({});
-      final authService = AppRiderAuthService();
+      final authService = AppRiderAuthService(secureStore: InMemorySecureKvStore());
       await authService.initialize();
       final audioRouter = AudioRouterService();
       final emergencyRepo = InMemoryEmergencyCardRepository();

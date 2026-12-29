@@ -1,5 +1,7 @@
 import 'dart:async';
+import 'dart:convert';
 import 'dart:math';
+import 'package:shared_preferences/shared_preferences.dart';
 import 'package:uuid/uuid.dart';
 import '../../domain/models/expense.dart';
 import '../../domain/models/ride_group.dart';
@@ -281,6 +283,30 @@ class LocalRideRepository implements RideRepository {
   Future<void> addExpense(String rideId, Expense expense) async {
     _expenses.insert(0, expense);
     _expensesController.add(List.unmodifiable(_expenses));
+    await _persistExpenses(rideId);
+  }
+
+  static const _localExpensesKeyPrefix = 'alongside_local_expenses_v1_';
+
+  Future<void> _persistExpenses(String rideId) async {
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      final payload = jsonEncode(_expenses.map((e) => e.toMap()).toList());
+      await prefs.setString('$_localExpensesKeyPrefix$rideId', payload);
+    } catch (_) {}
+  }
+
+  Future<void> loadExpenses(String rideId) async {
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      final raw = prefs.getString('$_localExpensesKeyPrefix$rideId');
+      if (raw == null || raw.isEmpty) return;
+      final list = jsonDecode(raw) as List;
+      _expenses
+        ..clear()
+        ..addAll(list.map((e) => Expense.fromMap(Map<String, dynamic>.from(e as Map))));
+      _expensesController.add(List.unmodifiable(_expenses));
+    } catch (_) {}
   }
 
   @override
@@ -604,6 +630,30 @@ class LocalDemoRideRepository implements RideRepository {
   Future<void> addExpense(String rideId, Expense expense) async {
     _expenses.insert(0, expense);
     _expensesController.add(List.unmodifiable(_expenses));
+    await _persistExpenses(rideId);
+  }
+
+  static const _localExpensesKeyPrefix = 'alongside_local_expenses_v1_';
+
+  Future<void> _persistExpenses(String rideId) async {
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      final payload = jsonEncode(_expenses.map((e) => e.toMap()).toList());
+      await prefs.setString('$_localExpensesKeyPrefix$rideId', payload);
+    } catch (_) {}
+  }
+
+  Future<void> loadExpenses(String rideId) async {
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      final raw = prefs.getString('$_localExpensesKeyPrefix$rideId');
+      if (raw == null || raw.isEmpty) return;
+      final list = jsonDecode(raw) as List;
+      _expenses
+        ..clear()
+        ..addAll(list.map((e) => Expense.fromMap(Map<String, dynamic>.from(e as Map))));
+      _expensesController.add(List.unmodifiable(_expenses));
+    } catch (_) {}
   }
 
   @override

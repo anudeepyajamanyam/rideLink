@@ -98,13 +98,86 @@ class _AuthScreenState extends State<AuthScreen> {
     setState(() => _isLoading = false);
 
     final msg = ok
-        ? 'Password reset email sent to $email.'
+        ? 'If an account exists for $email, a password reset link has been sent.'
         : (widget.authService.lastError ??
             'Could not send password reset email.');
     setState(() => _statusNotice = ok ? null : msg);
     ScaffoldMessenger.of(context).showSnackBar(
       SnackBar(content: Text(msg)),
     );
+    if (ok && mounted) {
+      await _showEnterResetTokenDialog();
+    }
+  }
+
+  Future<void> _showEnterResetTokenDialog() async {
+    final tokenCtrl = TextEditingController();
+    final passCtrl = TextEditingController();
+    String? err;
+    await showDialog<void>(
+      context: context,
+      builder: (ctx) => StatefulBuilder(
+        builder: (ctx, setDialogState) => AlertDialog(
+          title: const Text('Reset Password'),
+          content: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              const Text(
+                'Paste the reset token from your email (or click the link in the email).',
+                style: TextStyle(fontSize: 12.5),
+              ),
+              const SizedBox(height: 10),
+              TextField(
+                controller: tokenCtrl,
+                decoration: const InputDecoration(labelText: 'Reset token'),
+              ),
+              const SizedBox(height: 8),
+              TextField(
+                controller: passCtrl,
+                obscureText: true,
+                decoration:
+                    const InputDecoration(labelText: 'New password (6+ chars)'),
+              ),
+              if (err != null) ...[
+                const SizedBox(height: 8),
+                Text(err!, style: const TextStyle(color: Color(0xFFB91C1C), fontSize: 12)),
+              ],
+            ],
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(ctx),
+              child: const Text('Close'),
+            ),
+            FilledButton(
+              onPressed: () async {
+                final ok = await widget.authService.confirmPasswordReset(
+                  token: tokenCtrl.text,
+                  newPassword: passCtrl.text,
+                );
+                if (!ctx.mounted) return;
+                if (ok) {
+                  Navigator.pop(ctx);
+                  if (!mounted) return;
+                  ScaffoldMessenger.of(context).showSnackBar(
+                    const SnackBar(
+                      content: Text('Password updated! You can now sign in.'),
+                    ),
+                  );
+                } else {
+                  setDialogState(() {
+                    err = widget.authService.lastError ?? 'Reset failed.';
+                  });
+                }
+              },
+              child: const Text('Update Password'),
+            ),
+          ],
+        ),
+      ),
+    );
+    tokenCtrl.dispose();
+    passCtrl.dispose();
   }
 
   @override
