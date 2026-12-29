@@ -83,15 +83,21 @@ class ApiRideRepository implements RideRepository {
             (c) => c.name == catName,
             orElse: () => ExpenseCategory.fuel,
           );
+          final rawSplit = m['split_among'];
+          final splitAmong = rawSplit is List && rawSplit.isNotEmpty
+              ? rawSplit.map((u) => u.toString()).toList()
+              : (_members.isNotEmpty
+                  ? _members.map((r) => r.uid).toList()
+                  : [currentUserId]);
           return Expense(
             id: m['id']?.toString() ?? _uuid.v4(),
             title: m['title']?.toString() ?? 'Expense',
             category: cat,
             amount: (m['amount'] as num?)?.toDouble() ?? 0,
             paidBy: m['paid_by_user_id']?.toString() ?? currentUserId,
-            splitAmong: _members.isNotEmpty
-                ? _members.map((r) => r.uid).toList()
-                : [currentUserId],
+            splitAmong: splitAmong,
+            isSettlement: m['is_settlement'] == true ||
+                cat == ExpenseCategory.settlement,
             createdBy: m['paid_by_user_id']?.toString() ?? currentUserId,
             createdAt: DateTime.tryParse(m['created_at']?.toString() ?? '') ??
                 DateTime.now(),
@@ -99,6 +105,91 @@ class ApiRideRepository implements RideRepository {
         }));
       _expensesController.add(List.unmodifiable(_expenses));
     } catch (_) {}
+  }
+
+  Future<List<Map<String, dynamic>>> fetchMyRooms() async {
+    final token = getAccessToken();
+    if (token == null || token.isEmpty) return const [];
+    try {
+      final resp = await _client.get(
+        Uri.parse('$apiBaseUrl/v1/trips'),
+        headers: _headers(),
+      );
+      if (resp.statusCode != 200) return const [];
+      final rows = jsonDecode(resp.body) as List;
+      return rows.map((e) => Map<String, dynamic>.from(e as Map)).toList();
+    } catch (_) {
+      return const [];
+    }
+  }
+
+  Future<List<Rider>> fetchRoomMembers(String rideId) async {
+    final token = getAccessToken();
+    if (token == null || token.isEmpty) return const [];
+    try {
+      final resp = await _client.get(
+        Uri.parse('$apiBaseUrl/v1/trips/$rideId/members'),
+        headers: _headers(),
+      );
+      if (resp.statusCode != 200) return const [];
+      final rows = jsonDecode(resp.body) as List;
+      return rows.map((e) {
+        final m = Map<String, dynamic>.from(e as Map);
+        final uid = m['user_id']?.toString() ?? '';
+        final roleStr = m['role']?.toString() ?? 'member';
+        final role = switch (roleStr) {
+          'leader' => RiderRole.lead,
+          'sweep' => RiderRole.sweep,
+          _ => RiderRole.member,
+        };
+        return Rider(
+          uid: uid,
+          displayName: m['display_name']?.toString() ?? 'Rider',
+          bikeName: m['vehicle_name']?.toString() ?? '',
+          intercomBrand: 'Phone / Earbuds',
+          lat: 0,
+          lng: 0,
+          role: role,
+          isCurrentUser: uid == currentUserId,
+        );
+      }).toList();
+    } catch (_) {
+      return const [];
+    }
+  }
+
+  Future<bool> leaveRoom(String rideId) async {
+    try {
+      final resp = await _client.post(
+        Uri.parse('$apiBaseUrl/v1/trips/$rideId/leave'),
+        headers: _headers(),
+      );
+      if (_currentGroup?.id == rideId) {
+        resetLocalState();
+      }
+      return resp.statusCode == 204 || resp.statusCode == 200;
+    } catch (_) {
+      return false;
+    }
+  }
+
+  void resetLocalState() {
+    _currentGroup = null;
+    _members.clear();
+    _pins.clear();
+    _expenses.clear();
+    _groupController.add(null);
+    _membersController.add(const []);
+    _pinsController.add(const []);
+    _expensesController.add(const []);
+  }
+
+  void dispose() {
+    _groupController.close();
+    _membersController.close();
+    _pinsController.close();
+    _expensesController.close();
+    _client.close();
   }
 
   @override
@@ -160,7 +251,16 @@ class ApiRideRepository implements RideRepository {
       headers: _headers(),
       body: jsonEncode({'room_code': code.trim().toUpperCase()}),
     );
-    if (resp.statusCode != 200) return null;
+    if (resp.statusCode == 404) return null;
+    if (resp.statusCode == 401) {
+      throw Exception('Please sign in again to join a room.');
+    }
+    if (resp.statusCode == 422) {
+      throw Exception('Room code must be 6 characters.');
+    }
+    if (resp.statusCode != 200) {
+      throw Exception('Could not join room (HTTP ${resp.statusCode}).');
+    }
     final data = jsonDecode(resp.body) as Map<String, dynamic>;
     final ownerId = data['owner_id']?.toString() ?? '';
     final group = RideGroup(
@@ -189,6 +289,13 @@ class ApiRideRepository implements RideRepository {
       );
     _groupController.add(group);
     _membersController.add(List.unmodifiable(_members));
+    final serverMembers = await fetchRoomMembers(group.id);
+    if (serverMembers.isNotEmpty) {
+      _members
+        ..clear()
+        ..addAll(serverMembers);
+      _membersController.add(List.unmodifiable(_members));
+    }
     await _refreshExpenses(group.id);
     return group;
   }
@@ -255,16 +362,47 @@ class ApiRideRepository implements RideRepository {
     _expenses.insert(0, expense);
     _expensesController.add(List.unmodifiable(_expenses));
     try {
-      await _client.post(
+      final resp = await _client.post(
         Uri.parse('$apiBaseUrl/v1/trips/$rideId/expenses'),
         headers: _headers(),
         body: jsonEncode({
           'title': expense.title,
           'category': expense.category.name,
           'amount': expense.amount,
+          'split_among': expense.splitAmong,
+          'is_settlement': expense.isSettlement,
         }),
       );
-    } catch (_) {}
+      if (resp.statusCode == 201 || resp.statusCode == 200) {
+        final data = jsonDecode(resp.body) as Map<String, dynamic>;
+        final serverId = data['id']?.toString();
+        if (serverId != null && serverId.isNotEmpty) {
+          final idx = _expenses.indexWhere((e) => e.id == expense.id);
+          if (idx != -1) {
+            _expenses[idx] = Expense(
+              id: serverId,
+              title: expense.title,
+              category: expense.category,
+              amount: expense.amount,
+              paidBy: expense.paidBy,
+              splitAmong: expense.splitAmong,
+              isSettlement: expense.isSettlement,
+              createdBy: expense.createdBy,
+              createdAt: expense.createdAt,
+            );
+            _expensesController.add(List.unmodifiable(_expenses));
+          }
+        }
+        return;
+      }
+      _expenses.removeWhere((e) => e.id == expense.id);
+      _expensesController.add(List.unmodifiable(_expenses));
+      throw Exception('Failed to save expense (HTTP ${resp.statusCode}).');
+    } catch (e) {
+      _expenses.removeWhere((e) => e.id == expense.id);
+      _expensesController.add(List.unmodifiable(_expenses));
+      rethrow;
+    }
   }
 
   @override

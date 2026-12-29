@@ -4,6 +4,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'core/config/app_config.dart';
 import 'data/repositories/api_ride_repository.dart';
 import 'data/repositories/ride_repository.dart';
+import 'data/services/poi_service.dart';
 import 'data/services/background_ride_service.dart';
 import 'data/services/bluetooth_audio_service.dart';
 import 'data/services/deep_link_service.dart';
@@ -60,12 +61,31 @@ Future<void> main() async {
         )
       : LocalRideRepository();
 
+  final WebSocketLocationTransport? sharedWsTransport =
+      (serverReady && config.hasLocationWs)
+          ? WebSocketLocationTransport(
+              wsBaseUrl: config.locationWsUrl,
+              getAccessToken: () => authService.account.accessToken,
+            )
+          : null;
+
   final webrtcService = WebRtcIntercomService(
+    onSignalOut: sharedWsTransport?.sendSignal,
     turnServerUrl: config.turnServerUrl,
     turnCredentialClient: config.hasTokenWorker
-        ? TurnCredentialClient(tokenWorkerBaseUrl: config.tokenWorkerBaseUrl)
+        ? TurnCredentialClient(
+            tokenWorkerBaseUrl: config.tokenWorkerBaseUrl,
+            getAccessToken: () => authService.account.accessToken,
+          )
         : null,
   );
+  sharedWsTransport?.incomingSignals.listen((data) {
+    final rideId = data['rideId']?.toString() ??
+        rideRepository.currentGroup?.id ??
+        '';
+    if (rideId.isEmpty) return;
+    webrtcService.handleSignal(rideId, authService.account.uid, data);
+  });
 
   bool showOnboarding = true;
   try {
@@ -80,6 +100,7 @@ Future<void> main() async {
       authService: authService,
       rideRepository: rideRepository,
       webrtcService: webrtcService,
+      locationTransport: sharedWsTransport,
       showOnboarding: showOnboarding,
       showSplash: true,
     ),
@@ -91,6 +112,7 @@ class AlongsideApp extends StatefulWidget {
     super.key,
     required this.rideRepository,
     required this.webrtcService,
+    this.locationTransport,
     this.config,
     this.serverReady = false,
     this.authService,
@@ -103,6 +125,7 @@ class AlongsideApp extends StatefulWidget {
   final RiderAuthService? authService;
   final RideRepository rideRepository;
   final WebRtcIntercomService webrtcService;
+  final LocationTransport? locationTransport;
   final bool showOnboarding;
   final bool showSplash;
 
@@ -222,6 +245,7 @@ class _AlongsideAppState extends State<AlongsideApp> {
           serverReady: widget.serverReady,
           rideRepository: widget.rideRepository,
           webrtcService: widget.webrtcService,
+          locationTransport: widget.locationTransport,
           authService: _authService,
           onToggleTheme: _cycleThemeMode,
         ),
@@ -243,6 +267,7 @@ class AlongsideShell extends StatefulWidget {
     super.key,
     required this.rideRepository,
     required this.webrtcService,
+    this.locationTransport,
     this.config,
     this.serverReady = false,
     this.authService,
@@ -253,6 +278,7 @@ class AlongsideShell extends StatefulWidget {
   final bool serverReady;
   final RideRepository rideRepository;
   final WebRtcIntercomService webrtcService;
+  final LocationTransport? locationTransport;
   final RiderAuthService? authService;
   final VoidCallback? onToggleTheme;
 
@@ -288,7 +314,11 @@ class _AlongsideShellState extends State<AlongsideShell> {
     _emergencyCardRepo = cfg.useDemo
         ? InMemoryEmergencyCardRepository()
         : EncryptedEmergencyCardRepository();
-    _deepLinkService = AppLinksDeepLinkService();
+    _deepLinkService = AppLinksDeepLinkService(
+      inviteBaseUrl: cfg.hasApiBaseUrl
+          ? cfg.apiBaseUrl
+          : 'https://alongside-api-6n6b.onrender.com',
+    );
 
     _intercomVm = IntercomViewModel(
       rideRepository: widget.rideRepository,
@@ -297,9 +327,13 @@ class _AlongsideShellState extends State<AlongsideShell> {
       networkService: _networkService,
       deepLinkService: _deepLinkService,
     );
-    final LocationTransport? locationTransport = cfg.hasLocationWs
-        ? WebSocketLocationTransport(wsBaseUrl: cfg.locationWsUrl)
-        : null;
+    final LocationTransport? locationTransport = widget.locationTransport ??
+        (cfg.hasLocationWs
+            ? WebSocketLocationTransport(
+                wsBaseUrl: cfg.locationWsUrl,
+                getAccessToken: () => _authService.account.accessToken,
+              )
+            : null);
 
     _trackingVm = TrackingViewModel(
       rideRepository: widget.rideRepository,
@@ -310,6 +344,9 @@ class _AlongsideShellState extends State<AlongsideShell> {
       emergencyCardRepository: _emergencyCardRepo,
       backgroundRideService: AndroidBackgroundRideService(),
       locationTransport: locationTransport,
+      poiService: cfg.hasApiBaseUrl
+          ? CachedOverpassPoiService(cacheBaseUrl: cfg.apiBaseUrl)
+          : null,
       openRouteServiceApiKey: cfg.openRouteServiceApiKey,
       allowNativeSms: cfg.allowNativeSms,
     );
@@ -338,6 +375,17 @@ class _AlongsideShellState extends State<AlongsideShell> {
         riderName: _riderProfile.name,
         bikeName: _riderProfile.fullBikeName,
       );
+      if (mounted) setState(() => _selectedIndex = 1);
+    });
+    _deepLinkService.getInitialRoomCode().then((code) {
+      if (code != null && mounted) {
+        _intercomVm.joinRideByCode(
+          code: code,
+          riderName: _riderProfile.name,
+          bikeName: _riderProfile.fullBikeName,
+        );
+        setState(() => _selectedIndex = 1);
+      }
     });
     _profileRepo.load().then((p) {
       if (mounted) setState(() => _riderProfile = p);
@@ -389,22 +437,24 @@ class _AlongsideShellState extends State<AlongsideShell> {
     }
 
     final pages = [
-      HomeView(
+      ListenableBuilder(
         key: const ValueKey(0),
-        riderProfile: _riderProfile,
-        audioRouter: _audioRouterService,
-        networkService: _networkService,
-        emergencyCardRepository: _emergencyCardRepo,
-        activeGroup: _intercomVm.group,
-        memberCount: _intercomVm.members.length,
-        useDemo: widget.config?.useDemo ?? false,
-        onShareInvite: _intercomVm.shareCurrentAlongside,
-        onStartRide: () => setState(() => _isCockpitOpen = true),
-        onOpenIntercom: () => setState(() => _selectedIndex = 1),
-        onOpenMap: () => setState(() => _selectedIndex = 2),
-        onOpenExpenses: () => setState(() => _selectedIndex = 3),
-        onToggleTheme: widget.onToggleTheme,
-        onOpenProfile: () => Navigator.of(context).push(
+        listenable: _intercomVm,
+        builder: (context, _) => HomeView(
+          riderProfile: _riderProfile,
+          audioRouter: _audioRouterService,
+          networkService: _networkService,
+          emergencyCardRepository: _emergencyCardRepo,
+          activeGroup: _intercomVm.group,
+          memberCount: _intercomVm.members.length,
+          useDemo: widget.config?.useDemo ?? false,
+          onShareInvite: _intercomVm.shareCurrentAlongside,
+          onStartRide: () => setState(() => _isCockpitOpen = true),
+          onOpenIntercom: () => setState(() => _selectedIndex = 1),
+          onOpenMap: () => setState(() => _selectedIndex = 2),
+          onOpenExpenses: () => setState(() => _selectedIndex = 3),
+          onToggleTheme: widget.onToggleTheme,
+          onOpenProfile: () => Navigator.of(context).push(
           MaterialPageRoute<void>(
             builder: (ctx) => Scaffold(
               appBar: AppBar(
@@ -469,10 +519,14 @@ class _AlongsideShellState extends State<AlongsideShell> {
             ),
           ),
         ),
+        ),
       ),
       IntercomView(
         key: const ValueKey(1),
         viewModel: _intercomVm,
+        apiRepository: widget.rideRepository is ApiRideRepository
+            ? widget.rideRepository as ApiRideRepository
+            : null,
         emergencyCardRepository: _emergencyCardRepo,
         onOpenRideMode: () => setState(() => _isCockpitOpen = true),
         riderProfile: _riderProfile,

@@ -34,7 +34,8 @@ class _AddMembersSheetState extends State<AddMembersSheet> {
   Widget build(BuildContext context) {
     final group = widget.viewModel.group;
     if (group == null) return const SizedBox.shrink();
-    final joinUrl = 'https://alongside.app/join/${group.code}';
+    final joinUrl =
+        'https://alongside-api-6n6b.onrender.com/join/${group.code}';
 
     return SafeArea(
       child: Padding(

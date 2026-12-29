@@ -9,6 +9,7 @@ import '../../../services/audio_router_service.dart';
 import '../../core/alongside_logo.dart';
 import '../../core/alongside_widgets.dart';
 import '../../core/theme.dart';
+import 'missing_permissions_banner.dart';
 import '../rides/create_ride_sheet.dart';
 import 'trips_list_sheet.dart';
 
@@ -175,25 +176,35 @@ class _HomeViewState extends State<HomeView> {
                       ),
                     ),
                     const SizedBox(width: 4),
-                    InkWell(
-                      borderRadius: BorderRadius.circular(999),
-                      onTap: widget.onOpenProfile,
-                      child: Container(
-                        padding: const EdgeInsets.all(2),
-                        decoration: BoxDecoration(
-                          shape: BoxShape.circle,
-                          border: Border.all(
-                            color: AlongsideTheme.brandOrange,
-                            width: 1.6,
-                          ),
-                        ),
-                        child: CircleAvatar(
-                          radius: 17,
-                          backgroundColor: iconTileBg,
-                          child: Icon(
-                            Icons.person_rounded,
-                            size: 20,
-                            color: onSurface,
+                    Semantics(
+                      button: true,
+                      label: 'Open rider profile',
+                      child: SizedBox(
+                        width: 48,
+                        height: 48,
+                        child: Center(
+                          child: InkWell(
+                            borderRadius: BorderRadius.circular(999),
+                            onTap: widget.onOpenProfile,
+                            child: Container(
+                              padding: const EdgeInsets.all(2),
+                              decoration: BoxDecoration(
+                                shape: BoxShape.circle,
+                                border: Border.all(
+                                  color: AlongsideTheme.brandOrange,
+                                  width: 1.6,
+                                ),
+                              ),
+                              child: CircleAvatar(
+                                radius: 17,
+                                backgroundColor: iconTileBg,
+                                child: Icon(
+                                  Icons.person_rounded,
+                                  size: 20,
+                                  color: onSurface,
+                                ),
+                              ),
+                            ),
                           ),
                         ),
                       ),
@@ -206,6 +217,8 @@ class _HomeViewState extends State<HomeView> {
                   const AlongsideOfflineBanner(),
                   const SizedBox(height: 12),
                 ],
+
+                const MissingPermissionsBanner(),
 
                 // Crew / Active Ride Banner Card
                 Container(

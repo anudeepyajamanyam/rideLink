@@ -61,7 +61,7 @@
                 <action android:name="android.intent.action.VIEW" />
                 <category android:name="android.intent.category.DEFAULT" />
                 <category android:name="android.intent.category.BROWSABLE" />
-                <data android:scheme="https" android:host="alongside.app" android:pathPrefix="/join" />
+                <data android:scheme="https" android:host="alongside-api-6n6b.onrender.com" android:pathPrefix="/join" />
             </intent-filter>
         </activity>
 

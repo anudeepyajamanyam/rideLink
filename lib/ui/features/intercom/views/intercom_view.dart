@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:permission_handler/permission_handler.dart';
+import '../../../../data/repositories/api_ride_repository.dart';
 import '../../../../data/services/emergency_card_repository.dart';
 import '../../../../data/services/network_resilience_service.dart';
 import '../../../../domain/models/rider_profile.dart';
@@ -13,11 +14,13 @@ import 'add_members_sheet.dart';
 import 'audio_sharing_sheet.dart';
 import 'bluetooth_wizard_sheet.dart';
 import 'intercom_sheets.dart';
+import 'my_rooms_sheet.dart';
 
 class IntercomView extends StatefulWidget {
   const IntercomView({
     super.key,
     required this.viewModel,
+    this.apiRepository,
     this.emergencyCardRepository,
     this.onOpenRideMode,
     this.riderProfile,
@@ -25,6 +28,7 @@ class IntercomView extends StatefulWidget {
   });
 
   final IntercomViewModel viewModel;
+  final ApiRideRepository? apiRepository;
   final EmergencyCardRepository? emergencyCardRepository;
   final VoidCallback? onOpenRideMode;
   final RiderProfile? riderProfile;
@@ -108,6 +112,28 @@ class _IntercomViewState extends State<IntercomView> {
                               letterSpacing: -0.6,
                               color: onSurface,
                             ),
+                          ),
+                        ),
+                        IconButton(
+                          tooltip: 'My Rooms & Members',
+                          onPressed: () => showModalBottomSheet<void>(
+                            context: context,
+                            isScrollControlled: true,
+                            shape: const RoundedRectangleBorder(
+                              borderRadius: BorderRadius.vertical(
+                                top: Radius.circular(24),
+                              ),
+                            ),
+                            builder: (_) => MyRoomsSheet(
+                              viewModel: viewModel,
+                              apiRepository: widget.apiRepository,
+                              riderName: widget.riderProfile?.name ?? 'Rider',
+                              bikeName: widget.riderProfile?.fullBikeName ?? '',
+                            ),
+                          ),
+                          icon: Icon(
+                            Icons.groups_2_outlined,
+                            color: onSurface,
                           ),
                         ),
                         Container(
@@ -1127,11 +1153,35 @@ class _IntercomViewState extends State<IntercomView> {
                 height: 60,
                 child: FilledButton(
                   style: FilledButton.styleFrom(
-                    backgroundColor: AlongsideTheme.emergencyRed,
+                    backgroundColor: const Color(0xFFB91C1C),
                   ),
-                  onPressed: () {
-                    viewModel.sendQuickPing('SOS');
-                    _toast('SOS alert triggered');
+                  onPressed: () async {
+                    final confirm = await showDialog<bool>(
+                      context: context,
+                      builder: (ctx) => AlertDialog(
+                        title: const Text('Trigger SOS Alert?'),
+                        content: const Text(
+                          'This notifies everyone in your active ride room that you need help.',
+                        ),
+                        actions: [
+                          TextButton(
+                            onPressed: () => Navigator.of(ctx).pop(false),
+                            child: const Text('Cancel'),
+                          ),
+                          FilledButton(
+                            style: FilledButton.styleFrom(
+                              backgroundColor: const Color(0xFFB91C1C),
+                            ),
+                            onPressed: () => Navigator.of(ctx).pop(true),
+                            child: const Text('Send SOS'),
+                          ),
+                        ],
+                      ),
+                    );
+                    if (confirm == true) {
+                      viewModel.sendQuickPing('SOS');
+                      _toast('SOS alert triggered');
+                    }
                   },
                   child: const Text(
                     'SOS',

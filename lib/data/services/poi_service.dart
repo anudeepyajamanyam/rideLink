@@ -107,8 +107,9 @@ class CachedOverpassPoiService implements PoiService {
     QuotaLogger.instance.recordCall('overpassCache');
 
     try {
+      final cleanBase = cacheBaseUrl.replaceAll(RegExp(r'/$'), '');
       final uri = Uri.parse(
-        '$cacheBaseUrl/pois?lat=${center.latitude}&lng=${center.longitude}&radiusKm=$radiusKm',
+        '$cleanBase/v1/pois?lat=${center.latitude}&lng=${center.longitude}&radius_km=$radiusKm',
       );
       final resp = await _client.get(
         uri,

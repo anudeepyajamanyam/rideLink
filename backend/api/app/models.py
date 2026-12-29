@@ -8,6 +8,7 @@ from sqlalchemy import (
     ForeignKey,
     Numeric,
     String,
+    Text,
     UniqueConstraint,
 )
 from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column, relationship
@@ -95,6 +96,8 @@ class Expense(Base):
     category: Mapped[str] = mapped_column(String(32), default="fuel")
     amount: Mapped[float] = mapped_column(Numeric(12, 2))
     paid_by_user_id: Mapped[str] = mapped_column(ForeignKey("users.id"))
+    split_among: Mapped[str] = mapped_column(Text, default="[]")
+    is_settlement: Mapped[bool] = mapped_column(Boolean, default=False)
     created_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), default=_utcnow
     )

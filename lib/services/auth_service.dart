@@ -259,12 +259,26 @@ class AppRiderAuthService extends ChangeNotifier implements RiderAuthService {
       final prefs = await SharedPreferences.getInstance();
       await prefs.setBool(_keySignedIn, false);
       await prefs.remove(_keyToken);
+      await prefs.remove(_keyEmail);
+      await prefs.remove(_keyName);
+      await prefs.remove(_keyUid);
     } catch (_) {}
     notifyListeners();
   }
 
   @override
   Future<void> deleteAccountAndLocalData() async {
+    final token = _account.accessToken;
+    if (_hasServer && token != null && token.isNotEmpty) {
+      try {
+        await _client
+            .delete(
+              Uri.parse('${apiBaseUrl.replaceAll(RegExp(r'/$'), '')}/v1/auth/me'),
+              headers: {'Authorization': 'Bearer $token'},
+            )
+            .timeout(const Duration(seconds: 15));
+      } catch (_) {}
+    }
     try {
       final prefs = await SharedPreferences.getInstance();
       await prefs.clear();

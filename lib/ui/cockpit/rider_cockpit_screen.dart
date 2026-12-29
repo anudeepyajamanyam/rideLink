@@ -480,7 +480,7 @@ class _RiderCockpitScreenState extends State<RiderCockpitScreen> {
                         Expanded(
                           flex: 3,
                           child: SizedBox(
-                            height: 46,
+                            height: 54,
                             child: FilledButton.icon(
                               onPressed: () {
                                 HapticFeedback.mediumImpact();
@@ -488,7 +488,7 @@ class _RiderCockpitScreenState extends State<RiderCockpitScreen> {
                               },
                               style: FilledButton.styleFrom(
                                 backgroundColor: isMicLive
-                                    ? const Color(0xFF10B981)
+                                    ? const Color(0xFF047857)
                                     : (isDark
                                         ? const Color(0xFF334155)
                                         : const Color(0xFF475569)),
@@ -516,33 +516,39 @@ class _RiderCockpitScreenState extends State<RiderCockpitScreen> {
                         ),
                         const SizedBox(width: 8),
                         SizedBox(
-                          height: 46,
-                          child: OutlinedButton(
-                            onPressed: () {
-                              HapticFeedback.selectionClick();
-                              widget.roomSync.toggleAudioRoute();
-                            },
-                            style: OutlinedButton.styleFrom(
-                              backgroundColor: chipBg,
-                              padding:
-                                  const EdgeInsets.symmetric(horizontal: 12),
-                              side: BorderSide(
+                          height: 54,
+                          child: Semantics(
+                            button: true,
+                            label: isSpeakerMode
+                                ? 'Switch audio to headset'
+                                : 'Switch audio to phone speaker',
+                            child: OutlinedButton(
+                              onPressed: () {
+                                HapticFeedback.selectionClick();
+                                widget.roomSync.toggleAudioRoute();
+                              },
+                              style: OutlinedButton.styleFrom(
+                                backgroundColor: chipBg,
+                                padding:
+                                    const EdgeInsets.symmetric(horizontal: 14),
+                                side: BorderSide(
+                                  color: isSpeakerMode
+                                      ? const Color(0xFFB45309)
+                                      : const Color(0xFF0369A1),
+                                ),
+                                shape: RoundedRectangleBorder(
+                                  borderRadius: BorderRadius.circular(14),
+                                ),
+                              ),
+                              child: Icon(
+                                isSpeakerMode
+                                    ? Icons.volume_up_rounded
+                                    : Icons.headset_mic_rounded,
+                                size: 22,
                                 color: isSpeakerMode
-                                    ? const Color(0xFFF59E0B)
-                                    : const Color(0xFF0284C7),
+                                    ? const Color(0xFFB45309)
+                                    : const Color(0xFF0369A1),
                               ),
-                              shape: RoundedRectangleBorder(
-                                borderRadius: BorderRadius.circular(14),
-                              ),
-                            ),
-                            child: Icon(
-                              isSpeakerMode
-                                  ? Icons.volume_up_rounded
-                                  : Icons.headset_mic_rounded,
-                              size: 20,
-                              color: isSpeakerMode
-                                  ? const Color(0xFFF59E0B)
-                                  : const Color(0xFF0284C7),
                             ),
                           ),
                         ),
@@ -550,7 +556,7 @@ class _RiderCockpitScreenState extends State<RiderCockpitScreen> {
                         Expanded(
                           flex: 2,
                           child: SizedBox(
-                            height: 46,
+                            height: 54,
                             child: FilledButton.tonalIcon(
                               onPressed: _openAlertsSheet,
                               style: FilledButton.styleFrom(

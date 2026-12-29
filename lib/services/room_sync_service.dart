@@ -138,7 +138,7 @@ class RoomSyncService extends ChangeNotifier {
   Future<void> initializePreferences({bool fetchLocation = true}) async {
     await _audioRouter.loadPreferences();
     final savedMic = await _audioRouter.loadOpenMicPreference();
-    _isMicLive = savedMic;
+    _isMicLive = _isVoiceConnected && savedMic;
     if (fetchLocation) {
       await refreshSelfLocation();
     }

@@ -98,6 +98,8 @@ class TrackingViewModel extends ChangeNotifier {
   List<RidePin> get pins => _pins;
 
   final List<LatLng> _trail = [];
+  String? _statusMessage;
+  String? get statusMessage => _statusMessage;
   List<LatLng> get trail => List.unmodifiable(_trail);
 
   List<PackAlert> _packAlerts = const [];
@@ -317,17 +319,25 @@ class TrackingViewModel extends ChangeNotifier {
       return;
     }
 
+    final ok = await _locationService.ensureLocationPermission();
+    if (!ok) {
+      _isTrackingLive = false;
+      _statusMessage =
+          'Location permission is required to start live GPS tracking.';
+      notifyListeners();
+      return;
+    }
+
     await _backgroundRideService.startRideForegroundService(currentGroup.name);
     final ignoring = await _backgroundRideService.isIgnoringBatteryOptimizations();
     _needsBatteryExemption = !ignoring;
 
     _startCrashSensors();
 
-    final ok = await _locationService.ensureLocationPermission();
-    if (!ok) {
-      _isTrackingLive = true;
-      notifyListeners();
-      return;
+    final transport = _locationTransport;
+    if (transport != null &&
+        transport.connectionState != LocationConnectionState.connected) {
+      await transport.connect(currentGroup.code);
     }
 
     final initial = await _locationService.getCurrentPosition();
@@ -360,7 +370,8 @@ class TrackingViewModel extends ChangeNotifier {
     }
     _lastLocationSentAt = now;
     final transport = _locationTransport;
-    if (transport != null) {
+    if (transport != null &&
+        transport.connectionState == LocationConnectionState.connected) {
       await transport.publish(
         LiveLocationPacket(
           uid: _rideRepository.currentUserId,
@@ -371,7 +382,6 @@ class TrackingViewModel extends ChangeNotifier {
           timestamp: now,
         ),
       );
-      return;
     }
     await _rideRepository.updateSelfState(
       rideId: rideId,

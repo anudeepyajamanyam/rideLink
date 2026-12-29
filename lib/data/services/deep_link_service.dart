@@ -12,6 +12,11 @@ abstract class DeepLinkService {
 }
 
 class AppLinksDeepLinkService implements DeepLinkService {
+  AppLinksDeepLinkService({
+    this.inviteBaseUrl = 'https://alongside-api-6n6b.onrender.com',
+  });
+
+  final String inviteBaseUrl;
   final AppLinks _appLinks = AppLinks();
 
   String? _extractRoomCode(Uri? uri) {
@@ -50,7 +55,10 @@ class AppLinksDeepLinkService implements DeepLinkService {
     required String rideName,
     required String roomCode,
   }) async {
-    final link = 'https://alongside.app/join/$roomCode';
+    final base = inviteBaseUrl.trim().isNotEmpty
+        ? inviteBaseUrl.replaceAll(RegExp(r'/$'), '')
+        : 'https://alongside-api-6n6b.onrender.com';
+    final link = '$base/join/$roomCode';
     final text =
         'Join "$rideName" on Alongside!\nRoom Code: $roomCode\nTap to join: $link';
     try {

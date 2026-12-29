@@ -18,13 +18,14 @@ from fastapi import (
     status,
 )
 from fastapi.middleware.cors import CORSMiddleware
+from fastapi.responses import HTMLResponse
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 from pydantic import BaseModel, EmailStr, Field
-from sqlalchemy import select
+from sqlalchemy import func, select, text
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from .config import Settings, get_settings
-from .db import get_db, init_db
+from .db import engine, get_db, init_db
 from .models import Expense, Trip, TripMember, User
 from .security import (
     create_access_token,
@@ -54,6 +55,19 @@ async def lifespan(app: FastAPI):
     )
     try:
         await init_db()
+        async with engine.begin() as conn:
+            await conn.execute(
+                text(
+                    "ALTER TABLE expenses "
+                    "ADD COLUMN IF NOT EXISTS split_among TEXT DEFAULT '[]'"
+                )
+            )
+            await conn.execute(
+                text(
+                    "ALTER TABLE expenses "
+                    "ADD COLUMN IF NOT EXISTS is_settlement BOOLEAN DEFAULT FALSE"
+                )
+            )
     except Exception:
         # Allow /health to respond even if DB is still starting up.
         pass
@@ -128,6 +142,8 @@ class ExpenseIn(BaseModel):
     title: str = Field(min_length=1, max_length=160)
     category: str = "fuel"
     amount: float = Field(gt=0)
+    split_among: list[str] = Field(default_factory=list)
+    is_settlement: bool = False
 
 
 # --- Health ---
@@ -208,6 +224,15 @@ async def me(user: User = Depends(get_current_user)) -> dict[str, Any]:
     }
 
 
+@app.delete("/v1/auth/me", status_code=204)
+async def delete_me(
+    user: User = Depends(get_current_user),
+    db: AsyncSession = Depends(get_db),
+) -> None:
+    await db.delete(user)
+    await db.commit()
+
+
 # --- Trips & Rooms ---
 @app.post("/v1/trips", status_code=201)
 async def create_trip(
@@ -247,7 +272,69 @@ async def list_trips(
         .order_by(Trip.start_time.asc())
     )
     rows = (await db.scalars(stmt)).all()
-    return [_trip_out(t) for t in rows]
+    if not rows:
+        return []
+    trip_ids = [t.id for t in rows]
+    count_rows = (
+        await db.execute(
+            select(TripMember.trip_id, func.count(TripMember.id))
+            .where(TripMember.trip_id.in_(trip_ids))
+            .group_by(TripMember.trip_id)
+        )
+    ).all()
+    counts = {tid: int(c) for tid, c in count_rows}
+    return [_trip_out(t, member_count=counts.get(t.id, 1)) for t in rows]
+
+
+@app.get("/v1/trips/{trip_id}/members")
+async def list_trip_members(
+    trip_id: str,
+    user: User = Depends(get_current_user),
+    db: AsyncSession = Depends(get_db),
+) -> list[dict[str, Any]]:
+    membership = await db.scalar(
+        select(TripMember).where(
+            TripMember.trip_id == trip_id, TripMember.user_id == user.id
+        )
+    )
+    if membership is None:
+        raise HTTPException(status_code=403, detail="Not a member of this trip")
+    rows = (
+        await db.execute(
+            select(TripMember, User)
+            .join(User, User.id == TripMember.user_id)
+            .where(TripMember.trip_id == trip_id)
+            .order_by(TripMember.joined_at.asc())
+        )
+    ).all()
+    return [
+        {
+            "user_id": u.id,
+            "display_name": u.display_name,
+            "vehicle_name": u.vehicle_name or "",
+            "rider_type": u.rider_type,
+            "role": tm.role,
+            "joined_at": tm.joined_at.isoformat(),
+        }
+        for tm, u in rows
+    ]
+
+
+@app.post("/v1/trips/{trip_id}/leave", status_code=204)
+async def leave_trip(
+    trip_id: str,
+    user: User = Depends(get_current_user),
+    db: AsyncSession = Depends(get_db),
+) -> None:
+    membership = await db.scalar(
+        select(TripMember).where(
+            TripMember.trip_id == trip_id, TripMember.user_id == user.id
+        )
+    )
+    if membership is None:
+        raise HTTPException(status_code=404, detail="Not a member of this trip")
+    await db.delete(membership)
+    await db.commit()
 
 
 @app.put("/v1/trips/{trip_id}")
@@ -309,7 +396,7 @@ async def join_trip(
     return _trip_out(trip)
 
 
-def _trip_out(t: Trip) -> dict[str, Any]:
+def _trip_out(t: Trip, member_count: int = 1) -> dict[str, Any]:
     return {
         "id": t.id,
         "room_code": t.room_code,
@@ -322,7 +409,88 @@ def _trip_out(t: Trip) -> dict[str, Any]:
         "start_time": t.start_time.isoformat(),
         "invite_only": t.invite_only,
         "owner_id": t.owner_id,
+        "member_count": member_count,
     }
+
+
+def _expense_out(e: Expense) -> dict[str, Any]:
+    try:
+        split = json.loads(e.split_among) if e.split_among else []
+        if not isinstance(split, list):
+            split = []
+    except Exception:
+        split = []
+    return {
+        "id": e.id,
+        "trip_id": e.trip_id,
+        "title": e.title,
+        "category": e.category,
+        "amount": float(e.amount),
+        "paid_by_user_id": e.paid_by_user_id,
+        "split_among": [str(u) for u in split],
+        "is_settlement": bool(e.is_settlement),
+        "created_at": e.created_at.isoformat(),
+    }
+
+
+# --- Shareable Room Invite Landing Page ---
+@app.get("/join/{room_code}", response_class=HTMLResponse)
+async def join_landing(
+    room_code: str,
+    db: AsyncSession = Depends(get_db),
+) -> HTMLResponse:
+    import html as _html
+
+    clean_code = "".join(c for c in room_code.upper() if c.isalnum())[:6]
+    trip = await db.scalar(select(Trip).where(Trip.room_code == clean_code))
+    title = _html.escape(trip.title) if trip else f"Room {clean_code}"
+    subtitle = (
+        "Tap below to open this ride room in Alongside."
+        if trip
+        else "Enter this room code inside the Alongside app to join."
+    )
+    deep_link = f"alongside://join/{clean_code}"
+    play_url = "https://play.google.com/apps/internaltest/4701683512662989105"
+    page = f"""<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>Join {title} · Alongside</title>
+  <style>
+    body {{ font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+           background:#0F0E0C; color:#F3F1EA; display:flex; align-items:center;
+           justify-content:center; min-height:100vh; margin:0; padding:24px; }}
+    .card {{ background:#1B1A17; border:1px solid #33312C; border-radius:20px;
+            max-width:380px; width:100%; padding:28px; text-align:center; }}
+    .brand {{ color:#F95E13; font-weight:800; letter-spacing:1.2px; font-size:12px;
+              text-transform:uppercase; margin-bottom:10px; }}
+    h1 {{ margin:0 0 8px; font-size:22px; }}
+    p {{ color:#A9A69D; font-size:14px; line-height:1.45; margin:0 0 20px; }}
+    .code {{ font-family:ui-monospace,monospace; font-size:28px; font-weight:800;
+             letter-spacing:4px; background:#0F0E0C; border:1px dashed #F95E13;
+             border-radius:12px; padding:12px; margin-bottom:20px; }}
+    .btn {{ display:block; width:100%; box-sizing:border-box; padding:14px 16px;
+            border-radius:12px; font-weight:700; font-size:15px; text-decoration:none;
+            border:none; cursor:pointer; margin-bottom:10px; }}
+    .primary {{ background:#F95E13; color:#FFFFFF; }}
+    .secondary {{ background:#2A2823; color:#F3F1EA; border:1px solid #3A3832; }}
+  </style>
+</head>
+<body>
+  <div class="card">
+    <div class="brand">Alongside · Group Ride</div>
+    <h1>{title}</h1>
+    <p>{subtitle}</p>
+    <div class="code" id="code">{clean_code}</div>
+    <a class="btn primary" href="{deep_link}">Open in Alongside App</a>
+    <button class="btn secondary" onclick="navigator.clipboard?.writeText('{clean_code}').then(()=>this.textContent='Copied {clean_code}!')">Copy Room Code</button>
+    <a class="btn secondary" href="{play_url}">Install Alongside (Play Store)</a>
+  </div>
+  <script>setTimeout(()=>{{ window.location.href = "{deep_link}"; }}, 300);</script>
+</body>
+</html>"""
+    return HTMLResponse(content=page)
 
 
 # --- Expenses ---
@@ -346,19 +514,13 @@ async def add_expense(
         category=body.category,
         amount=body.amount,
         paid_by_user_id=user.id,
+        split_among=json.dumps(body.split_among),
+        is_settlement=body.is_settlement,
     )
     db.add(exp)
     await db.commit()
     await db.refresh(exp)
-    return {
-        "id": exp.id,
-        "trip_id": exp.trip_id,
-        "title": exp.title,
-        "category": exp.category,
-        "amount": float(exp.amount),
-        "paid_by_user_id": exp.paid_by_user_id,
-        "created_at": exp.created_at.isoformat(),
-    }
+    return _expense_out(exp)
 
 
 @app.get("/v1/trips/{trip_id}/expenses")
@@ -381,18 +543,7 @@ async def list_expenses(
             .order_by(Expense.created_at.desc())
         )
     ).all()
-    return [
-        {
-            "id": e.id,
-            "trip_id": e.trip_id,
-            "title": e.title,
-            "category": e.category,
-            "amount": float(e.amount),
-            "paid_by_user_id": e.paid_by_user_id,
-            "created_at": e.created_at.isoformat(),
-        }
-        for e in rows
-    ]
+    return [_expense_out(e) for e in rows]
 
 
 # --- Ephemeral TURN credentials (rate-limited via Valkey) ---
@@ -486,9 +637,40 @@ async def get_pois(
 
 # --- Live GPS & Signaling WebSocket (Valkey Pub/Sub with in-memory fallback) ---
 @app.websocket("/v1/ws/rooms/{room_code}")
-async def room_ws(websocket: WebSocket, room_code: str) -> None:
-    await websocket.accept()
+async def room_ws(
+    websocket: WebSocket,
+    room_code: str,
+    token: str = Query(default=""),
+    db: AsyncSession = Depends(get_db),
+    settings: Settings = Depends(get_settings),
+) -> None:
+    if not token:
+        await websocket.close(code=1008, reason="Missing auth token")
+        return
+    try:
+        payload = decode_access_token(
+            token, settings.jwt_secret, settings.jwt_algorithm
+        )
+        user_id = str(payload["sub"])
+    except Exception:
+        await websocket.close(code=1008, reason="Invalid token")
+        return
+
     code = room_code.upper()
+    trip = await db.scalar(select(Trip).where(Trip.room_code == code))
+    if trip is None:
+        await websocket.close(code=1008, reason="Room not found")
+        return
+    member = await db.scalar(
+        select(TripMember).where(
+            TripMember.trip_id == trip.id, TripMember.user_id == user_id
+        )
+    )
+    if member is None:
+        await websocket.close(code=1008, reason="Not a member of this room")
+        return
+
+    await websocket.accept()
     channel = f"room:{code}"
     vk: redis.Redis | None = app.state.valkey
     if vk is None:

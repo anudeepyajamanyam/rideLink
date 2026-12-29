@@ -64,9 +64,13 @@ abstract class LocationTransport {
 /// WebSocket live-location transport with connection state, retry backoff,
 /// and surfaced errors (no silent exception swallowing).
 class WebSocketLocationTransport implements LocationTransport {
-  WebSocketLocationTransport({required this.wsBaseUrl});
+  WebSocketLocationTransport({
+    required this.wsBaseUrl,
+    this.getAccessToken,
+  });
 
   final String wsBaseUrl;
+  final String? Function()? getAccessToken;
   WebSocketChannel? _channel;
   Timer? _retryTimer;
   String? _rideId;
@@ -77,6 +81,15 @@ class WebSocketLocationTransport implements LocationTransport {
   String? _lastError;
 
   final _controller = StreamController<LiveLocationPacket>.broadcast();
+  final _signalController = StreamController<Map<String, dynamic>>.broadcast();
+
+  Stream<Map<String, dynamic>> get incomingSignals => _signalController.stream;
+
+  void sendSignal(Map<String, dynamic> signal) {
+    final ch = _channel;
+    if (ch == null || _state != LocationConnectionState.connected) return;
+    ch.sink.add(jsonEncode({'kind': 'rtc_signal', ...signal}));
+  }
 
   @override
   Stream<LiveLocationPacket> get incomingLocations => _controller.stream;
@@ -101,7 +114,19 @@ class WebSocketLocationTransport implements LocationTransport {
         ? LocationConnectionState.connecting
         : LocationConnectionState.reconnecting;
     try {
-      final uri = Uri.parse('$wsBaseUrl?rideId=$rideId');
+      final cleanBase = wsBaseUrl.replaceAll(RegExp(r'/$'), '');
+      final token = getAccessToken?.call() ?? '';
+      final roomPath = cleanBase.endsWith('/rooms')
+          ? '$cleanBase/${Uri.encodeComponent(rideId)}'
+          : '$cleanBase?rideId=${Uri.encodeComponent(rideId)}';
+      final uri = token.isNotEmpty
+          ? Uri.parse(roomPath).replace(
+              queryParameters: {
+                ...Uri.parse(roomPath).queryParameters,
+                'token': token,
+              },
+            )
+          : Uri.parse(roomPath);
       final ch = WebSocketChannel.connect(uri);
       _channel = ch;
       _state = LocationConnectionState.connected;
@@ -113,9 +138,13 @@ class WebSocketLocationTransport implements LocationTransport {
           try {
             final map =
                 Map<String, dynamic>.from(jsonDecode(raw.toString()) as Map);
+            if (map['kind'] == 'rtc_signal') {
+              _signalController.add(map);
+              return;
+            }
             _controller.add(LiveLocationPacket.fromJson(map));
           } catch (e) {
-            _lastError = 'Malformed location payload: $e';
+            _lastError = 'Malformed room payload: $e';
           }
         },
         onError: (Object error) {
