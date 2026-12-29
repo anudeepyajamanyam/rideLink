@@ -12,6 +12,7 @@ import '../../../../domain/models/ride_pin.dart';
 import '../../../core/motion_widgets.dart';
 import '../../../core/theme.dart';
 import '../../safety/crash_countdown_dialog.dart';
+import '../../safety/crash_detection_pill.dart';
 import '../view_models/tracking_view_model.dart';
 import 'offline_maps_sheet.dart';
 
@@ -948,6 +949,14 @@ class _TrackingViewState extends State<TrackingView> {
                               ),
                             ),
                           ],
+                        ),
+                      ),
+                      const SizedBox(height: 6),
+                      Align(
+                        alignment: Alignment.centerLeft,
+                        child: CrashDetectionPill(
+                          isActive: vm.isCrashDetectionActive,
+                          onChanged: vm.setCrashDetectionEnabled,
                         ),
                       ),
                       if (vm.weather != null) ...[

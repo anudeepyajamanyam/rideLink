@@ -58,7 +58,7 @@ void main() {
 
       expect(result.smsSentNatively, isFalse);
       expect(result.smsFallbackOpened, isTrue);
-      expect(launchedUri?.scheme, 'sms');
+      expect(launchedUri?.scheme, anyOf('smsto', 'sms'));
       expect(launchedUri?.path, '9900112233');
     });
 

@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:share_plus/share_plus.dart';
 import '../../../data/services/check_in_service.dart';
 import '../../../data/services/emergency_card_repository.dart';
@@ -6,6 +7,7 @@ import '../../../data/services/safety_moderation_service.dart';
 import '../../../data/services/trip_share_service.dart';
 import '../../../domain/models/rider.dart';
 import '../../core/theme.dart';
+import 'safety_centre_sheet.dart';
 
 class SafetyPrivacySheet extends StatefulWidget {
   const SafetyPrivacySheet({
@@ -37,6 +39,17 @@ class SafetyPrivacySheet extends StatefulWidget {
 
 class _SafetyPrivacySheetState extends State<SafetyPrivacySheet> {
   final _destCtrl = TextEditingController(text: 'Home / Destination');
+  static const _deviceChannel = MethodChannel('app.alongside.mobile/audio');
+  String? _shareError;
+  bool _shareBusy = false;
+
+  Future<int> _readBatteryPercent() async {
+    try {
+      final level = await _deviceChannel.invokeMethod<int>('getBatteryLevel');
+      if (level != null && level >= 0 && level <= 100) return level;
+    } catch (_) {}
+    return 0;
+  }
 
   @override
   void dispose() {
@@ -105,40 +118,85 @@ class _SafetyPrivacySheetState extends State<SafetyPrivacySheet> {
                         Text(
                           session != null && session.isActive
                               ? session.shareUrl
-                              : 'Auto-expires when your ride ends. No app needed to view.',
+                              : (widget.tripShareService is UnavailableTripShareService
+                                  ? 'Unavailable until TRIP_SHARE_URL is configured on this build.'
+                                  : 'Auto-expires when your ride ends. No app needed to view.'),
                           style: const TextStyle(
                             fontSize: 12,
                             color: AlongsideTheme.textSecondary,
                           ),
                         ),
+                        if (_shareError != null) ...[
+                          const SizedBox(height: 6),
+                          Text(
+                            _shareError!,
+                            style: const TextStyle(
+                              fontSize: 12,
+                              color: Color(0xFFB91C1C),
+                              fontWeight: FontWeight.w600,
+                            ),
+                          ),
+                        ],
                         const SizedBox(height: 10),
                         Row(
                           children: [
                             Expanded(
                               child: FilledButton(
-                                onPressed: () async {
-                                  if (session != null && session.isActive) {
-                                    await widget.tripShareService.stopTripShare();
-                                  } else {
-                                    final created = await widget.tripShareService
-                                        .startTripShare(
-                                      riderName: 'You',
-                                      lat: widget.currentLat,
-                                      lng: widget.currentLng,
-                                      batteryPercent: 86,
-                                    );
-                                    try {
-                                      await Share.share(
-                                        'Track my Alongside trip live: ${created.shareUrl}',
-                                      );
-                                    } catch (_) {}
-                                  }
-                                  if (mounted) setState(() {});
-                                },
+                                onPressed: _shareBusy ||
+                                        widget.tripShareService
+                                            is UnavailableTripShareService
+                                    ? null
+                                    : () async {
+                                        setState(() {
+                                          _shareBusy = true;
+                                          _shareError = null;
+                                        });
+                                        try {
+                                          if (session != null &&
+                                              session.isActive) {
+                                            await widget.tripShareService
+                                                .stopTripShare();
+                                          } else {
+                                            final battery =
+                                                await _readBatteryPercent();
+                                            final created = await widget
+                                                .tripShareService
+                                                .startTripShare(
+                                              riderName: widget.members
+                                                      .where((m) =>
+                                                          m.isCurrentUser)
+                                                      .firstOrNull
+                                                      ?.displayName ??
+                                                  'Traveler',
+                                              lat: widget.currentLat,
+                                              lng: widget.currentLng,
+                                              batteryPercent: battery,
+                                            );
+                                            try {
+                                              await Share.share(
+                                                'Track my Alongside trip live: ${created.shareUrl}',
+                                              );
+                                            } catch (_) {}
+                                          }
+                                        } catch (e) {
+                                          if (mounted) {
+                                            setState(() {
+                                              _shareError = e.toString();
+                                            });
+                                          }
+                                        } finally {
+                                          if (mounted) {
+                                            setState(() => _shareBusy = false);
+                                          }
+                                        }
+                                      },
                                 child: Text(
-                                  session != null && session.isActive
-                                      ? 'Stop Sharing'
-                                      : 'Start Trip Share',
+                                  widget.tripShareService
+                                          is UnavailableTripShareService
+                                      ? 'Trip Share Unavailable'
+                                      : (session != null && session.isActive
+                                          ? 'Stop Sharing'
+                                          : 'Start Trip Share'),
                                 ),
                               ),
                             ),

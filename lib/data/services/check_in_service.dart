@@ -1,5 +1,6 @@
 import 'dart:async';
 import 'dart:convert';
+import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_local_notifications/flutter_local_notifications.dart';
 import '../../core/security/secure_kv_store.dart';
@@ -37,33 +38,70 @@ class CheckInTimerState {
   }
 }
 
-/// Schedules a safety check-in ("Alert my contact if I'm not at destination by 7 PM")
+/// App-level safety check-in service ("Alert if I'm not at destination by 7 PM")
 /// persisted across process death via [SecureKvStore] and backed by Android
 /// `AlarmManager` exact alarms.
-class CheckInService {
+class CheckInService extends ChangeNotifier {
   CheckInService({
     required SosService sosService,
     FlutterLocalNotificationsPlugin? notifications,
     SecureKvStore? store,
     MethodChannel? channel,
+    Future<SosDispatchResult?> Function({bool silent})? onEscalateSos,
   })  : _sosService = sosService,
         _notifications = notifications,
         _store = store ?? AndroidSecureKvStore(),
-        _channel = channel ?? const MethodChannel('app.alongside.mobile/audio');
+        _channel = channel ?? const MethodChannel('app.alongside.mobile/audio'),
+        _onEscalateSos = onEscalateSos;
 
   static const _storageKey = 'alongside_active_checkin_v1';
+  static const _alarmChannelId = 'alongside_checkin_alarm';
 
   final SosService _sosService;
   final FlutterLocalNotificationsPlugin? _notifications;
   final SecureKvStore _store;
   final MethodChannel _channel;
+  Future<SosDispatchResult?> Function({bool silent})? _onEscalateSos;
 
   Timer? _timer;
+  bool _notificationsInitialized = false;
   CheckInTimerState? _state;
   CheckInTimerState? get state => _state;
+  SosDispatchResult? _lastEscalationResult;
+  SosDispatchResult? get lastEscalationResult => _lastEscalationResult;
+
+  /// Allows wiring the shared app-level SOS callback after both services exist.
+  void setEscalationHandler(
+    Future<SosDispatchResult?> Function({bool silent}) handler,
+  ) {
+    _onEscalateSos = handler;
+  }
+
+  Future<void> initializeNotifications() async {
+    if (_notificationsInitialized) return;
+    final plugin = _notifications;
+    if (plugin == null) return;
+    try {
+      const initSettings = InitializationSettings(
+        android: AndroidInitializationSettings('@mipmap/ic_launcher'),
+      );
+      await plugin.initialize(initSettings);
+      _notificationsInitialized = true;
+    } catch (_) {
+      // Safe no-op in headless widget tests.
+    }
+  }
 
   /// Restores any persisted check-in after app restart / process death.
-  Future<CheckInTimerState?> restorePersistedState() async {
+  /// If an active check-in is still in the future, re-arms the in-process timer.
+  /// If its deadline already passed, marks it overdue and notifies immediately.
+  Future<CheckInTimerState?> restorePersistedState({
+    String riderName = 'Rider',
+    double lat = 0,
+    double lng = 0,
+    EmergencyCard card = const EmergencyCard(),
+  }) async {
+    await initializeNotifications();
     final raw = await _store.read(_storageKey);
     if (raw == null || raw.isEmpty) return null;
     try {
@@ -71,7 +109,29 @@ class CheckInService {
         Map<String, dynamic>.from(jsonDecode(raw) as Map),
       );
       _state = restored;
-      return restored;
+      if (restored.isActive && !restored.escalated) {
+        final remaining = restored.deadline.difference(DateTime.now());
+        if (remaining.isNegative) {
+          await _escalate(
+            riderName: riderName,
+            lat: lat,
+            lng: lng,
+            card: card,
+          );
+        } else {
+          _timer?.cancel();
+          _timer = Timer(remaining, () async {
+            await _escalate(
+              riderName: riderName,
+              lat: lat,
+              lng: lng,
+              card: card,
+            );
+          });
+        }
+      }
+      notifyListeners();
+      return _state;
     } catch (_) {
       return null;
     }
@@ -86,13 +146,16 @@ class CheckInService {
     required EmergencyCard card,
     void Function(CheckInTimerState)? onEscalated,
   }) async {
+    await initializeNotifications();
     _timer?.cancel();
+    _lastEscalationResult = null;
     _state = CheckInTimerState(
       deadline: deadline,
       destinationLabel: destinationLabel,
       isActive: true,
     );
     await _store.write(_storageKey, jsonEncode(_state!.toJson()));
+    notifyListeners();
 
     // Schedule OS-level AlarmManager exact alarm so it survives process death.
     try {
@@ -131,11 +194,11 @@ class CheckInService {
       await _notifications?.show(
         8001,
         'Alongside Check-In Overdue',
-        'No check-in at ${_state?.destinationLabel ?? 'destination'}. Notifying emergency contact.',
+        'No arrival check-in at ${_state?.destinationLabel ?? 'destination'}. Tap to open Alongside and check your SOS status.',
         const NotificationDetails(
           android: AndroidNotificationDetails(
-            'alongside_checkin',
-            'Safety Check-In',
+            _alarmChannelId,
+            'Safety Check-In Alarms',
             importance: Importance.high,
             priority: Priority.high,
           ),
@@ -143,13 +206,17 @@ class CheckInService {
       );
     } catch (_) {}
 
-    await _sosService.sendSosAlert(
-      riderName: riderName,
-      lat: lat,
-      lng: lng,
-      card: card,
-      silent: true,
-    );
+    if (_onEscalateSos != null) {
+      _lastEscalationResult = await _onEscalateSos!(silent: true);
+    } else {
+      _lastEscalationResult = await _sosService.sendSosAlert(
+        riderName: riderName,
+        lat: lat,
+        lng: lng,
+        card: card,
+        silent: true,
+      );
+    }
 
     if (_state != null) {
       _state = CheckInTimerState(
@@ -160,12 +227,14 @@ class CheckInService {
       );
       await _store.write(_storageKey, jsonEncode(_state!.toJson()));
     }
+    notifyListeners();
   }
 
   Future<void> markArrivedSafe() async {
     _timer?.cancel();
     _timer = null;
     _state = null;
+    _lastEscalationResult = null;
     await _store.delete(_storageKey);
     try {
       await _channel.invokeMethod<bool>('cancelCheckInAlarm');
@@ -174,9 +243,12 @@ class CheckInService {
     } on MissingPluginException {
       // Ignore.
     }
+    notifyListeners();
   }
 
+  @override
   void dispose() {
     _timer?.cancel();
+    super.dispose();
   }
 }

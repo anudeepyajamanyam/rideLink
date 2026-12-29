@@ -117,6 +117,16 @@ class MainActivity : FlutterActivity() {
                 "stopSilentAudioRecording" -> {
                     result.success(stopSilentAudioRecording())
                 }
+                "listSilentAudioRecordings" -> {
+                    result.success(listSilentAudioRecordings())
+                }
+                "deleteSilentAudioRecording" -> {
+                    val path = call.argument<String>("path") ?: ""
+                    result.success(deleteSilentAudioRecording(path))
+                }
+                "getBatteryLevel" -> {
+                    result.success(getBatteryLevel())
+                }
                 "scheduleCheckInAlarm" -> {
                     val triggerAt = call.argument<Long>("triggerAtMillis") ?: 0L
                     val dest = call.argument<String>("destination") ?: "destination"
@@ -479,6 +489,11 @@ class MainActivity : FlutterActivity() {
 
     @Suppress("DEPRECATION")
     private fun startSilentAudioRecording(maxSeconds: Int): String? {
+        if (checkSelfPermission(android.Manifest.permission.RECORD_AUDIO) !=
+            android.content.pm.PackageManager.PERMISSION_GRANTED
+        ) {
+            return null
+        }
         return try {
             stopSilentAudioRecording()
             val dir = File(filesDir, "silent_sos").apply { mkdirs() }
@@ -492,6 +507,11 @@ class MainActivity : FlutterActivity() {
             recorder.setOutputFormat(MediaRecorder.OutputFormat.MPEG_4)
             recorder.setAudioEncoder(MediaRecorder.AudioEncoder.AAC)
             recorder.setMaxDuration(maxSeconds.coerceIn(5, 60) * 1000)
+            recorder.setOnInfoListener { _, what, _ ->
+                if (what == MediaRecorder.MEDIA_RECORDER_INFO_MAX_DURATION_REACHED) {
+                    stopSilentAudioRecording()
+                }
+            }
             recorder.setOutputFile(outFile.absolutePath)
             recorder.prepare()
             recorder.start()
@@ -502,6 +522,42 @@ class MainActivity : FlutterActivity() {
             silentRecorder = null
             silentAudioPath = null
             null
+        }
+    }
+
+    private fun listSilentAudioRecordings(): List<Map<String, Any>> {
+        val dir = File(filesDir, "silent_sos")
+        if (!dir.exists() || !dir.isDirectory) return emptyList()
+        return dir.listFiles()
+            ?.filter { it.isFile && it.name.endsWith(".m4a") }
+            ?.sortedByDescending { it.lastModified() }
+            ?.map {
+                mapOf(
+                    "path" to it.absolutePath,
+                    "fileName" to it.name,
+                    "sizeBytes" to it.length(),
+                    "modifiedMillis" to it.lastModified()
+                )
+            } ?: emptyList()
+    }
+
+    private fun deleteSilentAudioRecording(path: String): Boolean {
+        return try {
+            val dir = File(filesDir, "silent_sos").canonicalFile
+            val target = File(path).canonicalFile
+            if (!target.path.startsWith(dir.path)) return false
+            target.exists() && target.delete()
+        } catch (_: Exception) {
+            false
+        }
+    }
+
+    private fun getBatteryLevel(): Int {
+        return try {
+            val bm = getSystemService(Context.BATTERY_SERVICE) as android.os.BatteryManager
+            bm.getIntProperty(android.os.BatteryManager.BATTERY_PROPERTY_CAPACITY).coerceIn(0, 100)
+        } catch (_: Exception) {
+            -1
         }
     }
 
@@ -540,6 +596,11 @@ class MainActivity : FlutterActivity() {
             } else {
                 am.setExactAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, triggerAtMillis, pi)
             }
+            getSharedPreferences(CheckInAlarmReceiver.PREFS_NAME, Context.MODE_PRIVATE)
+                .edit()
+                .putLong(CheckInAlarmReceiver.KEY_TRIGGER_MS, triggerAtMillis)
+                .putString(CheckInAlarmReceiver.KEY_DESTINATION, destination)
+                .apply()
             true
         } catch (_: Exception) {
             false
@@ -557,6 +618,10 @@ class MainActivity : FlutterActivity() {
                 PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
             )
             am.cancel(pi)
+            getSharedPreferences(CheckInAlarmReceiver.PREFS_NAME, Context.MODE_PRIVATE)
+                .edit()
+                .clear()
+                .apply()
             true
         } catch (_: Exception) {
             false

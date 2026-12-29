@@ -125,7 +125,7 @@ void main() {
         );
       });
       await tester.pump();
-      expect(find.text('Sena 50S • Connected'), findsOneWidget);
+      expect(find.text('Sena 50S • Saved'), findsOneWidget);
 
       await tester.pumpWidget(const SizedBox.shrink());
       roomSync.dispose();

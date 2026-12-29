@@ -1,9 +1,11 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import '../../data/services/sos_service.dart';
 import '../../services/audio_router_service.dart';
 import '../../services/overpass_pitstop_service.dart';
 import '../../services/room_sync_service.dart';
 import '../core/theme.dart';
+import '../features/safety/crash_detection_pill.dart';
 import 'intercom_pairing_sheet.dart';
 import 'pitstop_picker_sheet.dart';
 import 'rider_map_widget.dart';
@@ -18,6 +20,9 @@ class RiderCockpitScreen extends StatefulWidget {
     required this.overpassService,
     this.onCreateOrJoinRoom,
     this.onExitCockpit,
+    this.onTriggerSos,
+    this.isCrashDetectionActive = false,
+    this.onCrashDetectionChanged,
     this.forceFallbackMap = false,
     this.skipInitialGps = false,
   });
@@ -26,6 +31,10 @@ class RiderCockpitScreen extends StatefulWidget {
   final OverpassPitstopService overpassService;
   final VoidCallback? onCreateOrJoinRoom;
   final VoidCallback? onExitCockpit;
+  final Future<SosDispatchResult> Function({bool silent, String source})?
+      onTriggerSos;
+  final bool isCrashDetectionActive;
+  final ValueChanged<bool>? onCrashDetectionChanged;
   final bool forceFallbackMap;
   final bool skipInitialGps;
 
@@ -99,6 +108,49 @@ class _RiderCockpitScreenState extends State<RiderCockpitScreen> {
           duration: const Duration(milliseconds: 1600),
         ),
       );
+  }
+
+  Future<void> _confirmAndTriggerSos() async {
+    final onTrigger = widget.onTriggerSos;
+    if (onTrigger == null) return;
+    final confirm = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: const Text('Trigger SOS Alert?'),
+        content: const Text(
+          'Alerts your ride room relay, emails saved emergency contacts (if configured), and opens the SMS composer fallback.',
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(ctx, false),
+            child: const Text('Cancel'),
+          ),
+          FilledButton(
+            style: FilledButton.styleFrom(
+              backgroundColor: const Color(0xFFB91C1C),
+            ),
+            onPressed: () => Navigator.pop(ctx, true),
+            child: const Text('Send SOS'),
+          ),
+        ],
+      ),
+    );
+    if (confirm != true) return;
+    final result = await onTrigger(silent: false, source: 'cockpit');
+    if (!mounted) return;
+    await showDialog<void>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: const Text('SOS Dispatch Status'),
+        content: Text(result.summary),
+        actions: [
+          FilledButton(
+            onPressed: () => Navigator.pop(ctx),
+            child: const Text('OK'),
+          ),
+        ],
+      ),
+    );
   }
 
   void _openAlertsSheet() {
@@ -404,56 +456,86 @@ class _RiderCockpitScreenState extends State<RiderCockpitScreen> {
                         ),
                       ),
                       const SizedBox(height: 6),
-                      Material(
-                        color: savedGear != null
-                            ? const Color(0xFF10B981).withValues(alpha: 0.16)
-                            : surface.withValues(alpha: 0.92),
-                        borderRadius: BorderRadius.circular(999),
-                        child: InkWell(
-                          borderRadius: BorderRadius.circular(999),
-                          onTap: _openPairingSheet,
-                          child: Container(
-                            padding: const EdgeInsets.symmetric(
-                              horizontal: 12,
-                              vertical: 6,
-                            ),
-                            decoration: BoxDecoration(
+                      Wrap(
+                        spacing: 6,
+                        runSpacing: 6,
+                        crossAxisAlignment: WrapCrossAlignment.center,
+                        children: [
+                          Material(
+                            color: savedGear != null
+                                ? const Color(0xFF10B981).withValues(alpha: 0.16)
+                                : surface.withValues(alpha: 0.92),
+                            borderRadius: BorderRadius.circular(999),
+                            child: InkWell(
                               borderRadius: BorderRadius.circular(999),
-                              border: Border.all(
-                                color: savedGear != null
-                                    ? const Color(0xFF10B981)
-                                    : hairline,
-                              ),
-                            ),
-                            child: Row(
-                              mainAxisSize: MainAxisSize.min,
-                              children: [
-                                Icon(
-                                  savedGear != null
-                                      ? Icons.headset_mic_rounded
-                                      : Icons.add_rounded,
-                                  size: 15,
-                                  color: savedGear != null
-                                      ? const Color(0xFF10B981)
-                                      : AlongsideTheme.brandOrange,
+                              onTap: _openPairingSheet,
+                              child: Container(
+                                padding: const EdgeInsets.symmetric(
+                                  horizontal: 12,
+                                  vertical: 6,
                                 ),
-                                const SizedBox(width: 5),
-                                Text(
-                                  savedGear != null
-                                      ? '${savedGear.name} • Connected'
-                                      : 'Connect Intercom',
-                                  style: TextStyle(
+                                decoration: BoxDecoration(
+                                  borderRadius: BorderRadius.circular(999),
+                                  border: Border.all(
                                     color: savedGear != null
-                                        ? const Color(0xFF059669)
-                                        : onSurface,
-                                    fontSize: 12,
-                                    fontWeight: FontWeight.w700,
+                                        ? const Color(0xFF10B981)
+                                        : hairline,
                                   ),
                                 ),
-                              ],
+                                child: Row(
+                                  mainAxisSize: MainAxisSize.min,
+                                  children: [
+                                    Icon(
+                                      savedGear != null
+                                          ? Icons.headset_mic_rounded
+                                          : Icons.add_rounded,
+                                      size: 15,
+                                      color: savedGear != null
+                                          ? const Color(0xFF047857)
+                                          : AlongsideTheme.brandOrange,
+                                    ),
+                                    const SizedBox(width: 5),
+                                    Text(
+                                      savedGear != null
+                                          ? '${savedGear.name} • Saved'
+                                          : 'Connect Intercom',
+                                      style: TextStyle(
+                                        color: savedGear != null
+                                            ? const Color(0xFF065F46)
+                                            : onSurface,
+                                        fontSize: 12,
+                                        fontWeight: FontWeight.w700,
+                                      ),
+                                    ),
+                                  ],
+                                ),
+                              ),
                             ),
                           ),
-                        ),
+                          if (widget.onCrashDetectionChanged != null)
+                            CrashDetectionPill(
+                              isActive: widget.isCrashDetectionActive,
+                              onChanged: widget.onCrashDetectionChanged!,
+                            ),
+                          if (widget.onTriggerSos != null)
+                            FilledButton.icon(
+                              style: FilledButton.styleFrom(
+                                backgroundColor: const Color(0xFFB91C1C),
+                                minimumSize: const Size(0, 40),
+                                padding:
+                                    const EdgeInsets.symmetric(horizontal: 12),
+                              ),
+                              onPressed: _confirmAndTriggerSos,
+                              icon: const Icon(Icons.sos_rounded, size: 16),
+                              label: const Text(
+                                'SOS',
+                                style: TextStyle(
+                                  fontWeight: FontWeight.w800,
+                                  fontSize: 12,
+                                ),
+                              ),
+                            ),
+                        ],
                       ),
                     ],
                   ),

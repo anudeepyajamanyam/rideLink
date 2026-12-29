@@ -29,6 +29,7 @@ class AppConfig {
     required this.openRouteServiceApiKey,
     this.apiBaseUrl = '',
     this.enableLiveKit = false,
+    this.enableSilentSosAudio = false,
     this.overpassEndpoint = 'https://overpass-api.de/api/interpreter',
     this.weatherEndpoint = 'https://api.open-meteo.com/v1/forecast',
     this.appDomain = 'alongside.app',
@@ -44,6 +45,7 @@ class AppConfig {
   final String openRouteServiceApiKey;
   final String apiBaseUrl;
   final bool enableLiveKit;
+  final bool enableSilentSosAudio;
   final String overpassEndpoint;
   final String weatherEndpoint;
   final String appDomain;
@@ -78,6 +80,10 @@ class AppConfig {
       openRouteServiceApiKey: const String.fromEnvironment('ORS_API_KEY'),
       apiBaseUrl: const String.fromEnvironment('API_BASE_URL'),
       enableLiveKit: const bool.fromEnvironment('ENABLE_LIVEKIT', defaultValue: false),
+      enableSilentSosAudio: const bool.fromEnvironment(
+        'ENABLE_SILENT_SOS_AUDIO',
+        defaultValue: false,
+      ),
       overpassEndpoint: const String.fromEnvironment(
         'OVERPASS_ENDPOINT',
         defaultValue: 'https://overpass-api.de/api/interpreter',

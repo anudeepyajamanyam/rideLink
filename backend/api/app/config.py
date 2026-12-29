@@ -12,6 +12,12 @@ class Settings(BaseSettings):
     turn_ttl_seconds: int = 3600
     overpass_endpoint: str = "https://overpass-api.de/api/interpreter"
     cors_origins: str = "https://alongside.app"
+    smtp_host: str = ""
+    smtp_port: int = 587
+    smtp_user: str = ""
+    smtp_pass: str = ""
+    smtp_from: str = ""
+    smtp_use_tls: bool = True
 
     class Config:
         env_file = ".env"

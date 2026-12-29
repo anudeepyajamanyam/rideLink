@@ -34,6 +34,13 @@ from .security import (
     hash_password,
     verify_password,
 )
+from .sos_relay import (
+    ChannelDelivery,
+    SmtpEmailProvider,
+    SosContactPayload,
+    StubSmsProvider,
+    build_sos_text,
+)
 
 bearer = HTTPBearer(auto_error=False)
 _in_memory_rooms: dict[str, set[WebSocket]] = {}
@@ -131,6 +138,22 @@ class ExpenseIn(BaseModel):
     amount: float = Field(gt=0)
     split_among: list[str] = Field(default_factory=list)
     is_settlement: bool = False
+
+
+class SosContactIn(BaseModel):
+    name: str = Field(default="Emergency Contact", max_length=120)
+    phone: str = Field(default="", max_length=40)
+    email: str = Field(default="", max_length=255)
+
+
+class SosAlertIn(BaseModel):
+    room_code: str = Field(default="", max_length=16)
+    trip_id: str = Field(default="", max_length=64)
+    lat: float = Field(..., ge=-90, le=90)
+    lng: float = Field(..., ge=-180, le=180)
+    silent: bool = False
+    medical_summary: str = Field(default="", max_length=500)
+    contacts: list[SosContactIn] = Field(default_factory=list)
 
 
 # --- Health ---
@@ -531,6 +554,136 @@ async def list_expenses(
         )
     ).all()
     return [_expense_out(e) for e in rows]
+
+
+# --- Provider-Agnostic SOS Relay ---
+@app.post("/v1/sos")
+async def trigger_sos(
+    body: SosAlertIn,
+    user: User = Depends(get_current_user),
+    db: AsyncSession = Depends(get_db),
+    settings: Settings = Depends(get_settings),
+) -> dict[str, Any]:
+    message = build_sos_text(
+        sender_name=user.display_name,
+        lat=body.lat,
+        lng=body.lng,
+        silent=body.silent,
+        medical_summary=body.medical_summary,
+    )
+    contacts = [
+        SosContactPayload(name=c.name, phone=c.phone, email=c.email)
+        for c in body.contacts
+    ]
+
+    # 1. Broadcast to active room members via WebSocket / Valkey pub/sub.
+    room_delivery: ChannelDelivery
+    code = body.room_code.strip().upper()
+    trip: Trip | None = None
+    if code:
+        trip = await db.scalar(select(Trip).where(Trip.room_code == code))
+    elif body.trip_id.strip():
+        trip = await db.get(Trip, body.trip_id.strip())
+        if trip is not None:
+            code = trip.room_code.upper()
+
+    if trip is not None:
+        membership = await db.scalar(
+            select(TripMember).where(
+                TripMember.trip_id == trip.id, TripMember.user_id == user.id
+            )
+        )
+        if membership is None:
+            raise HTTPException(status_code=403, detail="Not a member of this trip room")
+            
+    if not code or trip is None:
+        room_delivery = ChannelDelivery(
+            status="skipped",
+            detail="No active trip room specified.",
+        )
+    else:
+        payload = json.dumps(
+            {
+                "kind": "sos_alert",
+                "from_uid": user.id,
+                "from_name": user.display_name,
+                "room_code": code,
+                "lat": body.lat,
+                "lng": body.lng,
+                "silent": body.silent,
+                "message": message,
+                "timestamp": datetime.now(timezone.utc).isoformat(),
+            }
+        )
+        vk: redis.Redis | None = app.state.valkey
+        if vk is not None:
+            try:
+                await vk.publish(f"room:{code}", payload)
+                room_delivery = ChannelDelivery(
+                    status="sent",
+                    sent_to=[f"room:{code}"],
+                    detail=f"SOS broadcast to room {code}.",
+                )
+            except Exception as exc:
+                room_delivery = ChannelDelivery(
+                    status="failed",
+                    failed_to=[f"room:{code}"],
+                    detail=f"Room broadcast failed: {type(exc).__name__}.",
+                )
+        else:
+            peers = list(_in_memory_rooms.get(code, ()))
+            delivered = 0
+            failed_peers = 0
+            for ws in peers:
+                try:
+                    await ws.send_text(payload)
+                    delivered += 1
+                except Exception:
+                    failed_peers += 1
+            if delivered > 0 and failed_peers == 0:
+                room_delivery = ChannelDelivery(
+                    status="sent",
+                    sent_to=[f"{delivered} connected room peer(s)"],
+                    detail=f"SOS sent live to {delivered} room member(s) in {code}.",
+                )
+            elif delivered > 0:
+                room_delivery = ChannelDelivery(
+                    status="partial",
+                    sent_to=[f"{delivered} connected room peer(s)"],
+                    failed_to=[f"{failed_peers} peer(s)"],
+                    detail=f"SOS sent to {delivered} room member(s); {failed_peers} failed.",
+                )
+            else:
+                room_delivery = ChannelDelivery(
+                    status="skipped",
+                    detail=f"No members currently connected to room {code}.",
+                )
+
+    # 2. Email delivery via configurable SMTP.
+    email_provider = SmtpEmailProvider(
+        host=settings.smtp_host,
+        port=settings.smtp_port,
+        username=settings.smtp_user,
+        password=settings.smtp_pass,
+        from_addr=settings.smtp_from,
+        use_tls=settings.smtp_use_tls,
+    )
+    subject = f"{'Silent SOS' if body.silent else 'SOS Alert'} from {user.display_name} (Alongside)"
+    email_delivery = await email_provider.send_sos_email(contacts, subject, message)
+
+    # 3. SMS gateway stub (no keys required; honest not_configured status).
+    sms_provider = StubSmsProvider()
+    sms_delivery = await sms_provider.send_sos_sms(contacts, message)
+
+    return {
+        "ok": True,
+        "message": message,
+        "channels": {
+            "room_live": room_delivery.to_dict(),
+            "email": email_delivery.to_dict(),
+            "sms": sms_delivery.to_dict(),
+        },
+    }
 
 
 # --- Ephemeral TURN credentials (rate-limited via Valkey) ---

@@ -3,6 +3,7 @@ import 'package:url_launcher/url_launcher.dart';
 import '../../../data/services/check_in_service.dart';
 import '../../../data/services/emergency_card_repository.dart';
 import '../../../data/services/safety_moderation_service.dart';
+import '../../../data/services/silent_sos_audio_service.dart';
 import '../../../data/services/sos_service.dart';
 import '../../../data/services/trip_share_service.dart';
 import '../../../domain/models/rider.dart';
@@ -53,8 +54,10 @@ class SafetyCentreSheet extends StatefulWidget {
     required this.onDeleteAllData,
     this.useDemo = false,
     this.allowNativeSms = false,
+    this.enableSilentSosAudio = false,
     this.tripShareService,
     this.checkInService,
+    this.silentSosAudioService,
   });
 
   final EmergencyCardRepository emergencyCardRepository;
@@ -66,8 +69,10 @@ class SafetyCentreSheet extends StatefulWidget {
   final Future<void> Function() onDeleteAllData;
   final bool useDemo;
   final bool allowNativeSms;
+  final bool enableSilentSosAudio;
   final TripShareService? tripShareService;
   final CheckInService? checkInService;
+  final SilentSosAudioService? silentSosAudioService;
 
   @override
   State<SafetyCentreSheet> createState() => _SafetyCentreSheetState();
@@ -225,6 +230,8 @@ class _SafetyCentreSheetState extends State<SafetyCentreSheet> {
                         isScrollControlled: true,
                         builder: (_) => EmergencyCardSheet(
                           repository: widget.emergencyCardRepository,
+                          enableSilentSosAudio: widget.enableSilentSosAudio,
+                          silentSosAudioService: widget.silentSosAudioService,
                         ),
                       );
                     },

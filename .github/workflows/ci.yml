@@ -7,6 +7,22 @@ on:
     branches: [ main ]
 
 jobs:
+  backend_tests:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Install backend dependencies
+        run: pip install -r backend/api/requirements.txt
+      - name: Run FastAPI backend unit tests
+        working-directory: backend/api
+        env:
+          JWT_SECRET: ci-test-jwt-secret
+          TURN_SHARED_SECRET: ci-test-turn-secret
+        run: python -m unittest discover -s tests -v
+
   analyze_and_test:
     runs-on: ubuntu-latest
     steps:

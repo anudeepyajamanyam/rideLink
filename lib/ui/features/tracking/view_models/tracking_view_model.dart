@@ -39,6 +39,7 @@ class TrackingViewModel extends ChangeNotifier {
     LocationTransport? locationTransport,
     String openRouteServiceApiKey = '',
     bool allowNativeSms = false,
+    this.enableSilentSosAudio = false,
   })  : _rideRepository = rideRepository,
         _locationService = locationService,
         _sosService = sosService ?? AndroidSosService(allowNativeSms: allowNativeSms),
@@ -72,6 +73,7 @@ class TrackingViewModel extends ChangeNotifier {
   final WeatherService _weatherService;
   final SilentSosAudioService _silentSosAudioService;
   final LocationTransport? _locationTransport;
+  final bool enableSilentSosAudio;
 
   final _uuid = const Uuid();
   final Distance _distance = const Distance();
@@ -110,6 +112,22 @@ class TrackingViewModel extends ChangeNotifier {
 
   bool _crashAlertPending = false;
   bool get crashAlertPending => _crashAlertPending;
+
+  bool _crashDetectionEnabled = true;
+  bool get crashDetectionEnabled => _crashDetectionEnabled;
+  bool get isCrashDetectionActive => _crashDetectionEnabled && _isTrackingLive;
+
+  SosDispatchResult? _lastSosResult;
+  SosDispatchResult? get lastSosResult => _lastSosResult;
+
+  void setCrashDetectionEnabled(bool enabled) {
+    _crashDetectionEnabled = enabled;
+    if (!enabled) {
+      _crashDetector.reset();
+      _crashAlertPending = false;
+    }
+    notifyListeners();
+  }
 
   bool _needsBatteryExemption = false;
   bool get needsBatteryExemption => _needsBatteryExemption;
@@ -359,6 +377,7 @@ class TrackingViewModel extends ChangeNotifier {
     bool force = false,
   }) async {
     final speedKmh = (pos.speed * 3.6).clamp(0.0, 260.0);
+    _crashDetector.updateGpsSpeed(speedKmh);
     final now = DateTime.now();
     if (!force) {
       if (speedKmh < 3.0) return; // Don't spam updates while parked
@@ -400,6 +419,7 @@ class TrackingViewModel extends ChangeNotifier {
         _lastGz = g.z;
       });
       _accelSub = accelerometerEventStream().listen((a) {
+        if (!_crashDetectionEnabled) return;
         final confirmed = _crashDetector.processSample(
           ImuSample(
             ax: a.x,
@@ -434,21 +454,24 @@ class TrackingViewModel extends ChangeNotifier {
     notifyListeners();
   }
 
-  Future<void> triggerSos({bool silent = false}) async {
+  Future<SosDispatchResult> triggerSos({
+    bool silent = false,
+    String source = 'manual',
+  }) async {
     final pos = centerPoint;
     final self = _members.where((m) => m.isCurrentUser).firstOrNull;
     final card = await _emergencyCardRepository.loadCard();
 
-    if (silent && card.shareOnSos) {
+    if (silent && enableSilentSosAudio && card.recordSilentAudioOnSos) {
       await _silentSosAudioService.startRecording(
-        consentGranted: card.shareOnSos,
+        consentGranted: true,
         maxSeconds: 30,
       );
     }
 
     await dropPin(
       RidePinType.sos,
-      customLabel: silent ? 'Silent SOS' : 'SOS Alert',
+      customLabel: silent ? 'Silent SOS ($source)' : 'SOS Alert ($source)',
     );
 
     final result = await _sosService.sendSosAlert(
@@ -457,11 +480,15 @@ class TrackingViewModel extends ChangeNotifier {
       lng: pos.longitude,
       card: card,
       silent: silent,
+      roomCode: _group?.code ?? '',
+      tripId: _group?.id ?? '',
     );
+    _lastSosResult = result;
     _sosBanner = result.summary;
     _crashAlertPending = false;
     _crashDetector.reset();
     notifyListeners();
+    return result;
   }
 
   Future<void> call112() async {

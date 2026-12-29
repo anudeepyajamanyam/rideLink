@@ -34,6 +34,9 @@ class CrashThresholds {
     this.stillnessBandLowMs2 = 8.2,
     this.stillnessBandHighMs2 = 11.4,
     this.stillnessWindow = const Duration(seconds: 3),
+    this.requireSpeedDrop = true,
+    this.minSpeedBeforeKmh = 20.0,
+    this.maxSpeedAfterKmh = 8.0,
   });
 
   final double impactAccelMs2;
@@ -41,6 +44,9 @@ class CrashThresholds {
   final double stillnessBandLowMs2;
   final double stillnessBandHighMs2;
   final Duration stillnessWindow;
+  final bool requireSpeedDrop;
+  final double minSpeedBeforeKmh;
+  final double maxSpeedAfterKmh;
 }
 
 /// Pure, deterministic crash/fall detector testable with simulated IMU streams.
@@ -58,18 +64,30 @@ class CrashDetector {
   DateTime? _impactDetectedAt;
   DateTime? _stillSince;
   bool _triggered = false;
+  double? _speedBeforeImpactKmh;
+  double? _latestSpeedKmh;
 
   bool get isImpactPending => _impactDetectedAt != null && !_triggered;
+
+  /// Feed latest GPS speed in km/h so potholes or dropped phones at rest
+  /// don't trigger false crash alerts.
+  void updateGpsSpeed(double speedKmh) {
+    _latestSpeedKmh = speedKmh;
+  }
 
   void reset() {
     _impactDetectedAt = null;
     _stillSince = null;
     _triggered = false;
+    _speedBeforeImpactKmh = null;
   }
 
   /// Processes a single IMU sample. Returns `true` once when a crash is confirmed
   /// and the 20-second "Are you OK?" countdown should begin.
-  bool processSample(ImuSample sample) {
+  bool processSample(ImuSample sample, {double? speedKmh}) {
+    if (speedKmh != null) {
+      _latestSpeedKmh = speedKmh;
+    }
     if (_triggered) return false;
 
     final accel = sample.accelMagnitude;
@@ -81,6 +99,7 @@ class CrashDetector {
 
     if (severeImpact || tumbleImpact) {
       _impactDetectedAt = sample.timestamp;
+      _speedBeforeImpactKmh = _latestSpeedKmh;
       _stillSince = null;
       return false;
     }
@@ -101,6 +120,19 @@ class CrashDetector {
     if (isStill) {
       _stillSince ??= sample.timestamp;
       if (sample.timestamp.difference(_stillSince!) >= thresholds.stillnessWindow) {
+        if (thresholds.requireSpeedDrop) {
+          final before = _speedBeforeImpactKmh;
+          final after = _latestSpeedKmh;
+          final confirmedDrop = before != null &&
+              after != null &&
+              before >= thresholds.minSpeedBeforeKmh &&
+              after <= thresholds.maxSpeedAfterKmh;
+          if (!confirmedDrop) {
+            // Reset false alarm (e.g., phone dropped while parked or pothole while riding on).
+            reset();
+            return false;
+          }
+        }
         _triggered = true;
         return true;
       }

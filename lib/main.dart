@@ -1,5 +1,6 @@
 import 'dart:async';
 import 'package:flutter/material.dart';
+import 'package:flutter_local_notifications/flutter_local_notifications.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'core/config/app_config.dart';
 import 'data/repositories/api_ride_repository.dart';
@@ -7,6 +8,7 @@ import 'data/repositories/ride_repository.dart';
 import 'data/services/poi_service.dart';
 import 'data/services/background_ride_service.dart';
 import 'data/services/bluetooth_audio_service.dart';
+import 'data/services/check_in_service.dart';
 import 'data/services/deep_link_service.dart';
 import 'data/services/emergency_card_repository.dart';
 import 'data/services/location_service.dart';
@@ -304,6 +306,7 @@ class _AlongsideShellState extends State<AlongsideShell> {
   late final OverpassPitstopService _overpassPitstopService;
   late final RoomSyncService _roomSyncService;
   late final RiderAuthService _authService;
+  late final CheckInService _checkInService;
   StreamSubscription<String>? _deepLinkSub;
 
   @override
@@ -335,12 +338,18 @@ class _AlongsideShellState extends State<AlongsideShell> {
               )
             : null);
 
+    final sosService = cfg.useDemo
+        ? DemoSosService()
+        : AndroidSosService(
+            allowNativeSms: cfg.allowNativeSms,
+            apiBaseUrl: widget.serverReady ? cfg.apiBaseUrl : '',
+            getAccessToken: () => _authService.account.accessToken,
+          );
+
     _trackingVm = TrackingViewModel(
       rideRepository: widget.rideRepository,
       locationService: LocationService(),
-      sosService: cfg.useDemo
-          ? DemoSosService()
-          : AndroidSosService(allowNativeSms: cfg.allowNativeSms),
+      sosService: sosService,
       emergencyCardRepository: _emergencyCardRepo,
       backgroundRideService: AndroidBackgroundRideService(),
       locationTransport: locationTransport,
@@ -349,6 +358,13 @@ class _AlongsideShellState extends State<AlongsideShell> {
           : null,
       openRouteServiceApiKey: cfg.openRouteServiceApiKey,
       allowNativeSms: cfg.allowNativeSms,
+      enableSilentSosAudio: cfg.enableSilentSosAudio,
+    );
+    _checkInService = CheckInService(
+      sosService: sosService,
+      notifications: FlutterLocalNotificationsPlugin(),
+      onEscalateSos: ({bool silent = true}) =>
+          _trackingVm.triggerSos(silent: silent, source: 'check-in'),
     );
     _expensesVm = ExpensesViewModel(
       rideRepository: widget.rideRepository,
@@ -390,6 +406,14 @@ class _AlongsideShellState extends State<AlongsideShell> {
     _profileRepo.load().then((p) {
       if (mounted) setState(() => _riderProfile = p);
     });
+    _emergencyCardRepo.loadCard().then((card) {
+      _checkInService.restorePersistedState(
+        riderName: _riderProfile.name,
+        lat: _trackingVm.centerPoint.latitude,
+        lng: _trackingVm.centerPoint.longitude,
+        card: card,
+      );
+    });
   }
 
   @override
@@ -398,6 +422,7 @@ class _AlongsideShellState extends State<AlongsideShell> {
     if (widget.authService == null) {
       _authService.dispose();
     }
+    _checkInService.dispose();
     _roomSyncService.dispose();
     _audioRouterService.dispose();
     _intercomVm.dispose();
@@ -425,14 +450,21 @@ class _AlongsideShellState extends State<AlongsideShell> {
     }
 
     if (_isCockpitOpen) {
-      return RiderCockpitScreen(
-        roomSync: _roomSyncService,
-        overpassService: _overpassPitstopService,
-        onCreateOrJoinRoom: () => setState(() {
-          _isCockpitOpen = false;
-          _selectedIndex = 1;
-        }),
-        onExitCockpit: () => setState(() => _isCockpitOpen = false),
+      return ListenableBuilder(
+        listenable: _trackingVm,
+        builder: (context, _) => RiderCockpitScreen(
+          roomSync: _roomSyncService,
+          overpassService: _overpassPitstopService,
+          onCreateOrJoinRoom: () => setState(() {
+            _isCockpitOpen = false;
+            _selectedIndex = 1;
+          }),
+          onExitCockpit: () => setState(() => _isCockpitOpen = false),
+          onTriggerSos: ({bool silent = false, String source = 'cockpit'}) =>
+              _trackingVm.triggerSos(silent: silent, source: source),
+          isCrashDetectionActive: _trackingVm.isCrashDetectionActive,
+          onCrashDetectionChanged: _trackingVm.setCrashDetectionEnabled,
+        ),
       );
     }
 
@@ -449,7 +481,12 @@ class _AlongsideShellState extends State<AlongsideShell> {
           memberCount: _intercomVm.members.length,
           useDemo: widget.config?.useDemo ?? false,
           onShareInvite: _intercomVm.shareCurrentAlongside,
-          onStartRide: () => setState(() => _isCockpitOpen = true),
+          onStartRide: () {
+            if (!_trackingVm.isTrackingLive) {
+              _trackingVm.toggleLiveGps();
+            }
+            setState(() => _isCockpitOpen = true);
+          },
           onOpenIntercom: () => setState(() => _selectedIndex = 1),
           onOpenMap: () => setState(() => _selectedIndex = 2),
           onOpenExpenses: () => setState(() => _selectedIndex = 3),
@@ -488,11 +525,15 @@ class _AlongsideShellState extends State<AlongsideShell> {
             members: _intercomVm.members,
             currentLat: _roomSyncService.selfPosition?.latitude ?? 12.9716,
             currentLng: _roomSyncService.selfPosition?.longitude ?? 77.5946,
-            onTriggerSos: _trackingVm.triggerSos,
+            onTriggerSos: () =>
+                _trackingVm.triggerSos(silent: false, source: 'safety_centre'),
             onSilentLeave: () => setState(() => _selectedIndex = 0),
             onDeleteAllData: _authService.deleteAccountAndLocalData,
             useDemo: widget.config?.useDemo ?? false,
             allowNativeSms: widget.config?.allowNativeSms ?? false,
+            enableSilentSosAudio:
+                widget.config?.enableSilentSosAudio ?? false,
+            checkInService: _checkInService,
             tripShareService: (widget.config?.hasTripShare ?? false)
                 ? CloudflareTripShareService(
                     workerBaseUrl: widget.config!.tripShareBaseUrl,
@@ -521,19 +562,26 @@ class _AlongsideShellState extends State<AlongsideShell> {
         ),
         ),
       ),
-      IntercomView(
+      ListenableBuilder(
         key: const ValueKey(1),
-        viewModel: _intercomVm,
-        apiRepository: widget.rideRepository is ApiRideRepository
-            ? widget.rideRepository as ApiRideRepository
-            : null,
-        emergencyCardRepository: _emergencyCardRepo,
-        onOpenRideMode: () => setState(() => _isCockpitOpen = true),
-        riderProfile: _riderProfile,
-        onProfileUpdated: (p) {
-          setState(() => _riderProfile = p);
-          _profileRepo.save(p);
-        },
+        listenable: _trackingVm,
+        builder: (context, _) => IntercomView(
+          viewModel: _intercomVm,
+          apiRepository: widget.rideRepository is ApiRideRepository
+              ? widget.rideRepository as ApiRideRepository
+              : null,
+          emergencyCardRepository: _emergencyCardRepo,
+          onOpenRideMode: () => setState(() => _isCockpitOpen = true),
+          onTriggerSos: ({bool silent = false, String source = 'intercom'}) =>
+              _trackingVm.triggerSos(silent: silent, source: source),
+          isCrashDetectionActive: _trackingVm.isCrashDetectionActive,
+          onCrashDetectionChanged: _trackingVm.setCrashDetectionEnabled,
+          riderProfile: _riderProfile,
+          onProfileUpdated: (p) {
+            setState(() => _riderProfile = p);
+            _profileRepo.save(p);
+          },
+        ),
       ),
       TrackingView(key: const ValueKey(2), viewModel: _trackingVm),
       ExpensesView(key: const ValueKey(3), viewModel: _expensesVm),

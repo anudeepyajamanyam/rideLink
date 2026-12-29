@@ -4,9 +4,11 @@ import 'package:permission_handler/permission_handler.dart';
 import '../../../../data/repositories/api_ride_repository.dart';
 import '../../../../data/services/emergency_card_repository.dart';
 import '../../../../data/services/network_resilience_service.dart';
+import '../../../../data/services/sos_service.dart';
 import '../../../../domain/models/rider_profile.dart';
 import '../../../core/motion_widgets.dart';
 import '../../../core/theme.dart';
+import '../../safety/crash_detection_pill.dart';
 import '../../safety/emergency_card_sheet.dart';
 import '../models/intercom_prototype_state.dart';
 import '../view_models/intercom_view_model.dart';
@@ -23,6 +25,9 @@ class IntercomView extends StatefulWidget {
     this.apiRepository,
     this.emergencyCardRepository,
     this.onOpenRideMode,
+    this.onTriggerSos,
+    this.isCrashDetectionActive = false,
+    this.onCrashDetectionChanged,
     this.riderProfile,
     this.onProfileUpdated,
   });
@@ -31,6 +36,10 @@ class IntercomView extends StatefulWidget {
   final ApiRideRepository? apiRepository;
   final EmergencyCardRepository? emergencyCardRepository;
   final VoidCallback? onOpenRideMode;
+  final Future<SosDispatchResult> Function({bool silent, String source})?
+      onTriggerSos;
+  final bool isCrashDetectionActive;
+  final ValueChanged<bool>? onCrashDetectionChanged;
   final RiderProfile? riderProfile;
   final ValueChanged<RiderProfile>? onProfileUpdated;
 
@@ -1144,6 +1153,18 @@ class _IntercomViewState extends State<IntercomView> {
         ),
         const SizedBox(height: 12),
 
+        // Crash Detection Status Pill (Decision 3)
+        if (widget.onCrashDetectionChanged != null) ...[
+          Align(
+            alignment: Alignment.centerLeft,
+            child: CrashDetectionPill(
+              isActive: widget.isCrashDetectionActive,
+              onChanged: widget.onCrashDetectionChanged!,
+            ),
+          ),
+          const SizedBox(height: 10),
+        ],
+
         // SOS + End Ride Row
         Row(
           children: [
@@ -1161,7 +1182,7 @@ class _IntercomViewState extends State<IntercomView> {
                       builder: (ctx) => AlertDialog(
                         title: const Text('Trigger SOS Alert?'),
                         content: const Text(
-                          'This notifies everyone in your active ride room that you need help.',
+                          'This runs the shared SOS flow: alerts your room relay, emails saved contacts (if configured), and opens the SMS composer fallback.',
                         ),
                         actions: [
                           TextButton(
@@ -1179,8 +1200,30 @@ class _IntercomViewState extends State<IntercomView> {
                       ),
                     );
                     if (confirm == true) {
-                      viewModel.sendQuickPing('SOS');
-                      _toast('SOS alert triggered');
+                      if (widget.onTriggerSos != null) {
+                        final res = await widget.onTriggerSos!(
+                          silent: false,
+                          source: 'intercom',
+                        );
+                        if (context.mounted) {
+                          await showDialog<void>(
+                            context: context,
+                            builder: (ctx) => AlertDialog(
+                              title: const Text('SOS Dispatch Status'),
+                              content: Text(res.summary),
+                              actions: [
+                                FilledButton(
+                                  onPressed: () => Navigator.pop(ctx),
+                                  child: const Text('OK'),
+                                ),
+                              ],
+                            ),
+                          );
+                        }
+                      } else {
+                        viewModel.sendQuickPing('SOS');
+                        _toast('SOS ping sent to local room only (shared SOS not wired).');
+                      }
                     }
                   },
                   child: const Text(

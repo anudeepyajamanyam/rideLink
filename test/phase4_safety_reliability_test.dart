@@ -11,6 +11,7 @@ void main() {
     test('impact followed by 3s stillness triggers crash countdown', () {
       final detector = CrashDetector();
       final t0 = DateTime(2026, 1, 1, 8, 0, 0);
+      detector.updateGpsSpeed(48);
 
       // Severe 40 m/s^2 impact spike
       expect(
@@ -20,6 +21,7 @@ void main() {
         isFalse,
       );
       expect(detector.isImpactPending, isTrue);
+      detector.updateGpsSpeed(0);
 
       // Still at ~9.8 m/s^2 for > 3 seconds
       expect(
