@@ -31,7 +31,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from .config import Settings, get_settings
 from .db import get_db, init_db
-from .models import Expense, PasswordResetToken, Trip, TripMember, User
+from .models import Expense, PasswordResetToken, Trip, TripMember, TripPin, User
 from .security import (
     create_access_token,
     decode_access_token,
@@ -156,6 +156,13 @@ class ForgotPasswordIn(BaseModel):
 class ResetPasswordIn(BaseModel):
     token: str = Field(min_length=16, max_length=256)
     new_password: str = Field(min_length=6, max_length=128)
+
+
+class TripPinIn(BaseModel):
+    pin_type: str = Field(default="stop", max_length=32)
+    label: str = Field(default="", max_length=160)
+    lat: float = Field(..., ge=-90, le=90)
+    lng: float = Field(..., ge=-180, le=180)
 
 
 class SosContactIn(BaseModel):
@@ -770,6 +777,95 @@ async def list_expenses(
     return [_expense_out(e) for e in rows]
 
 
+# --- Trip Pins (fuel, chai, hazard, regroup, SOS) ---
+@app.post("/v1/trips/{trip_id}/pins", status_code=201)
+async def add_trip_pin(
+    trip_id: str,
+    body: TripPinIn,
+    user: User = Depends(get_current_user),
+    db: AsyncSession = Depends(get_db),
+) -> dict[str, Any]:
+    member = await db.scalar(
+        select(TripMember).where(
+            TripMember.trip_id == trip_id, TripMember.user_id == user.id
+        )
+    )
+    if member is None:
+        raise HTTPException(status_code=403, detail="Not a member of this trip")
+    pin = TripPin(
+        trip_id=trip_id,
+        user_id=user.id,
+        pin_type=body.pin_type.strip(),
+        label=body.label.strip(),
+        lat=body.lat,
+        lng=body.lng,
+    )
+    db.add(pin)
+    await db.commit()
+    await db.refresh(pin)
+    out = {
+        "id": pin.id,
+        "trip_id": pin.trip_id,
+        "user_id": pin.user_id,
+        "pin_type": pin.pin_type,
+        "label": pin.label,
+        "lat": pin.lat,
+        "lng": pin.lng,
+        "created_at": pin.created_at.isoformat(),
+    }
+    trip = await db.get(Trip, trip_id)
+    if trip is not None:
+        ws_msg = json.dumps({"kind": "trip_pin", **out})
+        vk: redis.Redis | None = app.state.valkey
+        if vk is not None:
+            try:
+                await vk.publish(f"room:{trip.room_code.upper()}", ws_msg)
+            except Exception:
+                pass
+        else:
+            for peer in list(_in_memory_rooms.get(trip.room_code.upper(), ())):
+                try:
+                    await peer.send_text(ws_msg)
+                except Exception:
+                    pass
+    return out
+
+
+@app.get("/v1/trips/{trip_id}/pins")
+async def list_trip_pins(
+    trip_id: str,
+    user: User = Depends(get_current_user),
+    db: AsyncSession = Depends(get_db),
+) -> list[dict[str, Any]]:
+    member = await db.scalar(
+        select(TripMember).where(
+            TripMember.trip_id == trip_id, TripMember.user_id == user.id
+        )
+    )
+    if member is None:
+        raise HTTPException(status_code=403, detail="Not a member of this trip")
+    rows = (
+        await db.scalars(
+            select(TripPin)
+            .where(TripPin.trip_id == trip_id)
+            .order_by(TripPin.created_at.desc())
+        )
+    ).all()
+    return [
+        {
+            "id": p.id,
+            "trip_id": p.trip_id,
+            "user_id": p.user_id,
+            "pin_type": p.pin_type,
+            "label": p.label,
+            "lat": p.lat,
+            "lng": p.lng,
+            "created_at": p.created_at.isoformat(),
+        }
+        for p in rows
+    ]
+
+
 # --- Provider-Agnostic SOS Relay ---
 @app.post("/v1/sos")
 async def trigger_sos(
@@ -1050,19 +1146,33 @@ async def room_ws(
                 _in_memory_rooms.pop(code, None)
         return
 
+    import uuid as _uuid
+
+    conn_id = _uuid.uuid4().hex
     pubsub = vk.pubsub()
     await pubsub.subscribe(channel)
 
     async def reader() -> None:
         async for message in pubsub.listen():
             if message["type"] == "message":
-                await websocket.send_text(message["data"])
+                data = message["data"]
+                try:
+                    env = json.loads(data)
+                    if isinstance(env, dict) and "_sender" in env and "raw" in env:
+                        if env["_sender"] == conn_id:
+                            continue
+                        await websocket.send_text(str(env["raw"]))
+                        continue
+                except Exception:
+                    pass
+                await websocket.send_text(data)
 
     task = asyncio.create_task(reader())
     try:
         while True:
             raw = await websocket.receive_text()
-            await vk.publish(channel, raw)
+            envelope = json.dumps({"_sender": conn_id, "raw": raw})
+            await vk.publish(channel, envelope)
     except WebSocketDisconnect:
         pass
     finally:

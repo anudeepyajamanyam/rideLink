@@ -130,6 +130,15 @@ class RoomSyncService extends ChangeNotifier {
         _start3sGpsStream();
       } else {
         _gpsSyncTimer?.cancel();
+        _membersSub?.cancel();
+        _pinsSub?.cancel();
+        _members = const [];
+        _pins = const [];
+        if (_isVoiceConnected) {
+          _isVoiceConnected = false;
+          _isMicLive = false;
+          _webrtcService.leaveVoiceRoom();
+        }
       }
       notifyListeners();
     });
@@ -154,22 +163,29 @@ class RoomSyncService extends ChangeNotifier {
     return pos;
   }
 
+  bool _gpsPollBusy = false;
+
   void _start3sGpsStream() {
     _gpsSyncTimer?.cancel();
-    _gpsSyncTimer = Timer.periodic(const Duration(seconds: 3), (_) async {
+    _gpsSyncTimer = Timer.periodic(const Duration(seconds: 5), (_) async {
       final g = _group;
-      if (g == null) return;
-      final pos = await _locationService.getCurrentPosition();
-      if (pos == null) return;
-      _selfPosition = pos;
-      await _rideRepository.updateSelfState(
-        rideId: g.id,
-        lat: pos.latitude,
-        lng: pos.longitude,
-        heading: pos.heading,
-        speedKmh: pos.speed >= 0 ? pos.speed * 3.6 : 0,
-      );
-      notifyListeners();
+      if (g == null || _gpsPollBusy) return;
+      _gpsPollBusy = true;
+      try {
+        final pos = await _locationService.getCurrentPosition();
+        if (pos == null) return;
+        _selfPosition = pos;
+        await _rideRepository.updateSelfState(
+          rideId: g.id,
+          lat: pos.latitude,
+          lng: pos.longitude,
+          heading: pos.heading,
+          speedKmh: pos.speed >= 0 ? pos.speed * 3.6 : 0,
+        );
+        notifyListeners();
+      } finally {
+        _gpsPollBusy = false;
+      }
     });
   }
 

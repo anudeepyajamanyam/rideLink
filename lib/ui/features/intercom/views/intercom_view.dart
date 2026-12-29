@@ -84,8 +84,13 @@ class _IntercomViewState extends State<IntercomView> {
       listenable: Listenable.merge([viewModel, _proto]),
       builder: (context, _) {
         final group = viewModel.group;
-        if (group != null) {
-          _proto.syncExternalRoom(name: group.name, code: group.code);
+        if (group != null &&
+            !_proto.rooms.any((r) => r.code == group.code)) {
+          WidgetsBinding.instance.addPostFrameCallback((_) {
+            if (mounted) {
+              _proto.syncExternalRoom(name: group.name, code: group.code);
+            }
+          });
         }
         final isRide = _proto.mode == IntercomMode.ride;
         final theme = Theme.of(context);
@@ -429,7 +434,14 @@ class _IntercomViewState extends State<IntercomView> {
                     SizedBox(
                       width: double.infinity,
                       child: OutlinedButton(
-                        onPressed: () {
+                        onPressed: () async {
+                          final active = viewModel.group;
+                          if (viewModel.isVoiceRoomActive) {
+                            await viewModel.toggleVoiceRoom();
+                          }
+                          if (active != null && widget.apiRepository != null) {
+                            await widget.apiRepository!.leaveRoom(active.id);
+                          }
                           _proto.leaveLiveRoom();
                           _toast('Left room');
                         },
@@ -583,7 +595,6 @@ class _IntercomViewState extends State<IntercomView> {
                 title: 'Mic test',
                 subtitle: _proto.micTestOk ? 'Mic ready' : 'Checks mic permission',
                 onTest: () async {
-                  _toast('Checking mic permission…');
                   final status = await Permission.microphone.status;
                   final granted = status.isGranted ||
                       (await Permission.microphone.request()).isGranted;
@@ -592,10 +603,8 @@ class _IntercomViewState extends State<IntercomView> {
                     _toast('Microphone permission is required for intercom.');
                     return;
                   }
-                  await Future<void>.delayed(const Duration(milliseconds: 900));
-                  if (!mounted) return;
                   _proto.markMicTestPassed();
-                  _toast('Microphone permission verified.');
+                  _toast('Microphone permission granted (audio loopback test coming soon).');
                 },
               ),
               _CheckStepRow(
@@ -749,8 +758,13 @@ class _IntercomViewState extends State<IntercomView> {
               ),
               SwitchListTile.adaptive(
                 contentPadding: EdgeInsets.zero,
-                value: _proto.openMic,
-                onChanged: _proto.setOpenMic,
+                value: viewModel.isOpenMic || _proto.openMic,
+                onChanged: (val) async {
+                  _proto.setOpenMic(val);
+                  if (val != viewModel.isOpenMic) {
+                    await viewModel.toggleOpenMic();
+                  }
+                },
                 title: const Text('Open mic'),
                 subtitle: const Text('Talk hands-free. No button to hold.'),
               ),
@@ -1133,8 +1147,7 @@ class _IntercomViewState extends State<IntercomView> {
             ),
             _RideGridButton(
               label: 'Voice note',
-              onTap: () =>
-                  _toast('Voice note saved. Plays when riders are in range'),
+              onTap: () => _toast('Voice notes are coming soon.'),
             ),
             _RideGridButton(
               label: 'Split fuel cost',
@@ -1142,7 +1155,7 @@ class _IntercomViewState extends State<IntercomView> {
             ),
             _RideGridButton(
               label: 'Share route',
-              onTap: () => _toast('Route shared with all riders'),
+              onTap: () => _toast('Route sharing is coming soon.'),
             ),
           ],
         ),
@@ -1474,20 +1487,11 @@ class _IntercomViewState extends State<IntercomView> {
                     bikeName: bikeCtrl.text.trim(),
                   );
                 } else {
-                  final added = _proto.addRoom(
-                    name: val,
-                    code: 'RL-${1000 + DateTime.now().millisecond % 8999}',
-                    type: roomType,
+                  await viewModel.createRideGroup(
+                    groupName: val,
+                    riderName: nameCtrl.text.trim(),
+                    bikeName: bikeCtrl.text.trim(),
                   );
-                  if (!added) {
-                    _toast('Limit is 3 rooms. Leave one first');
-                  } else {
-                    await viewModel.createRideGroup(
-                      groupName: val,
-                      riderName: nameCtrl.text.trim(),
-                      bikeName: bikeCtrl.text.trim(),
-                    );
-                  }
                 }
                 if (ctx.mounted) Navigator.pop(ctx);
               },

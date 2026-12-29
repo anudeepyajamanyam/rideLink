@@ -85,11 +85,16 @@ Future<void> main() async {
         : null,
   );
   sharedWsTransport?.incomingSignals.listen((data) {
+    final selfUid = authService.account.uid;
+    final fromUid = data['fromUid']?.toString();
+    final toUid = data['toUid']?.toString();
+    if (fromUid == selfUid) return;
+    if (toUid != null && toUid.isNotEmpty && toUid != selfUid) return;
     final rideId = data['rideId']?.toString() ??
         rideRepository.currentGroup?.id ??
         '';
     if (rideId.isEmpty) return;
-    webrtcService.handleSignal(rideId, authService.account.uid, data);
+    webrtcService.handleSignal(rideId, selfUid, data);
   });
 
   bool showOnboarding = true;
@@ -157,10 +162,6 @@ class _AlongsideAppState extends State<AlongsideApp> {
 
   Future<void> _completeOnboarding() async {
     setState(() => _stage = _AppEntryStage.auth);
-    try {
-      final prefs = await SharedPreferences.getInstance();
-      await prefs.setBool('alongside_onboarded_v1', true);
-    } catch (_) {}
   }
 
   Future<void> _enterRiderSetup() async {
@@ -396,18 +397,17 @@ class _AlongsideShellState extends State<AlongsideShell> {
       );
       if (mounted) setState(() => _selectedIndex = 1);
     });
-    _deepLinkService.getInitialRoomCode().then((code) {
-      if (code != null && mounted) {
+    _profileRepo.load().then((p) async {
+      if (mounted) setState(() => _riderProfile = p);
+      final initialCode = await _deepLinkService.getInitialRoomCode();
+      if (initialCode != null && mounted) {
         _intercomVm.joinRideByCode(
-          code: code,
+          code: initialCode,
           riderName: _riderProfile.name,
           bikeName: _riderProfile.fullBikeName,
         );
         setState(() => _selectedIndex = 1);
       }
-    });
-    _profileRepo.load().then((p) {
-      if (mounted) setState(() => _riderProfile = p);
     });
     _emergencyCardRepo.loadCard().then((card) {
       _checkInService.restorePersistedState(

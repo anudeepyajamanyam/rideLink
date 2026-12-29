@@ -61,7 +61,49 @@ class ApiRideRepository implements RideRepository {
   Stream<List<Rider>> watchMembers(String rideId) => _membersController.stream;
 
   @override
-  Stream<List<RidePin>> watchPins(String rideId) => _pinsController.stream;
+  Stream<List<RidePin>> watchPins(String rideId) {
+    _refreshPins(rideId);
+    return _pinsController.stream;
+  }
+
+  Future<void> _refreshPins(String rideId) async {
+    try {
+      final resp = await _client
+          .get(
+            Uri.parse('$apiBaseUrl/v1/trips/$rideId/pins'),
+            headers: _headers(),
+          )
+          .timeout(const Duration(seconds: 15));
+      if (resp.statusCode == 401) {
+        onUnauthorized?.call();
+        return;
+      }
+      if (resp.statusCode != 200) return;
+      final rows = jsonDecode(resp.body) as List;
+      _pins
+        ..clear()
+        ..addAll(rows.map((e) {
+          final m = Map<String, dynamic>.from(e as Map);
+          final typeName = m['pin_type']?.toString() ?? 'stop';
+          final type = RidePinType.values.firstWhere(
+            (t) => t.name == typeName,
+            orElse: () => RidePinType.regroup,
+          );
+          return RidePin(
+            id: m['id']?.toString() ?? _uuid.v4(),
+            type: type,
+            label: m['label']?.toString() ?? type.label,
+            lat: (m['lat'] as num?)?.toDouble() ?? 0,
+            lng: (m['lng'] as num?)?.toDouble() ?? 0,
+            createdBy: m['user_id']?.toString() ?? currentUserId,
+            createdByName: m['user_name']?.toString() ?? 'Member',
+            createdAt: DateTime.tryParse(m['created_at']?.toString() ?? '') ??
+                DateTime.now(),
+          );
+        }));
+      _pinsController.add(List.unmodifiable(_pins));
+    } catch (_) {}
+  }
 
   @override
   Stream<List<Expense>> watchExpenses(String rideId) {
@@ -375,6 +417,23 @@ class ApiRideRepository implements RideRepository {
   Future<void> addPin(String rideId, RidePin pin) async {
     _pins.insert(0, pin);
     _pinsController.add(List.unmodifiable(_pins));
+    try {
+      final resp = await _client
+          .post(
+            Uri.parse('$apiBaseUrl/v1/trips/$rideId/pins'),
+            headers: _headers(),
+            body: jsonEncode({
+              'pin_type': pin.type.name,
+              'label': pin.label,
+              'lat': pin.lat,
+              'lng': pin.lng,
+            }),
+          )
+          .timeout(const Duration(seconds: 15));
+      if (resp.statusCode == 401) {
+        onUnauthorized?.call();
+      }
+    } catch (_) {}
   }
 
   @override

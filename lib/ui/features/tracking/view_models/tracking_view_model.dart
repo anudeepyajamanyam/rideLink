@@ -81,6 +81,7 @@ class TrackingViewModel extends ChangeNotifier {
   StreamSubscription<RideGroup?>? _groupSub;
   StreamSubscription<List<Rider>>? _membersSub;
   StreamSubscription<List<RidePin>>? _pinsSub;
+  StreamSubscription<LiveLocationPacket>? _incomingLocSub;
   StreamSubscription<Position>? _gpsSub;
   StreamSubscription<AccelerometerEvent>? _accelSub;
   StreamSubscription<GyroscopeEvent>? _gyroSub;
@@ -110,6 +111,7 @@ class TrackingViewModel extends ChangeNotifier {
   bool _isTrackingLive = false;
   bool get isTrackingLive => _isTrackingLive;
 
+  bool _disposed = false;
   bool _crashAlertPending = false;
   bool get crashAlertPending => _crashAlertPending;
 
@@ -188,11 +190,50 @@ class TrackingViewModel extends ChangeNotifier {
   }
 
   void _init() {
+    _incomingLocSub = _locationTransport?.incomingLocations.listen((pkt) {
+      if (pkt.uid == _rideRepository.currentUserId) return;
+      final idx = _members.indexWhere((m) => m.uid == pkt.uid);
+      if (idx != -1) {
+        final updated = List<Rider>.from(_members);
+        updated[idx] = updated[idx].copyWith(
+          lat: pkt.lat,
+          lng: pkt.lng,
+          speedKmh: pkt.speedKmh,
+          heading: pkt.heading,
+          updatedAt: pkt.timestamp,
+        );
+        _members = updated;
+      } else {
+        _members = [
+          ..._members,
+          Rider(
+            uid: pkt.uid,
+            displayName: 'Member',
+            bikeName: '',
+            intercomBrand: 'Phone / Earbuds',
+            lat: pkt.lat,
+            lng: pkt.lng,
+            speedKmh: pkt.speedKmh,
+            heading: pkt.heading,
+            updatedAt: pkt.timestamp,
+          ),
+        ];
+      }
+      _packAlerts = _packMonitor.evaluate(members: _members);
+      notifyListeners();
+    });
+
     _groupSub = _rideRepository.watchCurrentGroup().listen((group) {
       _group = group;
       if (group != null) {
         _membersSub?.cancel();
         _pinsSub?.cancel();
+        final transport = _locationTransport;
+        if (transport != null &&
+            transport.connectionState != LocationConnectionState.connected &&
+            transport.connectionState != LocationConnectionState.connecting) {
+          transport.connect(group.code);
+        }
         _membersSub = _rideRepository.watchMembers(group.id).listen((list) {
           _members = list;
           _packAlerts = _packMonitor.evaluate(members: list);
@@ -210,6 +251,13 @@ class TrackingViewModel extends ChangeNotifier {
           _pins = list;
           notifyListeners();
         });
+      } else {
+        _membersSub?.cancel();
+        _pinsSub?.cancel();
+        _members = const [];
+        _pins = const [];
+        _packAlerts = const [];
+        _locationTransport?.disconnect();
       }
       notifyListeners();
     });
@@ -515,10 +563,17 @@ class TrackingViewModel extends ChangeNotifier {
   }
 
   @override
+  void notifyListeners() {
+    if (!_disposed) super.notifyListeners();
+  }
+
+  @override
   void dispose() {
+    _disposed = true;
     _groupSub?.cancel();
     _membersSub?.cancel();
     _pinsSub?.cancel();
+    _incomingLocSub?.cancel();
     _gpsSub?.cancel();
     _accelSub?.cancel();
     _gyroSub?.cancel();

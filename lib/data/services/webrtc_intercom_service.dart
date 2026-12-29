@@ -360,14 +360,18 @@ class WebRtcIntercomService {
   }
 
   /// Feeds an incoming SDP/ICE signal received over the FastAPI WebSocket.
+  /// Filters out self-echo and signals addressed to other peers.
   Future<void> handleSignal(
     String rideId,
     String selfUid,
     Map<String, dynamic> data,
   ) async {
     final fromUid = data['fromUid'] as String?;
+    final toUid = data['toUid'] as String?;
     final type = data['type'] as String?;
     if (fromUid == null || type == null) return;
+    if (fromUid == selfUid) return; // Never process self-echoed signal.
+    if (toUid != null && toUid.isNotEmpty && toUid != selfUid) return;
 
     final pc = await _getOrCreatePeer(rideId, selfUid, fromUid);
     if (type == 'offer') {

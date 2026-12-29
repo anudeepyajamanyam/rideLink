@@ -284,9 +284,13 @@ class IntercomPrototypeController extends ChangeNotifier {
     notifyListeners();
   }
 
+  void setRealDataUsedMb(double mb) {
+    _dataUsedMb = mb < 0 ? 0 : mb;
+    notifyListeners();
+  }
+
   void setBanner(String message) {
     _navBannerText = message;
-    _dataUsedMb += 0.1;
     notifyListeners();
   }
 }

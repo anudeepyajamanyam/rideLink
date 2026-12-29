@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import '../../../../data/repositories/api_ride_repository.dart';
+import '../../../../data/services/deep_link_service.dart';
 import '../../../../domain/models/rider.dart';
 import '../../../core/theme.dart';
 import '../view_models/intercom_view_model.dart';
@@ -320,8 +321,14 @@ class _MyRoomsSheetState extends State<MyRoomsSheet> {
                                           minimumSize: const Size(0, 48),
                                         ),
                                         onPressed: () {
-                                          widget.viewModel
-                                              .shareCurrentAlongside();
+                                          final inviteBase = widget.apiRepository?.apiBaseUrl ??
+                                              'https://alongside-api-6n6b.onrender.com';
+                                          AppLinksDeepLinkService(
+                                            inviteBaseUrl: inviteBase,
+                                          ).shareRideInvite(
+                                            rideName: title,
+                                            roomCode: code,
+                                          );
                                         },
                                         icon: const Icon(Icons.share_rounded,
                                             size: 18),

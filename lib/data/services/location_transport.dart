@@ -72,6 +72,7 @@ class WebSocketLocationTransport implements LocationTransport {
   final String wsBaseUrl;
   final String? Function()? getAccessToken;
   WebSocketChannel? _channel;
+  StreamSubscription<dynamic>? _streamSub;
   Timer? _retryTimer;
   String? _rideId;
   int _attempt = 0;
@@ -110,6 +111,11 @@ class WebSocketLocationTransport implements LocationTransport {
       return;
     }
 
+    await _streamSub?.cancel();
+    _streamSub = null;
+    await _channel?.sink.close();
+    _channel = null;
+
     _state = _attempt == 0
         ? LocationConnectionState.connecting
         : LocationConnectionState.reconnecting;
@@ -129,17 +135,23 @@ class WebSocketLocationTransport implements LocationTransport {
           : Uri.parse(roomPath);
       final ch = WebSocketChannel.connect(uri);
       _channel = ch;
+      // Wait for actual handshake before resetting backoff so offline errors
+      // back off exponentially (1s -> 2s -> ... -> 30s) instead of storming.
+      await ch.ready.timeout(const Duration(seconds: 8));
       _state = LocationConnectionState.connected;
       _lastError = null;
       _attempt = 0;
 
-      ch.stream.listen(
+      _streamSub = ch.stream.listen(
         (raw) {
           try {
             final map =
                 Map<String, dynamic>.from(jsonDecode(raw.toString()) as Map);
             if (map['kind'] == 'rtc_signal') {
               _signalController.add(map);
+              return;
+            }
+            if (map['kind'] == 'sos_alert' || map['kind'] == 'trip_pin') {
               return;
             }
             _controller.add(LiveLocationPacket.fromJson(map));
